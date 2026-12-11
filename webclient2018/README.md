@@ -41,6 +41,8 @@ Nothing from Roblox is committed. `tools/fetch.py` downloads the pinned APK and 
 - Threads: the module is linked with shared, imported memory, and each guest thread runs in its own worker (`host/thread.mjs` under Node) on its own guest stack, wasm stack (`rt_set_stack`) and `Cpu`. Mutexes keep bionic's word layout (state, type and owner tid), and mutexes, condition variables, `pthread_once`, `pthread_join`, sleeps and the futex syscall wait on `memory.atomic.wait32`. Waiting isn't allowed on a browser's main thread, so the engine's main thread runs in a worker too.
 - `runtime/vfs.c`: the filesystem, an in-memory tree in shared guest memory with file descriptors, `FILE`, directories, `stat` and file `mmap`. The host mounts the extracted OBB (`out/content`, with the desktop CoreScripts) under the app's files directory, `/data/data/com.roblox.client/files`; each content file is read on first use (`js_fs_load`). Everything the engine writes stays in memory.
 - `runtime/hostzlib.c`: the zlib imports, served by zlib 1.2.11 (`reference/zlib.json`, fetched and checked by the build, built with `Z_SOLO`). `z_stream` has the same layout on 32-bit ARM and wasm32, so the guest's streams go to zlib as they are.
+- Graphics: `runtime/hostgl.c` forwards the 91 GLES2, EGL and `ANativeWindow` imports to `host/gl.mjs` by index. That file implements them on WebGL 2, which accepts the engine's GLSL ES 1.00 shaders: GL names map to WebGL objects, uniform locations are numbered per program, softfp floats arrive as integer bits, and EGL answers with one RGBA8/D24S8 config on the page's canvas.
+- Audio: `runtime/hostfmod.c` forwards the 75 FMOD imports to `host/audio.mjs`, which keeps FMOD's systems, groups, sounds, channels and DSPs and sends play, stop, volume, pitch, position and listener changes to a sink. WebAudio exists only on a page's main thread, so in the browser the sink posts them there; under Node it does nothing.
 - `runtime/host*.c`: the imports, which are bionic's libc, libm, pthreads, dl, log and stdio. Math functions come from JavaScript (`js_math1`/`js_math2`). Each `H_<name>` reads its arguments from `r0`–`r3` and the guest stack.
 
 ## Differential testing
@@ -56,6 +58,6 @@ The OBB ships the mobile build's scripts in `content/scripts/CoreScripts` and `c
 - Done: the recompiler, the build and the runtime core.
 - Next:
   - running the static constructors and `JNI_OnLoad` under Node;
-  - GLES2/EGL on WebGL;
+  - the browser page: the engine's threads in workers, the canvas for GL and the WebAudio sink;
   - sockets through a WebSocket relay to the game server;
-  - FMOD on WebAudio.
+  - decoding and playing sounds on WebAudio.

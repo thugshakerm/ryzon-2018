@@ -1,4 +1,6 @@
 import { createJava } from './java.mjs';
+import { createGL } from './gl.mjs';
+import { createAudio } from './audio.mjs';
 
 export class GuestAbort extends Error {}
 
@@ -6,13 +8,17 @@ const decoder = new TextDecoder();
 const math1 = [Math.sin, Math.cos, Math.tan, Math.asin, Math.acos, Math.atan, Math.exp, Math.log, Math.log10, Math.sinh, Math.cosh, Math.tanh, (v) => 2 ** v, Math.log2, Math.cbrt];
 const math2 = [Math.pow, Math.atan2, (a, b) => a % b];
 
-export function createEnv({ memory, config, write, spawn, log, loadFile }) {
+export function createEnv({ memory, config, write, spawn, log, loadFile, getCanvas = () => null, onFrame, audioSink }) {
   let x;
   const java = createJava(() => x, config, log);
+  const glHost = createGL({ memory, getExports: () => x, getCanvas, log, onFrame });
+  const audio = createAudio({ memory, getExports: () => x, log, sink: audioSink });
   const env = {
     memory,
     js_jni_call: java.js_jni_call,
     js_jni_field: java.js_jni_field,
+    js_gl: glHost.js_gl,
+    js_fmod: audio.js_fmod,
     js_write(fd, ptr, len) {
       write(fd, decoder.decode(new Uint8Array(memory.buffer, ptr, len).slice()));
     },
@@ -37,6 +43,7 @@ export function createEnv({ memory, config, write, spawn, log, loadFile }) {
   return {
     env,
     java,
+    audio,
     bind(exports) { x = exports; },
   };
 }
