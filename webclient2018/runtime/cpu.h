@@ -75,9 +75,10 @@ void trace_hook(uint32_t a, uint32_t r0, uint32_t r1, uint32_t r2, uint32_t r3, 
 #endif
 
 #define UNWCHK if (__builtin_expect(c->unw != 0, 0)) goto unwind
-#define CALL(f) do { SO; f(c); UNWCHK; SI; } while (0)
+#define OVERRUN if (__builtin_expect(c->r[13] > sp, 0)) return
+#define CALL(f) do { SO; f(c); UNWCHK; OVERRUN; SI; } while (0)
 #define TAIL(f) do { SO; f(c); return; } while (0)
-#define ICALL(a) do { SO; rt_call(c, (a)); UNWCHK; SI; } while (0)
+#define ICALL(a) do { SO; rt_call(c, (a)); UNWCHK; OVERRUN; SI; } while (0)
 #define JMP(a) do { SO; c->unw_pc = (a); c->unw_sp = sp; c->unw = 1; return; } while (0)
 #define ITAIL(a) do { SO; rt_call(c, (a)); return; } while (0)
 #define RET do { SO; return; } while (0)

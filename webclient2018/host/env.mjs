@@ -1,6 +1,7 @@
 import { createJava } from './java.mjs';
 import { createGL } from './gl.mjs';
 import { createAudio } from './audio.mjs';
+import { netClient } from './net-worker.mjs';
 
 export class GuestAbort extends Error {}
 
@@ -13,12 +14,14 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
   const java = createJava(() => x, config, log);
   const glHost = createGL({ memory, getExports: () => x, getCanvas, log, onFrame });
   const audio = createAudio({ memory, getExports: () => x, log, sink: audioSink });
+  const net = netClient(memory);
   const env = {
     memory,
     js_jni_call: java.js_jni_call,
     js_jni_field: java.js_jni_field,
     js_gl: glHost.js_gl,
     js_fmod: audio.js_fmod,
+    js_net: net.js_net,
     js_write(fd, ptr, len) {
       write(fd, decoder.decode(new Uint8Array(memory.buffer, ptr, len).slice()));
     },
@@ -44,6 +47,7 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
     env,
     java,
     audio,
+    net,
     bind(exports) { x = exports; },
   };
 }

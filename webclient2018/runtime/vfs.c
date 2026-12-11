@@ -35,6 +35,13 @@ static volatile uint32_t vfs_lock_word;
 static char cwd[PATH_MAX_LEN] = "/";
 extern uint32_t rt_sF;
 
+int rt_net_is(uint32_t fd);
+int32_t rt_net_read(Cpu *c, uint32_t fd, uint32_t buf, uint32_t len);
+int32_t rt_net_write(Cpu *c, uint32_t fd, uint32_t buf, uint32_t len);
+void rt_net_close(uint32_t fd);
+uint32_t rt_net_fcntl(uint32_t fd, uint32_t cmd, uint32_t arg);
+uint32_t rt_net_ioctl(Cpu *c, uint32_t fd, uint32_t req, uint32_t arg);
+
 WASM_IMPORT(js_fs_load) uint32_t js_fs_load(const char *path, uint32_t dest, uint32_t size);
 
 static void vlock(void) {
@@ -172,7 +179,7 @@ static uint32_t resolve(Cpu *c, uint32_t path, char *norm) {
 }
 
 static uint32_t fd_alloc(uint32_t node, uint32_t flags) {
-    for (uint32_t i = 3; i < MAX_FDS; i++) {
+    for (uint32_t i = 3; i < 512; i++) {
         if (!fds[i].node) {
             fds[i].node = node;
             fds[i].pos = 0;
@@ -337,17 +344,18 @@ static uint32_t file_new(int fd) {
 
 H(open) { int32_t r = vfs_open(c, A0, A1); RET32((uint32_t)r); }
 H(close) {
+    if (rt_net_is(A0)) { rt_net_close(A0); RET32(0); return; }
     Fd *f = fd_get(A0);
     if (!f) { RET32(A0 <= 2 ? 0 : (rt_set_errno(c, E_BADF), 0xffffffffu)); return; }
     f->node = 0;
     RET32(0);
 }
-H(read) { RET32((uint32_t)vfs_read(c, A0, A1, A2)); }
-H(write) { RET32((uint32_t)vfs_write(c, A0, PTR(A1), A2)); }
+H(read) { RET32((uint32_t)(rt_net_is(A0) ? rt_net_read(c, A0, A1, A2) : vfs_read(c, A0, A1, A2))); }
+H(write) { RET32((uint32_t)(rt_net_is(A0) ? rt_net_write(c, A0, A1, A2) : vfs_write(c, A0, PTR(A1), A2))); }
 H(writev) {
     uint32_t total = 0;
     for (uint32_t i = 0; i < A2; i++) {
-        int32_t r = vfs_write(c, A0, PTR(LD32(A1 + 8 * i)), LD32(A1 + 8 * i + 4));
+        int32_t r = rt_net_is(A0) ? rt_net_write(c, A0, LD32(A1 + 8 * i), LD32(A1 + 8 * i + 4)) : vfs_write(c, A0, PTR(LD32(A1 + 8 * i)), LD32(A1 + 8 * i + 4));
         if (r < 0) { RET32(0xffffffffu); return; }
         total += (uint32_t)r;
     }
@@ -388,9 +396,9 @@ H(stat) {
 H(lstat) { H_stat(c); }
 
 H(fstat) {
-    if (A0 <= 2) {
+    if (A0 <= 2 || rt_net_is(A0)) {
         rt_memset(PTR(A1), 0, 104);
-        ST32(A1 + 16, 0020620u);
+        ST32(A1 + 16, rt_net_is(A0) ? 0140777u : 0020620u);
         RET32(0);
         return;
     }
@@ -508,11 +516,16 @@ H(getcwd) {
 
 H(fcntl) {
     uint32_t cmd = A1;
+    if (rt_net_is(A0)) { RET32(rt_net_fcntl(A0, cmd, A2)); return; }
     if (cmd == 3) { Fd *f = fd_get(A0); RET32(f ? f->flags & 03u : 2u); return; }
     RET32(0);
 }
 
-H(ioctl) { rt_set_errno(c, 25); RET32(0xffffffffu); }
+H(ioctl) {
+    if (rt_net_is(A0)) { RET32(rt_net_ioctl(c, A0, A1, A2)); return; }
+    rt_set_errno(c, 25);
+    RET32(0xffffffffu);
+}
 
 H(opendir) {
     char norm[PATH_MAX_LEN];
