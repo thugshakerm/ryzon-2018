@@ -1,0 +1,9 @@
+{
+  "repo": "https://github.com/Roblox/core-scripts",
+  "commit": "425d2d6",
+  "date": "2018-08-13",
+  "map": {
+    "CoreScriptsRoot/": "content/scripts/CoreScripts/",
+    "PlayerScripts/": "content/scripts/PlayerScripts/"
+  }
+}

@@ -1,0 +1,78 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { Worker } from 'node:worker_threads';
+import { createEnv, GuestAbort, mountContent, FILES_DIR } from './env.mjs';
+
+const out = process.argv[2] ?? join(import.meta.dirname, '..', 'out');
+const BASE = 0x01000000;
+const layout = JSON.parse(readFileSync(join(out, 'layout.json'), 'utf8'));
+const config = { apiUrl: 'https://api.ryzon.localhost', user: { id: 1, name: 'Player' } };
+const memory = new WebAssembly.Memory({ initial: 4096, maximum: 65536, shared: true });
+const module = await WebAssembly.compile(readFileSync(join(out, 'roblox.wasm')));
+const workers = new Set();
+const contentRoot = join(out, 'content');
+
+function loadFile(path) {
+  if (!path.startsWith(FILES_DIR + '/')) return null;
+  try {
+    return readFileSync(join(contentRoot, path.slice(FILES_DIR.length + 1)));
+  } catch {
+    return null;
+  }
+}
+
+function contentEntries(dir = contentRoot, rel = '') {
+  const list = [];
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    const r = rel ? `${rel}/${name}` : name;
+    const st = statSync(p);
+    if (st.isDirectory()) {
+      list.push([r, 0, true]);
+      list.push(...contentEntries(p, r));
+    } else list.push([r, st.size, false]);
+  }
+  return list;
+}
+
+function spawn(tid, stackTop) {
+  const w = new Worker(new URL('./thread.mjs', import.meta.url), { workerData: { module, memory, tid, stackTop, config, out } });
+  workers.add(w);
+  w.on('error', (e) => { console.log(`thread ${tid} failed: ${e instanceof GuestAbort ? e.message : e.stack ?? e}`); });
+  w.on('exit', () => workers.delete(w));
+  w.unref();
+  return true;
+}
+
+const host = createEnv({
+  memory,
+  config,
+  write: (fd, text) => (fd === 2 ? process.stderr : process.stdout).write(text),
+  spawn,
+  log: (m) => process.stderr.write(m + '\n'),
+  loadFile,
+});
+const instance = await WebAssembly.instantiate(module, { env: host.env });
+const x = instance.exports;
+host.bind({ ...x, memory });
+const image = readFileSync(join(out, 'image.bin'));
+const need = BASE + image.length + (64 << 20);
+if (memory.buffer.byteLength < need) memory.grow(Math.ceil((need - memory.buffer.byteLength) / 65536));
+new Uint8Array(memory.buffer, BASE, image.length).set(image);
+const count = x.rt_start();
+const entries = contentEntries();
+mountContent(x, memory, entries);
+console.log(`image loaded, ${count} constructors, ${entries.length} content entries`);
+const t0 = performance.now();
+let i = 0;
+try {
+  for (; i < count; i++) x.rt_run_init(i);
+  console.log(`all ${count} constructors ran in ${(performance.now() - t0).toFixed(0)} ms`);
+  i = -1;
+  const version = x.rt_call4(layout.exports.JNI_OnLoad, x.rt_jni_vm(), 0, 0, 0);
+  console.log(`JNI_OnLoad returned 0x${(version >>> 0).toString(16)}`);
+} catch (e) {
+  const where = i < 0 ? 'JNI_OnLoad' : `constructor ${i} (image 0x${(x.rt_init_addr(i) - BASE).toString(16)})`;
+  console.log(`${where} failed: ${e instanceof GuestAbort ? e.message : e.stack}`);
+  process.exitCode = 1;
+}

@@ -1,0 +1,11 @@
+{
+  "name": "ROBLOX 2.366.266498 (Android, armeabi-v7a)",
+  "url": "https://archive.org/download/ultimaterobloxmobilearchive/Android/2018/ROBLOX_v2.366.266498(483).apk",
+  "size": 79453020,
+  "sha1": "f271e732180ee24c3720a5029f336d8b76e9f29a",
+  "sha256": "499a1375e8afe0a8d1ce3f8d443ac182dea1b19ce94c506faf2e85e55aff1b8e",
+  "members": {
+    "lib/armeabi-v7a/libroblox.so": "a5badb3dd69f6dc4439e163e23fd1ee366ad12eb4e9bba4e481b7931ee36b5fb",
+    "assets/main.1.com.roblox.client.obb": null
+  }
+}

@@ -1,0 +1,54 @@
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def git(repo, *args):
+    return subprocess.run(['git', '-C', repo, *args], check=True, capture_output=True).stdout
+
+
+def main():
+    ref = json.load(open(os.path.join(ROOT, 'reference', 'corescripts.json')))
+    vendor = os.path.join(ROOT, 'vendor')
+    repo = os.path.join(vendor, 'core-scripts')
+    if not os.path.isdir(os.path.join(repo, '.git')):
+        subprocess.run(['git', 'clone', '-q', '--filter=blob:none', '--no-checkout', ref['repo'], repo], check=True)
+    out = os.path.join(ROOT, 'out', 'content')
+    if os.path.isdir(out):
+        shutil.rmtree(out)
+    obb = os.path.join(vendor, 'assets', 'main.1.com.roblox.client.obb')
+    with zipfile.ZipFile(obb) as z:
+        for info in z.infolist():
+            if info.is_dir():
+                continue
+            name = info.filename
+            if '..' in name.split('/') or name.startswith('/'):
+                continue
+            dest = os.path.join(out, name)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with z.open(info) as src, open(dest, 'wb') as f:
+                shutil.copyfileobj(src, f)
+    replaced = added = 0
+    files = git(repo, 'ls-tree', '-r', '--name-only', ref['commit']).decode().splitlines()
+    for path in files:
+        for prefix, target in ref['map'].items():
+            if path.startswith(prefix):
+                rel = path[len(prefix):]
+                dest = os.path.join(out, target, rel)
+                if os.path.exists(dest):
+                    replaced += 1
+                else:
+                    added += 1
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                with open(dest, 'wb') as f:
+                    f.write(git(repo, 'show', f'{ref["commit"]}:{path}'))
+    print(f'content in {out}: {replaced} scripts replaced, {added} added from the desktop CoreScripts {ref["commit"]}')
+
+
+if __name__ == '__main__':
+    main()

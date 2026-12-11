@@ -1,0 +1,61 @@
+# 2018 web client
+
+A static recompilation of the 2018 Android Roblox client's engine (`libroblox.so` from ROBLOX 2.366.266498, December 2018) to WebAssembly. Only the engine is used, not the Android app shell: the page drives the same JNI entry points the Java app calls (`nativeGameGlobalInit`, `nativeStartGame`, the input and graphics calls), so it only needs to join a game.
+
+Nothing from Roblox is committed. `tools/fetch.py` downloads the pinned APK and checks it, and every generated file goes under `out/`.
+
+## Pipeline
+
+1. `python3 tools/fetch.py` downloads the APK named in `reference/apk.json` (archive.org's ultimaterobloxmobilearchive, checked by sha1). It extracts `libroblox.so` and the OBB into `vendor/`.
+2. `python3 tools/gen.py vendor/lib/armeabi-v7a/libroblox.so out` recompiles the library to C:
+   - `tools/elfimage.py` loads the ELF at guest address `0x01000000` and applies its relocations. Every import gets a fake address (`0x1000 + 8·i`). The data imports (`__sF`, `__stack_chk_guard`, `_ctype_`, `_tolower_tab_`, `_toupper_tab_`) get memory after the image. PLT stubs are resolved to the import or local function they jump to.
+   - `tools/recomp.py` finds the functions. It seeds them from `.ARM.exidx`, relocated code pointers, exports and `.init_array`, then follows calls and tail branches until nothing new turns up: 77,838 functions and 6.3M instructions, mostly Thumb-2.
+     - Blocks are decoded by recursive descent with capstone, so literal pools are never treated as code.
+     - Thumb IT state comes from decoding each block in one pass.
+     - `tbb`/`tbh` tables are sized from the `cmp` that guards them.
+   - `tools/emit.py` writes each function as a C function over a `Cpu` struct:
+     - Registers and flags are C locals, synced to the struct around calls.
+     - Literal-pool loads are folded to constants.
+     - VFP uses the struct's register file.
+     - NEON goes through `runtime/neon.c`.
+     - `ldrex`/`strex` become compare-and-swap.
+     - Anything it can't express becomes a `TRAP` naming the instruction. Only about 1,700 remain, all coprocessor encodings reached by decoding data.
+   - Output goes to `out/gen/`:
+     - the shards `f*.c`;
+     - `funcs.h`;
+     - `table.c`: the address → function table for indirect calls, plus the import table and layout constants;
+     - `stubs.c`: weak stubs for imports that have no implementation yet.
+   - Also written: `out/image.bin` (the relocated image), `out/layout.json` and `out/modes.txt`.
+3. `python3 tools/build.py` compiles the shards and `runtime/` with clang (`--target=wasm32`, freestanding) and links `out/roblox.wasm` with wasm-ld. Guest addresses are wasm addresses: the runtime's own stack and data sit below `0x01000000`, the image above it, and the heap after the image. Pointers and structs therefore have the same layout on both sides (ILP32).
+4. `python3 tools/content.py` builds `out/content`, the engine's content folder: the OBB's files with the desktop CoreScripts laid over them (below).
+5. `node host/run.mjs` loads the module in Node, copies the image in, and runs the library's 926 static constructors.
+
+## Runtime
+
+- `runtime/cpu.h`: guest CPU state, memory access, flag macros, and the call conventions of the generated code (`CALL`, `TAIL`, `ICALL`, `RET`, `TRAP`).
+- `runtime/rt.c`: the indirect-call dispatcher (binary search over `rt_fn_table`, imports by address), traps, exclusive monitors and float conversions with ARM saturation.
+- `runtime/heap.c`: the guest heap (size classes plus page runs) and `memalign`.
+- `runtime/fmt.c`: a printf engine shared by the guest's printf family (AAPCS varargs and `va_list`) and the runtime's own logging.
+- Non-local jumps: C++ exceptions and `longjmp`. The landing pads come from each function's exception table (`.ARM.extab` LSDA, `Image.landing_pads`), and the return points of `setjmp` calls are added too. Both become labels of their function. The unwinder's register restore (`ldm` loading both `sp` and `pc`) and `longjmp` set `c->unw`. Every call site checks that flag after the call returns. The frame that owns the target (the target is one of its labels and its entry `sp` is above the target `sp`) reloads the registers and jumps there; every other frame returns.
+- `runtime/jni.c`: a JNI environment and JavaVM in guest memory. Every slot of the function tables points at a host function (`RT_HOSTFN_BASE`) that is told its index. Classes, members, strings and arrays are handles. Java method calls are read according to their signature (varargs, `va_list` or `jvalue` arrays) and passed to JavaScript (`host/java.mjs`), which acts as the app's Java classes.
+- Threads: the module is linked with shared, imported memory, and each guest thread runs in its own worker (`host/thread.mjs` under Node) on its own guest stack, wasm stack (`rt_set_stack`) and `Cpu`. Mutexes keep bionic's word layout (state, type and owner tid), and mutexes, condition variables, `pthread_once`, `pthread_join`, sleeps and the futex syscall wait on `memory.atomic.wait32`. Waiting isn't allowed on a browser's main thread, so the engine's main thread runs in a worker too.
+- `runtime/vfs.c`: the filesystem, an in-memory tree in shared guest memory with file descriptors, `FILE`, directories, `stat` and file `mmap`. The host mounts the extracted OBB (`out/content`, with the desktop CoreScripts) under the app's files directory, `/data/data/com.roblox.client/files`; each content file is read on first use (`js_fs_load`). Everything the engine writes stays in memory.
+- `runtime/hostzlib.c`: the zlib imports, served by zlib 1.2.11 (`reference/zlib.json`, fetched and checked by the build, built with `Z_SOLO`). `z_stream` has the same layout on 32-bit ARM and wasm32, so the guest's streams go to zlib as they are.
+- `runtime/host*.c`: the imports, which are bionic's libc, libm, pthreads, dl, log and stdio. Math functions come from JavaScript (`js_math1`/`js_math2`). Each `H_<name>` reads its arguments from `r0`–`r3` and the guest stack.
+
+## Differential testing
+
+`python3 test/difftest.py <functions> <cases> <seed>` picks leaf functions (functions with no calls) from the generated C and builds them natively with `test/native_main.c`. It runs each one from the same random registers, VFP registers and memory in Unicorn (a real ARMv7 emulator) and in the recompiled code, then reports any difference in registers, VFP registers or memory.
+
+## CoreScripts
+
+The OBB ships the mobile build's scripts in `content/scripts/CoreScripts` and `content/scripts/PlayerScripts`. The web client uses the 2018 desktop CoreScripts instead: `reference/corescripts.json` pins Roblox's public core-scripts repository at `425d2d6` (13 August 2018, its last sync). `tools/content.py` copies `CoreScriptsRoot/` over `content/scripts/CoreScripts/` and `PlayerScripts/` over `content/scripts/PlayerScripts/`, which replaces 366 scripts and adds 38. Scripts the desktop set doesn't have are kept from the OBB.
+
+## Status
+
+- Done: the recompiler, the build and the runtime core.
+- Next:
+  - running the static constructors and `JNI_OnLoad` under Node;
+  - GLES2/EGL on WebGL;
+  - sockets through a WebSocket relay to the game server;
+  - FMOD on WebAudio.
