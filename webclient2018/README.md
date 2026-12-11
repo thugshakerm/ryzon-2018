@@ -53,11 +53,22 @@ Nothing from Roblox is committed. `tools/fetch.py` downloads the pinned APK and 
 
 The OBB ships the mobile build's scripts in `content/scripts/CoreScripts` and `content/scripts/PlayerScripts`. The web client uses the 2018 desktop CoreScripts instead: `reference/corescripts.json` pins Roblox's public core-scripts repository at `425d2d6` (13 August 2018, its last sync). `tools/content.py` copies `CoreScriptsRoot/` over `content/scripts/CoreScripts/` and `PlayerScripts/` over `content/scripts/PlayerScripts/`, which replaces 366 scripts and adds 38. Scripts the desktop set doesn't have are kept from the OBB.
 
+## Networking
+
+The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets. `runtime/net.c` gives it TCP and UDP sockets (fds 512 and up) whose received bytes land in a 512 KB ring in guest memory; `poll`, `select` and `recv` wait on a shared sequence word. Host names resolve to fake addresses (10.0.0.x) so the relay sees the real name. A network worker (`host/net-worker.mjs`, `web/net.js`) owns one WebSocket per socket to the site's `/sock-relay?t=tcp|udp&h=<host>&p=<port>`, which connects to the destination if `RELAY_ALLOW` permits it (by default the site's own hosts on its port and UDP 53640-53700 on loopback). UDP datagrams are one WebSocket message each.
+
+## Browser
+
+`site2018` serves the client at `/webclient/` with cross-origin isolation (SharedArrayBuffer): `/games/start?placeId=` sends a signed-in player to `web/play.html`. The page compiles the module, creates the shared memory and starts:
+
+- `web/engine.js`: loads `image.bin`, runs the constructors and `JNI_OnLoad`, then the app's own start order (`host/boot.mjs`, taken from `RobloxSettings.updateNativeSettings` and `FragmentGlView`): settings, `nativeInitClientSettings`, `nativeGameGlobalInit`, `nativeStartGame` and `nativeStartUpGraphics`. PlatformParams reports a mouse and keyboard device without touch, the desktop setup the desktop CoreScripts expect. Mouse, wheel and keys (as Android key codes) go to `NativeInputInterface` and `nativePassKeyEvent`.
+- `web/thread.js`: one worker per guest thread.
+- `web/net.js`: the network worker.
+- `web/audio-out.js`: plays the FMOD emulation's commands on WebAudio.
+
+`/webclient/web/config` gives the page the place, the player, the base and API URLs, the relay URL and a game session cookie for the engine. Content files are read on demand with synchronous requests from the workers (`out/content.json` lists them).
+
 ## Status
 
-- Done: the recompiler, the build and the runtime core.
-- Next:
-  - running the static constructors and `JNI_OnLoad` under Node;
-  - the browser page: the engine's threads in workers, the canvas for GL and the WebAudio sink;
-  - sockets through a WebSocket relay to the game server;
-  - decoding and playing sounds on WebAudio.
+- Done: the recompiler, the build, the runtime core, networking and the relay, the browser page.
+- Next: running the constructors, `JNI_OnLoad` and the start order through to the first frame.

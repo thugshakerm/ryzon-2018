@@ -11,6 +11,17 @@ const KEYCODES = {
 };
 for (let i = 0; i < 26; i++) KEYCODES[`Key${String.fromCharCode(65 + i)}`] = 29 + i;
 
+const SCANCODES = {
+  Escape: 1, Digit1: 2, Digit2: 3, Digit3: 4, Digit4: 5, Digit5: 6, Digit6: 7, Digit7: 8, Digit8: 9, Digit9: 10, Digit0: 11,
+  Minus: 12, Equal: 13, Backspace: 14, Tab: 15, KeyQ: 16, KeyW: 17, KeyE: 18, KeyR: 19, KeyT: 20, KeyY: 21, KeyU: 22,
+  KeyI: 23, KeyO: 24, KeyP: 25, BracketLeft: 26, BracketRight: 27, Enter: 28, ControlLeft: 29, KeyA: 30, KeyS: 31,
+  KeyD: 32, KeyF: 33, KeyG: 34, KeyH: 35, KeyJ: 36, KeyK: 37, KeyL: 38, Semicolon: 39, Quote: 40, Backquote: 41,
+  ShiftLeft: 42, Backslash: 43, KeyZ: 44, KeyX: 45, KeyC: 46, KeyV: 47, KeyB: 48, KeyN: 49, KeyM: 50, Comma: 51,
+  Period: 52, Slash: 53, ShiftRight: 54, AltLeft: 56, Space: 57, CapsLock: 58, F1: 59, F2: 60, F3: 61, F4: 62, F5: 63,
+  F6: 64, F7: 65, F8: 66, F9: 67, F10: 68, F11: 87, F12: 88, ControlRight: 97, AltRight: 100, Home: 102, ArrowUp: 103,
+  PageUp: 104, ArrowLeft: 105, ArrowRight: 106, End: 107, ArrowDown: 108, PageDown: 109, Insert: 110, Delete: 111,
+};
+
 const ROOT = new URL('../', import.meta.url);
 const statusEl = document.getElementById('status');
 const canvasEl = document.getElementById('screen');
@@ -52,11 +63,19 @@ async function main() {
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvasEl.width = Math.round(innerWidth * dpr);
   canvasEl.height = Math.round(innerHeight * dpr);
-  const offscreen = canvasEl.transferControlToOffscreen();
+  config.dpiScale = dpr;
+  config.size = new SharedArrayBuffer(8);
+  const size = new Int32Array(config.size);
+  size[0] = canvasEl.width;
+  size[1] = canvasEl.height;
+  const screen = canvasEl.getContext('bitmaprenderer');
 
   function onMessage(ev) {
     const m = ev.data;
-    if (m.op === 'log') log(m.tid, m.fd, m.text);
+    if (m.op === 'frame') {
+      screen.transferFromImageBitmap(m.bitmap);
+      setStatus('');
+    } else if (m.op === 'log') log(m.tid, m.fd, m.text);
     else if (m.op === 'status') setStatus(m.text);
     else if (m.op === 'fatal') {
       log('engine', 2, m.text);
@@ -80,15 +99,15 @@ async function main() {
 
   const engine = new Worker(new URL('engine.js', import.meta.url), { type: 'module' });
   engine.onmessage = onMessage;
-  engine.postMessage({ op: 'start', module, memory, config, offscreen, layout, manifest }, [offscreen]);
+  engine.postMessage({ op: 'start', module, memory, config, layout, manifest });
 
   const send = (m) => engine.postMessage({ op: 'input', ...m });
   const pos = (e) => {
     const r = canvasEl.getBoundingClientRect();
-    return { x: (e.clientX - r.left) * dpr, y: (e.clientY - r.top) * dpr };
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvasEl.addEventListener('mousemove', (e) => send({ kind: 'move', ...pos(e), dx: e.movementX * dpr, dy: e.movementY * dpr }));
+  canvasEl.addEventListener('mousemove', (e) => send({ kind: 'move', ...pos(e), dx: e.movementX, dy: e.movementY }));
   canvasEl.addEventListener('mousedown', (e) => {
     audio.resume();
     send({ kind: 'button', ...pos(e), down: true, button: e.button });
@@ -103,12 +122,14 @@ async function main() {
     if (code === undefined) return;
     if (!(e.ctrlKey && (e.code === 'KeyR' || e.code === 'KeyW'))) e.preventDefault();
     audio.resume();
-    send({ kind: 'key', down, code, unicode: e.key.length === 1 ? e.key.codePointAt(0) : 0, repeat: e.repeat });
+    send({ kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat });
   };
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
   window.addEventListener('resize', () => {
-    send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
+    canvasEl.width = Math.round(innerWidth * dpr);
+    canvasEl.height = Math.round(innerHeight * dpr);
+    send({ kind: 'resize', width: canvasEl.width, height: canvasEl.height });
   });
   window.rbx18 = { logs, threads };
 }

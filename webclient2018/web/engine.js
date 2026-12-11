@@ -1,16 +1,18 @@
 import { createBoot } from '../host/boot.mjs';
 import { mountContent } from '../host/env.mjs';
 import { fetchSync, startRuntime } from './runtime.js';
+import { createSurface } from './surface.js';
 
 const BASE = 0x01000000;
 let boot = null;
-let canvas = null;
+let size = null;
 
 const status = (text) => postMessage({ op: 'status', text });
 
-async function start({ module, memory, config, offscreen, layout, manifest }) {
-  canvas = offscreen;
-  const { x, host } = await startRuntime({ module, memory, config, tid: 1, getCanvas: () => canvas, onFrame: () => {} });
+async function start({ module, memory, config, layout, manifest }) {
+  size = new Int32Array(config.size);
+  const surface = createSurface(config.size);
+  const { x, host } = await startRuntime({ module, memory, config, tid: 1, getCanvas: surface.getCanvas, onFrame: surface.onFrame });
   status('Loading engine image');
   const image = fetchSync('out/image.bin');
   if (!image) throw new Error('image.bin is missing');
@@ -28,15 +30,15 @@ async function start({ module, memory, config, offscreen, layout, manifest }) {
   boot.settings();
   boot.initClientSettings();
   boot.globalInit();
-  const surface = boot.surface();
+  const window = boot.surface();
   status('Joining game');
-  boot.startGame({ surface, placeId: config.placeId, userId: config.user.id, accessCode: config.accessCode ?? '', gameId: config.gameId ?? '', joinType: config.joinType ?? 0 });
-  boot.startGraphics(surface, canvas.width, canvas.height);
-  boot.surfaceHandle = surface;
+  boot.startGame({ surface: window, placeId: config.placeId, userId: config.user.id, accessCode: config.accessCode ?? '', gameId: config.gameId ?? '', joinType: config.joinType ?? 0 });
+  boot.startGraphics(window, size[0], size[1]);
+  boot.surfaceHandle = window;
   status('');
 }
 
-const BUTTONS = { 0: 0, 1: 2, 2: 1 };
+const BUTTONS = { 0: 0, 1: 3, 2: 1 };
 
 function input(m) {
   if (!boot) return;
@@ -46,10 +48,10 @@ function input(m) {
   if (m.kind === 'move') boot.call(I + 'nativePassMouseMove', [f(m.x), f(m.y), f(m.dx), f(m.dy)]);
   else if (m.kind === 'button') boot.call(I + 'nativePassMouseButton', [f(m.x), f(m.y), m.down ? 1 : 0, BUTTONS[m.button] ?? 0]);
   else if (m.kind === 'wheel') boot.call(I + 'nativePassMouseWheel', [f(m.x), f(m.y), f(m.delta)]);
-  else if (m.kind === 'key') boot.call(G + 'nativePassKeyEvent', [m.down ? 1 : 0, m.code, m.unicode ?? 0, m.repeat ? 1 : 0]);
+  else if (m.kind === 'key') boot.call(G + 'nativePassKeyEvent', [m.down ? 1 : 0, m.scan, m.code, m.repeat ? 1 : 0]);
   else if (m.kind === 'resize') {
-    canvas.width = m.width;
-    canvas.height = m.height;
+    Atomics.store(size, 0, m.width);
+    Atomics.store(size, 1, m.height);
     boot.updateGraphics(boot.surfaceHandle, m.width, m.height);
   }
 }
