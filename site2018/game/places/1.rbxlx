@@ -1,0 +1,33 @@
+<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://www.roblox.com/roblox.xsd" version="4">
+<Item class="Workspace" referent="RBX0"><Properties><string name="Name">Workspace</string></Properties>
+<Item class="Part" referent="RBX1"><Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">194</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>-10</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<Color3uint8 name="Color3uint8">4284177243</Color3uint8>
+<bool name="Locked">true</bool>
+<token name="Material">256</token>
+<string name="Name">Baseplate</string>
+<token name="formFactorRaw">1</token>
+<token name="shape">1</token>
+<Vector3 name="size"><X>2048</X><Y>20</Y><Z>2048</Z></Vector3>
+<float name="TopSurface">0</float>
+
+</Properties></Item>
+<Item class="SpawnLocation" referent="RBX2"><Properties>
+<bool name="Anchored">true</bool>
+<int name="BrickColor">1</int>
+<CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame>
+<Color3uint8 name="Color3uint8">4288914085</Color3uint8>
+<bool name="Locked">true</bool>
+<token name="Material">256</token>
+<string name="Name">SpawnLocation</string>
+<token name="formFactorRaw">1</token>
+<token name="shape">1</token>
+<Vector3 name="size"><X>12</X><Y>1</Y><Z>12</Z></Vector3>
+<float name="TopSurface">0</float>
+<bool name="Neutral">true</bool><int name="Duration">0</int>
+</Properties></Item>
+</Item>
+<Item class="Lighting" referent="RBX3"><Properties><string name="Name">Lighting</string><Color3 name="Ambient">4278190080</Color3><float name="Brightness">1</float><string name="TimeOfDay">14:00:00</string><bool name="GlobalShadows">true</bool></Properties></Item>
+</roblox>

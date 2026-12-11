@@ -1,5 +1,6 @@
 import { createBoot } from '../host/boot.mjs';
 import { mountContent } from '../host/env.mjs';
+import { replacePublicKeys } from '../host/keys.mjs';
 import { fetchSync, startRuntime } from './runtime.js';
 import { createSurface } from './surface.js';
 
@@ -16,6 +17,7 @@ async function start({ module, memory, config, layout, manifest }) {
   status('Loading engine image');
   const image = fetchSync('out/image.bin');
   if (!image) throw new Error('image.bin is missing');
+  replacePublicKeys(image, config.publicKeys);
   const need = BASE + image.length + (64 << 20);
   if (memory.buffer.byteLength < need) memory.grow(Math.ceil((need - memory.buffer.byteLength) / 65536));
   new Uint8Array(memory.buffer, BASE, image.length).set(image);

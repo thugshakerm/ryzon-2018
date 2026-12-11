@@ -1,3 +1,6 @@
+import { createJoinKeys } from './joinkeys.js';
+import { clientTicket, createGameServers, loadPlace } from './game.js';
+import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import path from 'node:path';
@@ -100,8 +103,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const templates = loadTemplates(config.vendorDir, site.rewrite);
   const textCache = new Map();
   const realtime = createRealtime({ now });
+  const joinKeys = createJoinKeys(config.keysDir);
   const webclient = createWebclient({
     dir: config.webclientDir,
+    publicKeys: joinKeys.publicKeys,
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
     origins: { base: site.host('www'), api: site.origin('api'), domain: config.domain },
   });
@@ -111,6 +116,14 @@ export function createApp({ db, config, now = () => Date.now() }) {
     stmt.insertSession.run(hashToken(token), userId, now() + GAME_SESSION_MS);
     return token;
   };
+  const gameServers = createGameServers({
+    rcc: createRcc(config.rccUrl),
+    baseUrl: config.domain,
+    address: config.gameAddress,
+    apiKey: 'RCCService',
+    ports: config.gamePorts,
+    log: (m) => console.log(m),
+  });
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
   const sockRelay = createSockRelay({
     rules: parseAllow(config.relayAllow),
@@ -561,6 +574,110 @@ export function createApp({ db, config, now = () => Date.now() }) {
     realtime.upgrade(req, socket, session(req).user, url);
   }
 
+  function gameRoute(req, res, url, sub) {
+    const lp = url.pathname.toLowerCase();
+    if (lp === '/asset/' || lp === '/asset') {
+      const place = loadPlace(path.join(config.gameDir, 'places'), Number(url.searchParams.get('id')));
+      if (!place) return false;
+      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
+      res.end(place);
+      return true;
+    }
+    if (sub === 'api' && lp === '/v1.1/avatar-fetch/') {
+      json(res, 200, {
+        resolvedAvatarType: 'R6',
+        accessoryVersionIds: [],
+        equippedGearVersionIds: [],
+        backpackGearVersionIds: [],
+        bodyColors: { HeadColor: 24, LeftArmColor: 24, LeftLegColor: 119, RightArmColor: 24, RightLegColor: 119, TorsoColor: 23 },
+        animations: {},
+        scales: { Height: 1, Width: 1, Head: 1, Depth: 1, Proportion: 0, BodyType: 0 },
+      });
+      return true;
+    }
+    if (lp === '/game/placelauncher.ashx') {
+      const user = session(req).user;
+      const placeId = Number(url.searchParams.get('placeId') ?? url.searchParams.get('placeid'));
+      if (!user) {
+        json(res, 200, { jobId: null, status: 4, joinScriptUrl: null, authenticationUrl: null, authenticationTicket: null, message: 'You are not signed in.' });
+        return true;
+      }
+      if (!loadPlace(path.join(config.gameDir, 'places'), placeId)) {
+        json(res, 200, { jobId: null, status: 4, joinScriptUrl: null, authenticationUrl: null, authenticationTicket: null, message: 'This place is not available.' });
+        return true;
+      }
+      const { status, job } = gameServers.request(placeId);
+      const joinScriptUrl = job && status === 2 ? `${site.origin('assetgame')}/Game/Join.ashx?placeId=${placeId}&jobId=${job.id}` : null;
+      json(res, 200, {
+        jobId: job?.id ?? null,
+        status,
+        joinScriptUrl,
+        authenticationUrl: `${site.origin('www')}/Login/Negotiate.ashx`,
+        authenticationTicket: joinScriptUrl ? 'session' : null,
+        message: null,
+      });
+      return true;
+    }
+    if (lp === '/login/negotiate.ashx') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('');
+      return true;
+    }
+    if (lp === '/game/join.ashx') {
+      const user = session(req).user;
+      const job = gameServers.find(url.searchParams.get('jobId') ?? '');
+      if (!user || !job || job.state !== 'running') {
+        res.writeHead(403, { 'Content-Type': 'text/plain' });
+        res.end('');
+        return true;
+      }
+      const characterAppearance = `${site.origin('api')}/v1.1/avatar-fetch/?placeId=${job.placeId}&userId=${user.id}`;
+      const body = JSON.stringify({
+        ClientPort: 0,
+        MachineAddress: config.gameAddress,
+        ServerPort: job.port,
+        PingUrl: '',
+        PingInterval: 120,
+        UserName: user.username,
+        SeleniumTestMode: false,
+        UserId: user.id,
+        SuperSafeChat: false,
+        CharacterAppearance: characterAppearance,
+        ClientTicket: clientTicket(joinKeys, { userId: user.id, userName: user.username, characterAppearance, jobId: job.id }),
+        GameId: job.id,
+        PlaceId: job.placeId,
+        MeasurementUrl: '',
+        WaitingForCharacterGuid: job.id,
+        BaseUrl: `${site.origin('www')}/`,
+        ChatStyle: 'ClassicAndBubble',
+        VendorId: 0,
+        ScreenShotInfo: '',
+        VideoInfo: '',
+        CreatorId: 1,
+        CreatorTypeEnum: 'User',
+        MembershipType: 'None',
+        AccountAge: 365,
+        CookieStoreFirstTimePlayKey: 'rbx_evt_ftp',
+        CookieStoreFiveMinutePlayKey: 'rbx_evt_fmp',
+        CookieStoreEnabled: true,
+        IsRobloxPlace: false,
+        GenerateTeleportJoin: false,
+        IsUnknownOrUnder13: false,
+        SessionId: job.id,
+        DataCenterId: 0,
+        UniverseId: job.placeId,
+        BrowserTrackerId: 0,
+        UsePortraitMode: false,
+        FollowUserId: 0,
+        characterAppearanceId: user.id,
+      });
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(joinKeys.sign(body));
+      return true;
+    }
+    return false;
+  }
+
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
     const sub = site.subdomainOf(req.headers.host);
@@ -586,6 +703,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
       return res.end();
     }
+    if ((sub === 'www' || sub === 'assetgame' || sub === 'api') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
     if (sub === 'api') return apiHost(req, res, p);
     if (sub === 'auth') return authHost(req, res, p);

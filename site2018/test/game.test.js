@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { createVerify } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { clientTicket, createGameServers, gameServerJob, loadPlace } from '../src/game.js';
+import { createJoinKeys } from '../src/joinkeys.js';
+import { envelope, openJobBody, parseFault } from '../src/rcc.js';
+
+test('a game server job is the JSON the 0.366 RCC runs', () => {
+  const job = JSON.parse(gameServerJob({ id: 'j', placeId: 7, port: 53641, baseUrl: 'ryzon18.test', address: '127.0.0.1', apiKey: 'k' }));
+  assert.equal(job.Mode, 'GameServer');
+  assert.equal(job.GameId, 'j');
+  assert.equal(job.Settings.PlaceId, 7);
+  assert.equal(job.Settings.PreferredPort, 53641);
+  assert.equal(job.Settings.MachineAddress, '127.0.0.1');
+});
+
+test('OpenJobEx escapes the job and reads faults', () => {
+  const body = envelope('OpenJobEx', openJobBody({ id: 'a<b', expiration: 60, name: 'n', script: '{"x":"<&>"}', args: [1, 'two', true] }));
+  assert.match(body, /<id>a&lt;b<\/id>/);
+  assert.match(body, /<script>\{&quot;x&quot;:&quot;&lt;&amp;&gt;&quot;\}<\/script>/);
+  assert.match(body, /<type>LUA_TNUMBER<\/type><value>1<\/value>/);
+  assert.match(body, /<type>LUA_TBOOLEAN<\/type><value>true<\/value>/);
+  assert.equal(parseFault('<faultstring>bad</faultstring>'), 'bad');
+  assert.equal(parseFault('<ok/>'), null);
+});
+
+test('jobs start once per place and report waiting until the RCC answers', async () => {
+  let release;
+  const opened = [];
+  const rcc = { openJob: (job) => { opened.push(job); return new Promise((r) => { release = r; }); } };
+  const servers = createGameServers({ rcc, baseUrl: 'd', address: '127.0.0.1', apiKey: 'k', ports: [53640, 53641] });
+  const a = servers.request(1);
+  assert.equal(a.status, 0);
+  assert.equal(servers.request(1).job, a.job);
+  assert.equal(opened.length, 1);
+  release();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(servers.request(1).status, 2);
+  assert.equal(servers.find(a.job.id), a.job);
+  assert.equal(servers.request(2).job.port, 53641);
+  assert.equal(servers.request(3).status, 6);
+});
+
+test('client tickets are signed with the join key', () => {
+  const keys = createJoinKeys(fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')));
+  const t = clientTicket(keys, { userId: 5, userName: 'Bob', characterAppearance: 'http://a/', jobId: 'j', now: new Date(Date.UTC(2018, 11, 5, 13, 4, 9)) });
+  const [ts, s1, s2] = t.split(';');
+  assert.equal(ts, '12/5/2018 1:04:09 PM');
+  assert.ok(createVerify('sha1').update(`5\nBob\nhttp://a/\nj\n${ts}`).verify(keys.publicKeys[0], s1, 'base64'));
+  assert.ok(createVerify('sha1').update(`5\nj\n${ts}`).verify(keys.publicKeys[0], s2, 'base64'));
+});
+
+test('places come only from numbered files', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'places-'));
+  fs.writeFileSync(path.join(dir, '3.rbxlx'), '<roblox/>');
+  assert.equal(String(loadPlace(dir, 3)), '<roblox/>');
+  assert.equal(loadPlace(dir, 4), null);
+  assert.equal(loadPlace(dir, -1), null);
+  assert.equal(loadPlace(dir, 1.5), null);
+});

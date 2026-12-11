@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import fs, { existsSync } from 'node:fs';
+import os from 'node:os';
 import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const DOMAIN = 'site.test';
 const WWW = `http://www.${DOMAIN}`;
 
 function start() {
-  const config = loadConfig({ SITE_DOMAIN: DOMAIN, PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret' });
+  const config = loadConfig({ SITE_DOMAIN: DOMAIN, PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')) });
   const server = createApp({ db: openDb(':memory:'), config });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
 }

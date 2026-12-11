@@ -1,0 +1,90 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const STATUS = { waiting: 0, loading: 1, joining: 2, failed: 4, full: 6 };
+
+export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, maxPlayers = 30 }) {
+  return JSON.stringify({
+    Mode: 'GameServer',
+    GameId: id,
+    Settings: {
+      Type: 'GameServer',
+      PlaceId: placeId,
+      CreatorId: 1,
+      CreatorType: 'User',
+      UniverseId: placeId,
+      PlaceVersion: 1,
+      GameId: id,
+      JobId: id,
+      MachineAddress: address,
+      PreferredPort: port,
+      MaxPlayers: maxPlayers,
+      MaxGameInstances: 1,
+      PreferredPlayerCapacity: maxPlayers,
+      GsmInterval: 5,
+      MatchmakingContextId: 1,
+      DataCenterId: '1',
+      ApiKey: apiKey,
+      BaseUrl: baseUrl,
+      GameCode: '',
+    },
+    Arguments: {},
+  });
+}
+
+export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {} }) {
+  const jobs = new Map();
+  const used = new Set();
+  const freePort = () => {
+    for (let p = ports[0]; p <= ports[1]; p++) if (!used.has(p)) return p;
+    return null;
+  };
+  function start(placeId) {
+    const port = freePort();
+    if (port === null) return null;
+    const job = { id: randomUUID(), placeId, port, state: 'loading', error: null, started: Date.now() };
+    used.add(port);
+    jobs.set(placeId, job);
+    const script = gameServerJob({ id: job.id, placeId, port, baseUrl, address, apiKey });
+    rcc.openJob({ id: job.id, expiration, name: job.id, script, args: [] })
+      .then(() => { job.state = 'running'; log(`game job ${job.id} place ${placeId} on ${port}`); })
+      .catch((e) => {
+        job.state = 'failed';
+        job.error = e.message;
+        used.delete(port);
+        log(`game job ${job.id} place ${placeId} failed: ${e.message}`);
+      });
+    return job;
+  }
+  return {
+    jobs,
+    request(placeId) {
+      let job = jobs.get(placeId);
+      if (!job || job.state === 'failed') job = start(placeId);
+      if (!job) return { status: STATUS.full, job: null };
+      return { status: job.state === 'running' ? STATUS.joining : STATUS.waiting, job };
+    },
+    find(jobId) {
+      for (const j of jobs.values()) if (j.id === jobId) return j;
+      return null;
+    },
+  };
+}
+
+export function loadPlace(dir, placeId) {
+  if (!Number.isSafeInteger(placeId) || placeId <= 0) return null;
+  const file = path.join(dir, `${placeId}.rbxlx`);
+  try {
+    return fs.readFileSync(file);
+  } catch {
+    return null;
+  }
+}
+
+export function clientTicket(joinKeys, { userId, userName, characterAppearance, jobId, now = new Date() }) {
+  const ts = `${now.getUTCMonth() + 1}/${now.getUTCDate()}/${now.getUTCFullYear()} ${((now.getUTCHours() + 11) % 12) + 1}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')} ${now.getUTCHours() < 12 ? 'AM' : 'PM'}`;
+  const sig1 = joinKeys.signRaw(`${userId}\n${userName}\n${characterAppearance}\n${jobId}\n${ts}`);
+  const sig2 = joinKeys.signRaw(`${userId}\n${jobId}\n${ts}`);
+  return `${ts};${sig1};${sig2}`;
+}

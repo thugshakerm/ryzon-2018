@@ -10,7 +10,7 @@ npm run build
 npm start
 ```
 
-Then open `http://www.ryzon2018.localhost:8080`. Node 22.13 or later is needed (`node:sqlite`).
+Then open `http://www.ryzon18.test:8080`. Node 22.13 or later is needed (`node:sqlite`). `.test` names don't resolve by themselves: point `ryzon18.test` and its `www`, `api`, `auth`, `assetgame`, `clientsettings.api`, `realtime`, `notifications`, `presence` and `abtesting` names at 127.0.0.1 in `/etc/hosts`.
 
 - `npm run fetch` downloads everything listed in `reference/` and checks each file against its pinned sha256. Nothing it downloads is committed: `vendor/` holds the captures, which contain other people's 2018 data.
 - `npm run build` turns the captures into `vendor/templates`. It fails if the shared shell no longer reproduces each capture exactly, or if a username, user id, profile link or thumbnail from a capture is left in a template.
@@ -66,3 +66,13 @@ Every icon sprite referenced by the April 2018 base stylesheet (`leanbase___44d3
 | ecsv2 | event pixels |
 
 Shapes follow what the 2018 bundles read. CSRF works like Roblox's: an unsafe request without a valid `X-CSRF-TOKEN` gets a 403 that carries the token, and the bundles retry with it.
+
+## Games
+
+Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy over SOAP (`RCC_URL`, default `http://127.0.0.1:64989/`):
+
+- `/Game/PlaceLauncher.ashx?request=RequestGame&placeId=` (signed in) starts a `GameServer` job for the place the first time (`OpenJobEx` with the JSON job the 0.366 RCC expects, `src/game.js`) on a free port from `GAME_PORTS` (53640-53700) and answers status 0 until the RCC has it, then status 2 with the join script URL.
+- `/Game/Join.ashx?jobId=` is the join script, signed like Roblox's (`--rbxsig%<sig>%` over `\r\n` + the JSON, SHA-1 with the 1024-bit key). Its `ClientTicket` is signed with the same key, the way the RCC checks it.
+- `/asset/?id=` serves places from `game/places/<id>.rbxlx`; `api` `/v1.1/avatar-fetch/` is the character appearance.
+- The signing keys are made on first start in `data/keys` (`KEYS_DIR`). The web client gets the public keys with its config and puts them in the engine in place of Roblox's; `rcc2018/tools/patch.py` does the same in `RCCService.exe`.
+- The RCC only trusts roblox.com and robloxlabs.com hosts, so `patch.py` puts the site's domain in place of robloxlabs.com. The domain must be 14 characters or fewer (`ryzon18.test` locally).

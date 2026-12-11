@@ -1,14 +1,17 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { replacePublicKeys } from './keys.mjs';
 import { createBoot } from './boot.mjs';
 import { createEnv, GuestAbort, mountContent, FILES_DIR } from './env.mjs';
 
 const out = process.argv[2] ?? join(import.meta.dirname, '..', 'out');
 const BASE = 0x01000000;
 const layout = JSON.parse(readFileSync(join(out, 'layout.json'), 'utf8'));
-const config = { baseHost: 'www.ryzon2018.localhost:8080', apiUrl: 'http://api.ryzon2018.localhost:8080', relayUrl: process.env.RBX18_RELAY ?? 'ws://www.ryzon2018.localhost:8080/sock-relay', user: { id: Number(process.env.RBX18_USER ?? 1), name: process.env.RBX18_NAME ?? 'Player' }, placeId: Number(process.env.RBX18_PLACE ?? 1), cookies: process.env.RBX18_COOKIE ? `.ROBLOSECURITY=${process.env.RBX18_COOKIE}` : '' };
-if (process.env.RBX18_COOKIE) config.relayHeaders = { Cookie: `.ROBLOSECURITY=${process.env.RBX18_COOKIE}`, Origin: 'http://www.ryzon2018.localhost:8080' };
+const site = process.env.RBX18_SITE ?? 'ryzon18.test:8080';
+const config = { baseHost: `www.${site}`, apiUrl: `http://api.${site}`, cookieDomain: site.split(':')[0], relayUrl: process.env.RBX18_RELAY ?? `ws://www.${site}/sock-relay`, user: { id: Number(process.env.RBX18_USER ?? 1), name: process.env.RBX18_NAME ?? 'Player' }, placeId: Number(process.env.RBX18_PLACE ?? 1), cookies: process.env.RBX18_COOKIE ? `.ROBLOSECURITY=${process.env.RBX18_COOKIE}` : '' };
+if (process.env.RBX18_COOKIE) config.relayHeaders = { Cookie: `.ROBLOSECURITY=${process.env.RBX18_COOKIE}`, Origin: `http://www.${site}` };
+if (process.env.RBX18_KEYS) config.publicKeys = process.env.RBX18_KEYS.split(',').map((p) => readFileSync(p, 'utf8'));
 const memory = new WebAssembly.Memory({ initial: 4096, maximum: 65536, shared: true });
 const module = await WebAssembly.compile(readFileSync(join(out, 'roblox.wasm')));
 const workers = new Set();
@@ -58,6 +61,7 @@ const instance = await WebAssembly.instantiate(module, { env: host.env });
 const x = instance.exports;
 host.bind({ ...x, memory });
 const image = readFileSync(join(out, 'image.bin'));
+replacePublicKeys(image, config.publicKeys);
 const need = BASE + image.length + (64 << 20);
 if (memory.buffer.byteLength < need) memory.grow(Math.ceil((need - memory.buffer.byteLength) / 65536));
 new Uint8Array(memory.buffer, BASE, image.length).set(image);

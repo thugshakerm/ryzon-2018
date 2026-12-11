@@ -27,7 +27,7 @@ export function under(root, relative) {
   return full.startsWith(base + path.sep) ? full : null;
 }
 
-export function createWebclient({ dir, relayUrl, origins }) {
+export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
   async function send(req, res, file, maxAge = 0) {
     let info;
     try {
@@ -74,6 +74,7 @@ export function createWebclient({ dir, relayUrl, origins }) {
         cookieDomain: origins.domain,
         cookies: `.ROBLOSECURITY=${mintToken(user.id)}`,
         relayUrl,
+        publicKeys,
       });
     }
     if (rest.startsWith('web/')) {
