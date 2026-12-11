@@ -262,6 +262,14 @@ class Program:
         if iid == A.ARM_INS_ADR and len(ops) == 2 and ops[0].kind == 'r' and ops[1].kind == 'i':
             tb[ops[0].reg] = ((ins.pc & ~3) + ops[1].imm) & 0xffffffff
             return pending
+        if iid == A.ARM_INS_ADD and fn.thumb and len(ops) == 3 and ops[0].kind == 'r' and ops[1].kind == 'r' and ops[1].reg == 'pc' and ops[2].kind == 'i':
+            tb[ops[0].reg] = ((ins.pc & ~3) + ops[2].imm) & 0xffffffff
+            return pending
+        if iid == A.ARM_INS_ADD and fn.thumb and len(ops) == 3 and all(o.kind == 'r' for o in ops) and ops[1].reg in tb and ops[2].stype == A.ARM_SFT_LSL and ops[2].sval == 2:
+            n = self.table_count(fn, ins, ops[2].reg)
+            base = tb[ops[1].reg]
+            tb.pop(ops[0].reg, None)
+            return (base, n, ins.addr, True) if n else None
         if iid == A.ARM_INS_LDR and len(ops) == 2 and ops[1].kind == 'm' and ops[1].base in tb and ops[1].index and not ops[1].disp:
             n = None
             if ops[1].lshift == 2 or (ops[1].stype == A.ARM_SFT_LSL and ops[1].sval == 2):
@@ -278,7 +286,7 @@ class Program:
             if n <= 4096 and base + 4 * n <= len(self.im.mem):
                 ts = []
                 for k in range(n):
-                    t = (base + self.im.u32(base + 4 * k)) & 0xffffffff & ~1
+                    t = (base + 4 * k) & ~1 if len(pending) > 3 else (base + self.im.u32(base + 4 * k)) & 0xffffffff & ~1
                     if fn.lo <= t < fn.hi:
                         ts.append(t)
                 if ts:
