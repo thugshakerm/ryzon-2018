@@ -83,6 +83,7 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
 
   function open({ idx, type, host, port, sock }) {
     close({ idx });
+    log(`net: ${type === 2 ? 'udp' : 'tcp'} ${host}:${port}`);
     const url = `${relayUrl}?t=${type === 2 ? 'udp' : 'tcp'}&h=${encodeURIComponent(host)}&p=${port}`;
     let ws;
     try {
