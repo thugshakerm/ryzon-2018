@@ -134,3 +134,14 @@ test('serves the CDN mirror under the original paths only', { skip: !ready && 'r
     server.close();
   }
 });
+
+test('answers the engine client settings with an empty set', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
+  const { server, port } = await start();
+  try {
+    const r = await request(port, `clientsettings.api.${DOMAIN}`, '/Setting/QuietGet/ClientAppSettings/?apiKey=x');
+    assert.equal(r.status, 200);
+    assert.deepEqual(JSON.parse(r.body), {});
+  } finally {
+    server.close();
+  }
+});

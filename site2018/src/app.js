@@ -570,6 +570,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
     if (sub === 'ecsv2') return pixel(res);
+    if (/^\/setting\/quietget\/[a-z0-9]+\/?$/i.test(url.pathname) && (sub === 'www' || /^clientsettings(\.api)?$/.test(sub))) {
+      return json(res, 200, {});
+    }
 
     if (req.headers.origin && UNSAFE_METHODS.has(req.method) && !site.isSiteOrigin(req.headers.origin)) {
       return json(res, 403, { errors: [{ code: 0, message: 'Forbidden' }] });
