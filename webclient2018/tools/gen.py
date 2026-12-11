@@ -159,6 +159,9 @@ def main():
         json.dump(layout, f, indent=1)
     with open(os.path.join(out, 'unsupported.json'), 'w') as f:
         json.dump(unsupported.most_common(), f, indent=1)
+    for name in os.listdir(gen):
+        if name.startswith('f') and name.endswith('.c') and int(name[1:5]) >= shard_no:
+            os.remove(os.path.join(gen, name))
     log(f'shards {shard_no}, unsupported {sum(unsupported.values())}')
     for k, v in unsupported.most_common(60):
         log(f'  {v:7d} {k}')

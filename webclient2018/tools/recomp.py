@@ -76,6 +76,8 @@ class Insn:
         self.wb = i.writeback
         self.post = i.post_index
         self.uf = i.update_flags
+        if self.uf and i.mnemonic[:3] in ('adc', 'sbc', 'rsc'):
+            self.uf = i.mnemonic[3:4] == 's'
         self.thumb = thumb
         try:
             self.regs_write = {i.reg_name(r) for r in i.regs_access()[1]}
