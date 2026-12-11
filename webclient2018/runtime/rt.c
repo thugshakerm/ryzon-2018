@@ -14,6 +14,11 @@ uint32_t rt_hostfn(GuestFn fn, uint32_t arg) {
     return RT_HOSTFN_BASE + RT_HOSTFN_STRIDE * hostfn_count++;
 }
 
+static uint32_t plt_imm(uint32_t ins) {
+    uint32_t imm = ins & 0xffu, r = ((ins >> 8) & 0xfu) * 2u;
+    return r ? (imm >> r) | (imm << (32u - r)) : imm;
+}
+
 void rt_call(Cpu *c, uint32_t addr) {
     uint32_t a = addr & ~1u;
     if (a >= RT_HOSTFN_BASE && a < RT_HOSTFN_BASE + hostfn_count * RT_HOSTFN_STRIDE) {
@@ -35,6 +40,18 @@ void rt_call(Cpu *c, uint32_t addr) {
             return;
         }
         if (m < a) lo = mid + 1; else hi = mid;
+    }
+    if (!(addr & 3u) && a >= RT_BASE) {
+        uint32_t w0 = LD32(a), w1 = LD32(a + 4), w2 = LD32(a + 8);
+        if ((w0 & 0xfffff000u) == 0xe28fc000u && (w1 & 0xfffff000u) == 0xe28cc000u && (w2 & 0xfffff000u) == 0xe5bcf000u) {
+            uint32_t got = a + 8 + plt_imm(w0) + plt_imm(w1) + (w2 & 0xfffu);
+            uint32_t target = LD32(got);
+            if (target && target != addr) {
+                c->r[12] = got;
+                rt_call(c, target);
+                return;
+            }
+        }
     }
     rt_trap(c, addr, "call to unknown address");
 }

@@ -152,11 +152,57 @@ class Program:
         self.unresolved_tables = []
         self.pads = self.im.landing_pads()
 
+    def collect_evidence(self):
+        votes = {}
+        quick = {False: Cs(CS_ARCH_ARM, CS_MODE_ARM), True: Cs(CS_ARCH_ARM, CS_MODE_THUMB)}
+        starts = self.exidx + [self.im.text_hi]
+        for k in range(len(starts) - 1):
+            lo, hi = starts[k], starts[k + 1]
+            if not (self.im.text_lo <= lo < hi <= self.im.text_hi) or hi - lo > 0x100000:
+                continue
+            thumb = self.guess_mode(lo)
+            code = bytes(self.im.mem[lo:hi])
+            for size, mnem, ops in ((i[1], i[2], i[3]) for i in quick[thumb].disasm_lite(code, lo)):
+                if mnem not in ('bl', 'blx') or not ops.startswith('#'):
+                    continue
+                try:
+                    t = int(ops[1:], 16)
+                except ValueError:
+                    continue
+                if not (self.im.text_lo <= t < self.im.text_hi):
+                    continue
+                tm = thumb if mnem == 'bl' else not thumb
+                v = votes.setdefault(t & ~1, [0, 0])
+                v[1 if tm else 0] += 1
+        self.evidence = {a: v[1] > v[0] for a, v in votes.items() if v[0] != v[1]}
+
+    def guess_mode(self, addr):
+        if addr in self.thumb_ptrs:
+            return True
+        if addr in self.arm_ptrs:
+            return False
+        if addr % 4 == 0:
+            words = [self.im.u32(addr + 4 * i) for i in range(8)]
+            if (words[0] >> 28) == 0xE and sum(1 for w in words if (w >> 28) in (0xE, 0x0, 0x1)) >= 7:
+                try:
+                    ins = list(self.dec.run(addr, False, 32))
+                except Exception:
+                    ins = []
+                if len(ins) >= 6 and not any(i.mnem.split('.')[0] in ('ldc', 'stc', 'ldcl', 'stcl', 'cdp', 'mcr', 'mrc', 'mcrr', 'mrrc') for i in ins):
+                    return False
+        return self.heuristic_mode(addr)
+
     def mode_of(self, addr):
         if addr in self.thumb_ptrs:
             return True
         if addr in self.arm_ptrs:
             return False
+        ev = getattr(self, 'evidence', {}).get(addr)
+        if ev is not None:
+            return ev
+        return self.guess_mode(addr)
+
+    def heuristic_mode(self, addr):
         if addr % 4 == 0 and (self.im.u32(addr) >> 28) == 0xE:
             try:
                 ins = list(self.dec.run(addr, False, 16))
@@ -181,6 +227,7 @@ class Program:
         return True
 
     def seed(self):
+        self.collect_evidence()
         for p in self.im.code_pointers:
             self.add_entry(p & ~1, bool(p & 1))
         for a in self.im.exports.values():
