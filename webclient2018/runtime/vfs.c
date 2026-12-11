@@ -610,7 +610,7 @@ H(fclose) {
     RET32(0);
 }
 
-static int32_t file_getc(Cpu *c, uint32_t f) {
+int32_t file_getc(Cpu *c, uint32_t f) {
     int fd = fd_of(f);
     if (fd < 0) return -1;
     if (fd > 2 && LD32(f + 12)) {

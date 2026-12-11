@@ -19,6 +19,31 @@ static uint32_t plt_imm(uint32_t ins) {
     return r ? (imm >> r) | (imm << (32u - r)) : imm;
 }
 
+static void kuser(Cpu *c, uint32_t a) {
+    if (a == 0xffff0fa0u) {
+        __atomic_thread_fence(__ATOMIC_SEQ_CST);
+    } else if (a == 0xffff0fc0u) {
+        uint32_t expected = c->r[0];
+        int ok = __atomic_compare_exchange_n((uint32_t *)HP(c->r[2]), &expected, c->r[1], 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+        c->r[0] = ok ? 0 : 1;
+        c->c = ok ? 1 : 0;
+        c->z = ok ? 1 : 0;
+    } else if (a == 0xffff0f60u) {
+        uint64_t expected = *(uint64_t *)HP(c->r[0]);
+        uint64_t desired = *(uint64_t *)HP(c->r[1]);
+        int ok = __atomic_compare_exchange_n((uint64_t *)HP(c->r[2]), &expected, desired, 0, __ATOMIC_SEQ_CST, __ATOMIC_SEQ_CST);
+        c->r[0] = ok ? 0 : 1;
+        c->c = ok ? 1 : 0;
+        c->z = ok ? 1 : 0;
+    } else if (a == 0xffff0fe0u) {
+        c->r[0] = c->tls;
+    } else if (a == 0xffff0ffcu) {
+        c->r[0] = 2;
+    } else {
+        rt_trap(c, a, "unknown kernel helper");
+    }
+}
+
 void rt_call(Cpu *c, uint32_t addr) {
     uint32_t a = addr & ~1u;
     if (a >= RT_HOSTFN_BASE && a < RT_HOSTFN_BASE + hostfn_count * RT_HOSTFN_STRIDE) {
@@ -41,7 +66,11 @@ void rt_call(Cpu *c, uint32_t addr) {
         }
         if (m < a) lo = mid + 1; else hi = mid;
     }
-    if (!(addr & 3u) && a >= RT_BASE) {
+    if (a >= 0xffff0f00u) {
+        kuser(c, a);
+        return;
+    }
+    if (!(addr & 3u) && a >= RT_BASE && a + 12u <= RT_BASE + rt_image_span) {
         uint32_t w0 = LD32(a), w1 = LD32(a + 4), w2 = LD32(a + 8);
         if ((w0 & 0xfffff000u) == 0xe28fc000u && (w1 & 0xfffff000u) == 0xe28cc000u && (w2 & 0xfffff000u) == 0xe5bcf000u) {
             uint32_t got = a + 8 + plt_imm(w0) + plt_imm(w1) + (w2 & 0xfffu);
@@ -51,6 +80,16 @@ void rt_call(Cpu *c, uint32_t addr) {
                 rt_call(c, target);
                 return;
             }
+        }
+        if (w0 == 0xe59fc000u && w1 == 0xe08cf00fu) {
+            uint32_t target = w2 + a + 12u;
+            c->r[12] = target;
+            rt_call(c, target);
+            return;
+        }
+        if (w0 == 0xe51ff004u) {
+            rt_call(c, w1);
+            return;
         }
     }
     rt_trap(c, addr, "call to unknown address");

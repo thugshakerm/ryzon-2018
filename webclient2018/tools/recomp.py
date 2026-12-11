@@ -145,6 +145,7 @@ class Program:
         self.im = Image(path)
         self.dec = Decoder(self.im)
         self.exidx = sorted(set(self.im.exidx_list))
+        self.exidx_set = set(self.exidx)
         self.arm_ptrs = {p for p in self.im.code_pointers if not p & 1}
         self.thumb_ptrs = {p & ~1 for p in self.im.code_pointers if p & 1}
         self.entries = {}
@@ -247,6 +248,32 @@ class Program:
             return ('func', name & ~1, bool(name & 1) or self.mode_of(name & ~1) if not name & 1 else True)
         return ('func', target, thumb)
 
+    def track_pointer(self, ins, lit, out):
+        ops = ins.ops
+        iid = ins.id
+        if iid == A.ARM_INS_LDR and len(ops) == 2 and ops[0].kind == 'r' and ops[1].kind == 'm' and ops[1].base == 'pc' and ops[1].index is None and ins.cc in (A.ARM_CC_AL, A.ARM_CC_INVALID):
+            a = (ins.pc & ~3) + ops[1].disp
+            if self.im.text_lo <= a and a + 4 <= len(self.im.mem):
+                lit[ops[0].reg] = self.im.u32(a)
+                return
+        if iid == A.ARM_INS_ADD and ops and ops[0].kind == 'r':
+            regs = [o.reg for o in ops if o.kind == 'r']
+            other = None
+            if len(ops) == 2 and len(regs) == 2 and regs[1] == 'pc':
+                other = regs[0]
+            elif len(ops) == 3 and len(regs) == 3 and 'pc' in regs[1:]:
+                other = regs[2] if regs[1] == 'pc' else regs[1]
+            if other is not None and other in lit:
+                v = (lit[other] + ins.pc) & 0xffffffff
+                t = v & ~1
+                if self.im.text_lo <= t < self.im.text_hi:
+                    if v & 1:
+                        out.append((t, True))
+                    elif t in self.exidx_set:
+                        out.append((t, self.mode_of(t)))
+        for r in ins.regs_write:
+            lit.pop(r, None)
+
     def table_count(self, fn, ins, reg):
         best = None
         for back in range(2, 40, 2):
@@ -281,6 +308,7 @@ class Program:
             seen_blocks.add(start)
             addr = start
             stopped = False
+            lit = {}
             for ins in self.dec.run(start, thumb, max(64, hi - start + 4)):
                 if ins.addr != addr:
                     break
@@ -289,6 +317,7 @@ class Program:
                     break
                 fn.insns[ins.addr] = ins
                 addr = ins.addr + ins.size
+                self.track_pointer(ins, lit, new_entries)
                 cond = ins.cc not in (A.ARM_CC_AL, A.ARM_CC_INVALID)
                 iid = ins.id
                 if iid == A.ARM_INS_B or iid in (A.ARM_INS_CBZ, A.ARM_INS_CBNZ):

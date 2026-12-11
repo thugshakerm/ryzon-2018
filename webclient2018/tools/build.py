@@ -14,7 +14,7 @@ CFLAGS = ['clang', '--target=wasm32', '-O2', '-ffreestanding', '-fno-builtin', '
           '-mbulk-memory', '-matomics', '-mnontrapping-fptoint', '-msign-ext',
           '-Wno-unused-label', '-Wno-unused-variable', '-Wno-unused-value', '-Wno-unused-but-set-variable',
           '-Wno-incompatible-library-redeclaration', '-Wno-builtin-requires-header']
-RUNTIME = ['rt.c', 'fmt.c', 'heap.c', 'libc.c', 'neon.c', 'hostlibc.c', 'hostmisc.c', 'hostthread.c', 'hoststdio.c', 'vfs.c', 'net.c', 'hostzlib.c', 'hostgl.c', 'hostfmod.c', 'jni.c', 'start.c']
+RUNTIME = ['rt.c', 'fmt.c', 'heap.c', 'libc.c', 'neon.c', 'hostlibc.c', 'hostmisc.c', 'hostthread.c', 'hoststdio.c', 'vfs.c', 'net.c', 'hostzlib.c', 'hostwide.c', 'hostgl.c', 'hostfmod.c', 'jni.c', 'start.c']
 LDFLAGS = ['wasm-ld', '--no-entry', '--stack-first', '-z', 'stack-size=1048576', '--initial-memory=268435456',
            '--max-memory=4294967296', '--shared-memory', '--import-memory', '--allow-undefined', '--gc-sections']
 
