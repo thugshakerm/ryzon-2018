@@ -264,7 +264,7 @@ class Program:
             return pending
         if iid == A.ARM_INS_LDR and len(ops) == 2 and ops[1].kind == 'm' and ops[1].base in tb and ops[1].index and not ops[1].disp:
             n = None
-            if ops[1].lshift == 2:
+            if ops[1].lshift == 2 or (ops[1].stype == A.ARM_SFT_LSL and ops[1].sval == 2):
                 n = self.table_count(fn, ins, ops[1].index)
             else:
                 for back in range(2, 24, 2):
