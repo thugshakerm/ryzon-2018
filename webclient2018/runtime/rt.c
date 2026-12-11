@@ -87,6 +87,12 @@ void rt_call(Cpu *c, uint32_t addr) {
             rt_call(c, target);
             return;
         }
+        if (w0 == 0xe59fc004u && w1 == 0xe08fc00cu && w2 == 0xe12fff1cu) {
+            uint32_t target = LD32(a + 12u) + a + 12u;
+            c->r[12] = target;
+            rt_call(c, target);
+            return;
+        }
         if (w0 == 0xe51ff004u) {
             rt_call(c, w1);
             return;

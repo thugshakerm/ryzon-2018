@@ -31,3 +31,18 @@ export function replacePublicKeys(image, keys) {
   }
   return replaced;
 }
+
+const TRUSTED = ['robloxlabs.com', '.robloxlabs.com'];
+
+export function trustDomain(image, domain) {
+  if (!domain) return;
+  const host = domain.split(':')[0].toLowerCase();
+  if (host.length > TRUSTED[0].length || !/^[a-z0-9.-]+$/.test(host)) throw new Error(`site domain ${host} is longer than ${TRUSTED[0].length} characters`);
+  for (const [old, now] of [[TRUSTED[0], host], [TRUSTED[1], `.${host}`]]) {
+    const at = find(image, `\0${old}\0`, 0);
+    if (at < 0) throw new Error(`no ${old} in the image`);
+    const bytes = new Uint8Array(old.length);
+    bytes.set(new TextEncoder().encode(now));
+    image.set(bytes, at + 1);
+  }
+}

@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { replacePublicKeys } from './keys.mjs';
+import { replacePublicKeys, trustDomain } from './keys.mjs';
 import { createBoot } from './boot.mjs';
 import { createEnv, GuestAbort, mountContent, FILES_DIR } from './env.mjs';
 
@@ -62,6 +62,7 @@ const x = instance.exports;
 host.bind({ ...x, memory });
 const image = readFileSync(join(out, 'image.bin'));
 replacePublicKeys(image, config.publicKeys);
+trustDomain(image, config.cookieDomain);
 const need = BASE + image.length + (64 << 20);
 if (memory.buffer.byteLength < need) memory.grow(Math.ceil((need - memory.buffer.byteLength) / 65536));
 new Uint8Array(memory.buffer, BASE, image.length).set(image);

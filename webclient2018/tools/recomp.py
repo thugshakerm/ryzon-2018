@@ -309,10 +309,13 @@ class Program:
             addr = start
             stopped = False
             lit = {}
+            it_left = 0
             for ins in self.dec.run(start, thumb, max(64, hi - start + 4)):
                 if ins.addr != addr:
                     break
-                if ins.addr in fn.insns and ins.addr != start:
+                in_it = it_left > 0
+                it_left = len(ins.mnem) - 1 if ins.id == A.ARM_INS_IT else max(0, it_left - 1)
+                if ins.addr in fn.insns and ins.addr != start and not in_it and ins.id != A.ARM_INS_IT:
                     stopped = True
                     break
                 fn.insns[ins.addr] = ins
