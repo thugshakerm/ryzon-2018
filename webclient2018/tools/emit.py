@@ -1,3 +1,4 @@
+import re
 import os
 import struct
 from capstone import arm as A
@@ -871,6 +872,10 @@ class FnEmitter:
         base = self.R(m.base)
         offs = [voff(r.reg) for r in regs]
         lane = regs[0].vidx
+        if lane < 0:
+            found = re.search(r'\bd\d+\[(\d+)\]', ins.opstr)
+            if found:
+                lane = int(found.group(1))
         rep = '[]' in ins.opstr
         if rep:
             mode = 2
