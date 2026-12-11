@@ -28,7 +28,7 @@ async function start({ module, memory, config, layout, manifest }) {
   status(`Running ${count} constructors`);
   for (let i = 0; i < count; i++) x.rt_run_init(i);
   x.rt_call4(layout.exports.JNI_OnLoad, x.rt_jni_vm(), 0, 0, 0);
-  boot = createBoot({ x, java: host.java, exports: layout.exports, config, log: (t) => postMessage({ op: 'log', tid: 1, fd: 2, text: t }) });
+  boot = createBoot({ x: { ...x, memory }, java: host.java, exports: layout.exports, config, log: (t) => postMessage({ op: 'log', tid: 1, fd: 2, text: t }) });
   status('Applying settings');
   boot.settings();
   boot.initClientSettings();

@@ -82,7 +82,7 @@ try {
   i = -1;
   const version = x.rt_call4(layout.exports.JNI_OnLoad, x.rt_jni_vm(), 0, 0, 0);
   console.log(`JNI_OnLoad returned 0x${(version >>> 0).toString(16)}`);
-  const boot = createBoot({ x, java: host.java, exports: layout.exports, config });
+  const boot = createBoot({ x: { ...x, memory }, java: host.java, exports: layout.exports, config });
   step = 'settings';
   boot.settings();
   step = 'nativeInitClientSettings';

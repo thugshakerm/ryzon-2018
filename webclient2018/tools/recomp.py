@@ -316,12 +316,20 @@ class Program:
 
     def table_count(self, fn, ins, reg):
         best = None
+        other = None
         for back in range(2, 40, 2):
             p = fn.insns.get(ins.addr - back)
             if p is None:
                 continue
-            if p.id == A.ARM_INS_CMP and len(p.ops) == 2 and p.ops[0].kind == 'r' and p.ops[0].reg == reg and p.ops[1].kind == 'i':
-                best = p.ops[1].imm + 1
+            if p.id == A.ARM_INS_CMP and len(p.ops) == 2 and p.ops[0].kind == 'r' and p.ops[1].kind == 'i':
+                if p.ops[0].reg == reg:
+                    best = p.ops[1].imm + 1
+                    break
+                if other is None:
+                    other = (p.ops[0].reg, p.ops[1].imm)
+                    continue
+            if other and p.id == A.ARM_INS_LSR and len(p.ops) == 3 and p.ops[0].reg == other[0] and p.ops[1].kind == 'r' and p.ops[1].reg == reg and p.ops[2].kind == 'i':
+                best = (other[1] + 1) << p.ops[2].imm
                 break
             if reg in p.regs_write and p.id != A.ARM_INS_CMP:
                 break
