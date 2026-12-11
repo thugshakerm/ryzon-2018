@@ -670,6 +670,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
         UsePortraitMode: false,
         FollowUserId: 0,
         characterAppearanceId: user.id,
+        RobloxLocale: 'en_us',
+        GameLocale: 'en_us',
+        CountryCode: 'US',
       });
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(joinKeys.sign(body));

@@ -236,6 +236,12 @@ class FnEmitter:
             return []
         if iid in FENCES:
             return ['rt_fence();']
+        if iid == A.ARM_INS_ADD and ins.addr in self.fn.tables:
+            ts = self.fn.tables[ins.addr]
+            for t in ts:
+                self.gotos.add(t)
+            cases = ' '.join(f'case {k}: goto L{t:x};' for k, t in enumerate(ts))
+            return [f'switch ({self.R(ops[2].reg)}) {{ {cases} default: TRAP({h(ins.addr)},"table"); }}']
         if iid in ALU:
             return self.alu(ALU[iid])
         if iid in (A.ARM_INS_MOV, A.ARM_INS_MVN, A.ARM_INS_MOVS):

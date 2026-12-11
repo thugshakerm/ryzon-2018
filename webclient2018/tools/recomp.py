@@ -63,7 +63,7 @@ class Op:
 
 
 class Insn:
-    __slots__ = ('addr', 'size', 'id', 'mnem', 'opstr', 'cc', 'ops', 'wb', 'post', 'uf', 'thumb', 'regs_write')
+    __slots__ = ('addr', 'size', 'id', 'mnem', 'opstr', 'cc', 'ops', 'wb', 'post', 'uf', 'thumb', 'regs_write', 'shift')
 
     def __init__(self, i, thumb):
         self.addr = i.address
@@ -79,6 +79,8 @@ class Insn:
         if self.uf and i.mnemonic[:3] in ('adc', 'sbc', 'rsc'):
             self.uf = i.mnemonic[3:4] == 's'
         self.thumb = thumb
+        last = i.operands[-1] if i.operands else None
+        self.shift = (last.shift.type, last.shift.value) if last is not None and last.type == A.ARM_OP_REG else (0, 0)
         try:
             self.regs_write = {i.reg_name(r) for r in i.regs_access()[1]}
         except Exception:
@@ -367,6 +369,18 @@ class Program:
                         work.append(t)
                     stopped = True
                     break
+                if iid == A.ARM_INS_ADD and not thumb and len(ins.ops) == 3 and ins.ops[0].kind == 'r' and ins.ops[0].reg == 'pc' and ins.ops[1].kind == 'r' and ins.ops[1].reg == 'pc' and ins.ops[2].kind == 'r' and ins.shift == (A.ARM_SFT_LSL, 2):
+                    n = self.table_count(fn, ins, ins.ops[2].reg)
+                    if n is not None and n <= 4096:
+                        ts = [ins.addr + 8 + 4 * k for k in range(n)]
+                        fn.tables[ins.addr] = ts
+                        for t in ts:
+                            fn.targets.add(t)
+                            work.append(t)
+                        if not cond:
+                            stopped = True
+                            break
+                        continue
                 if iid == A.ARM_INS_BX or is_pc_write(ins):
                     if not cond:
                         stopped = True
