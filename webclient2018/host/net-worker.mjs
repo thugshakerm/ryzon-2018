@@ -111,9 +111,10 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
       conn.inbox.push(new Uint8Array(ev.data));
       deliver(conn);
     };
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (conns.get(idx) !== conn) return;
       if (!conn.open) {
+        log(`net: ${host}:${port} refused (${ev.code})`);
         store(sock + OFF_ERR, 111);
         store(sock + OFF_STATE, S_FAILED);
         bump();
@@ -151,7 +152,6 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     else if (m.op === 'send') send(m);
     else if (m.op === 'close') close(m);
   };
-  channel.unref?.();
   return channel;
 }
 
@@ -168,7 +168,7 @@ export function netClient(memory) {
   return {
     js_net(op, idx, a, b, c, d) {
       if (op === 1) channel.postMessage({ op: 'open', idx, type: a, host: cstr(b), port: c, sock: d });
-      else if (op === 2) channel.postMessage({ op: 'send', idx, data: new Uint8Array(memory.buffer.slice(a, a + b)) });
+      else if (op === 2) channel.postMessage({ op: 'send', idx, data: new Uint8Array(new Uint8Array(memory.buffer, a, b)) });
       else if (op === 3) channel.postMessage({ op: 'close', idx });
       return 0;
     },

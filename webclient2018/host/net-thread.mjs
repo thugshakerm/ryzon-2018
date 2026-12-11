@@ -1,4 +1,5 @@
 import { workerData } from 'node:worker_threads';
+import { writeSync } from 'node:fs';
 import { startNet } from './net-worker.mjs';
 
 const { memory, seqAddr, ringSize, relayUrl, relayHeaders } = workerData;
@@ -9,4 +10,4 @@ const WebSocketImpl = relayHeaders
       }
     }
   : WebSocket;
-startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl, log: (m) => process.stderr.write(`[net] ${m}\n`) });
+startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl, log: (m) => writeSync(2, `[net] ${m}\n`) });

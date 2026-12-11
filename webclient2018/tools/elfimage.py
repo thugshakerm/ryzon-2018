@@ -126,6 +126,11 @@ class Image:
     def plt_target(self, addr):
         if addr in self.plt_slots:
             return self.plt_slots[addr]
+        if not addr & 3 and self.text_lo <= addr < self.text_hi and self.u32(addr) == 0xe59fc000 and self.u32(addr + 4) == 0xe08ff00c:
+            dest = (addr + 12 + self.u32(addr + 8)) & 0xffffffff
+            inner = self.plt_target(dest) if dest != addr else None
+            self.plt_slots[addr] = inner if inner is not None else dest
+            return self.plt_slots[addr]
         if not (self.plt_lo <= addr < self.plt_hi):
             return None
         w = [self.u32(addr + 4 * i) for i in range(3)]

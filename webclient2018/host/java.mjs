@@ -8,7 +8,7 @@ export function createJava(getExports, config, log) {
     const u8 = new Uint8Array(getExports().memory.buffer);
     let e = p;
     while (u8[e]) e++;
-    return decoder.decode(u8.subarray(p, e));
+    return decoder.decode(u8.slice(p, e));
   };
   const jstring = (s) => {
     if (s == null) return 0;
@@ -28,7 +28,7 @@ export function createJava(getExports, config, log) {
     const x = getExports();
     if (!h || x.rt_jni_kind(h) !== 4) return null;
     const p = x.rt_jni_data(h);
-    return decoder.decode(new Uint8Array(x.memory.buffer, p, x.rt_jni_length(h)));
+    return decoder.decode(new Uint8Array(x.memory.buffer, p, x.rt_jni_length(h)).slice());
   };
 
   const fields = new Map();
@@ -63,7 +63,11 @@ export function createJava(getExports, config, log) {
       getAlternateName: () => jstring(user.name ?? ''),
       getMembershipType: () => 0,
     },
-    'com/roblox/client/jni/NativeLocaleJavaInterface': {},
+    'com/roblox/client/jni/NativeLocaleJavaInterface': {
+      getLocale: () => jstring(config.locale ?? 'en_US'),
+      getRobloxLocale: () => jstring(config.robloxLocale ?? 'en_us'),
+      getGameLocale: () => jstring(config.gameLocale ?? 'en_us'),
+    },
     'com/roblox/client/util/NetworkUtils': {},
     'com/roblox/engine/jni/SessionReporterJavaInterface': {},
   };
