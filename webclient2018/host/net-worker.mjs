@@ -150,11 +150,13 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     else if (m.op === 'send') send(m);
     else if (m.op === 'close') close(m);
   };
+  channel.unref?.();
   return channel;
 }
 
 export function netClient(memory) {
   const channel = new BroadcastChannel('rbx18-net');
+  channel.unref?.();
   const decoder = new TextDecoder();
   const cstr = (p) => {
     const m = new Uint8Array(memory.buffer);

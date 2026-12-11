@@ -3,6 +3,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken, usernameValid, verifyPassword } from './auth.js';
 import { createRealtime } from './realtime.js';
+import { createSockRelay, parseAllow } from './sockrelay.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { loadTemplates, render } from './templates.js';
 
@@ -98,6 +99,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const templates = loadTemplates(config.vendorDir, site.rewrite);
   const textCache = new Map();
   const realtime = createRealtime({ now });
+  const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
+  const sockRelay = createSockRelay({
+    rules: parseAllow(config.relayAllow),
+    resolveTarget: (host, port) =>
+      siteHost(host.toLowerCase()) ? { host: config.host === '0.0.0.0' ? '127.0.0.1' : config.host, port } : { host, port },
+  });
 
   const stmt = {
     userByName: db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?'),
@@ -509,6 +516,17 @@ export function createApp({ db, config, now = () => Date.now() }) {
     socket.on('error', () => socket.destroy());
     const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
     const origin = req.headers.origin;
+    if (
+      site.subdomainOf(req.headers.host) === 'www' &&
+      url.pathname === '/sock-relay' &&
+      String(req.headers.upgrade ?? '').toLowerCase() === 'websocket'
+    ) {
+      if (!origin || !site.isSiteOrigin(origin)) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+        return;
+      }
+      return sockRelay.upgrade(req, socket, session(req).user, url);
+    }
     const valid =
       site.subdomainOf(req.headers.host) === 'realtime' &&
       url.pathname.replace(/^\/+/, '/') === '/notifications/connect' &&

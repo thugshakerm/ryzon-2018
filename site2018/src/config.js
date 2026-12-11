@@ -20,5 +20,6 @@ export function loadConfig(env = process.env) {
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),
     dbFile: env.DB_PATH ?? path.join(root, 'data', 'site2018.sqlite'),
     secret: env.SITE_SECRET ?? randomBytes(32).toString('hex'),
+    relayAllow: env.RELAY_ALLOW ?? `tcp:${domain}:${port},tcp:*.${domain}:${port},udp:127.0.0.1:53640-53700`,
   };
 }

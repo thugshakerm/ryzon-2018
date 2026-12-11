@@ -6,7 +6,7 @@ const TOKEN_TTL_MS = 5 * 60 * 1000;
 const MAX_FRAME = 64 * 1024;
 const HUB = 'userNotificationHub';
 
-function frame(opcode, payload) {
+export function frame(opcode, payload) {
   const data = Buffer.isBuffer(payload) ? payload : Buffer.from(payload, 'utf8');
   let header;
   if (data.length < 126) {
@@ -25,7 +25,7 @@ function frame(opcode, payload) {
   return Buffer.concat([header, data]);
 }
 
-export function parseFrames(buffer) {
+export function parseFrames(buffer, maxFrame = MAX_FRAME) {
   const frames = [];
   let offset = 0;
   while (buffer.length - offset >= 2) {
@@ -41,11 +41,11 @@ export function parseFrames(buffer) {
     } else if (length === 127) {
       if (buffer.length - cursor < 8) break;
       const big = buffer.readBigUInt64BE(cursor);
-      if (big > BigInt(MAX_FRAME)) throw new Error('frame too large');
+      if (big > BigInt(maxFrame)) throw new Error('frame too large');
       length = Number(big);
       cursor += 8;
     }
-    if (length > MAX_FRAME) throw new Error('frame too large');
+    if (length > maxFrame) throw new Error('frame too large');
     if (!masked) throw new Error('client frames must be masked');
     if (buffer.length - cursor < 4 + length) break;
     const mask = buffer.subarray(cursor, cursor + 4);
