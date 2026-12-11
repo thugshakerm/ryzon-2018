@@ -1,12 +1,13 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
+import { createBoot } from './boot.mjs';
 import { createEnv, GuestAbort, mountContent, FILES_DIR } from './env.mjs';
 
 const out = process.argv[2] ?? join(import.meta.dirname, '..', 'out');
 const BASE = 0x01000000;
 const layout = JSON.parse(readFileSync(join(out, 'layout.json'), 'utf8'));
-const config = { apiUrl: 'https://api.ryzon.localhost', relayUrl: process.env.RBX18_RELAY ?? 'ws://127.0.0.1:8080/sock-relay', user: { id: 1, name: 'Player' } };
+const config = { baseHost: 'www.ryzon2018.localhost', apiUrl: 'http://api.ryzon2018.localhost', relayUrl: process.env.RBX18_RELAY ?? 'ws://127.0.0.1:8080/sock-relay', user: { id: 1, name: 'Player' } };
 const memory = new WebAssembly.Memory({ initial: 4096, maximum: 65536, shared: true });
 const module = await WebAssembly.compile(readFileSync(join(out, 'roblox.wasm')));
 const workers = new Set();
@@ -67,14 +68,23 @@ mountContent(x, memory, entries);
 console.log(`image loaded, ${count} constructors, ${entries.length} content entries`);
 const t0 = performance.now();
 let i = 0;
+let step = null;
 try {
   for (; i < count; i++) x.rt_run_init(i);
   console.log(`all ${count} constructors ran in ${(performance.now() - t0).toFixed(0)} ms`);
   i = -1;
   const version = x.rt_call4(layout.exports.JNI_OnLoad, x.rt_jni_vm(), 0, 0, 0);
   console.log(`JNI_OnLoad returned 0x${(version >>> 0).toString(16)}`);
+  const boot = createBoot({ x, java: host.java, exports: layout.exports, config });
+  step = 'settings';
+  boot.settings();
+  step = 'nativeInitClientSettings';
+  console.log(`client settings: ${boot.initClientSettings()}`);
+  step = 'nativeGameGlobalInit';
+  boot.globalInit();
+  console.log('global init done');
 } catch (e) {
-  const where = i < 0 ? 'JNI_OnLoad' : `constructor ${i} (image 0x${(x.rt_init_addr(i) - BASE).toString(16)})`;
+  const where = step ?? (i < 0 ? 'JNI_OnLoad' : `constructor ${i} (image 0x${(x.rt_init_addr(i) - BASE).toString(16)})`);
   console.log(`${where} failed: ${e instanceof GuestAbort ? e.message : e.stack}`);
   process.exitCode = 1;
 }

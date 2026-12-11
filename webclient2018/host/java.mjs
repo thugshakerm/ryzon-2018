@@ -31,6 +31,17 @@ export function createJava(getExports, config, log) {
     return decoder.decode(new Uint8Array(x.memory.buffer, p, x.rt_jni_length(h)));
   };
 
+  const fields = new Map();
+  const newObject = (cls, values) => {
+    const x = getExports();
+    const b = encoder.encode(cls);
+    const p = x.rt_malloc_export(b.length + 1);
+    new Uint8Array(x.memory.buffer, p, b.length + 1).set([...b, 0]);
+    const h = x.rt_jni_object(x.rt_jni_class(p));
+    fields.set(h, { ...values });
+    return h;
+  };
+
   const user = config.user ?? {};
   const classes = {
     'com/roblox/engine/jni/NativeGLJavaInterface': {
@@ -71,6 +82,7 @@ export function createJava(getExports, config, log) {
   }
 
   return {
+    newObject,
     jstring,
     jbytes,
     readString,
@@ -97,8 +109,29 @@ export function createJava(getExports, config, log) {
       else if (ret === 'F') out.setFloat32(retP, Number(r ?? 0), true);
       else if (ret !== 'V') out.setInt32(retP, Number(r ?? 0), true);
     },
-    js_jni_field(clsP, nameP, sigP, self, set) {
-      log(`java field ${set ? 'set' : 'get'} ${cstr(clsP)}.${cstr(nameP)} ${cstr(sigP)}`);
+    js_jni_field(clsP, nameP, sigP, self, set, valP) {
+      const name = cstr(nameP);
+      const sig = cstr(sigP);
+      const dv = mem();
+      const own = fields.get(self);
+      if (set) {
+        if (!own) return;
+        if (sig === 'J') own[name] = dv.getBigInt64(valP, true);
+        else if (sig === 'D') own[name] = dv.getFloat64(valP, true);
+        else if (sig === 'F') own[name] = dv.getFloat32(valP, true);
+        else own[name] = dv.getInt32(valP, true);
+        return;
+      }
+      let v = own?.[name];
+      if (v === undefined) {
+        log(`java field ${cstr(clsP)}.${name} ${sig} (not set)`);
+        v = 0;
+      }
+      if (sig === 'J') dv.setBigInt64(valP, BigInt(v), true);
+      else if (sig === 'D') dv.setFloat64(valP, Number(v), true);
+      else if (sig === 'F') dv.setFloat32(valP, Number(v), true);
+      else if (sig === 'Ljava/lang/String;') dv.setInt32(valP, typeof v === 'string' ? jstring(v) : v, true);
+      else dv.setInt32(valP, typeof v === 'boolean' ? Number(v) : Number(v), true);
     },
   };
 }

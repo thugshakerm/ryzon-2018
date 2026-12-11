@@ -4,6 +4,7 @@ import path from 'node:path';
 import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken, usernameValid, verifyPassword } from './auth.js';
 import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
+import { createWebclient } from './webclient.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { loadTemplates, render } from './templates.js';
 
@@ -99,6 +100,17 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const templates = loadTemplates(config.vendorDir, site.rewrite);
   const textCache = new Map();
   const realtime = createRealtime({ now });
+  const webclient = createWebclient({
+    dir: config.webclientDir,
+    relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
+    origins: { base: site.host('www'), api: site.origin('api'), domain: config.domain },
+  });
+  const GAME_SESSION_MS = 6 * 60 * 60 * 1000;
+  const mintGameToken = (userId) => {
+    const token = newToken();
+    stmt.insertSession.run(hashToken(token), userId, now() + GAME_SESSION_MS);
+    return token;
+  };
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
   const sockRelay = createSockRelay({
     rules: parseAllow(config.relayAllow),
@@ -412,6 +424,16 @@ export function createApp({ db, config, now = () => Date.now() }) {
   async function wwwHost(req, res, url, p) {
     const current = session(req);
     const user = current.user;
+    if (p.startsWith('/webclient/')) {
+      if (await webclient(req, res, url, user, mintGameToken)) return;
+      return notFound(res);
+    }
+    if (req.method === 'GET' && p.toLowerCase() === '/games/start') {
+      const placeId = Number(url.searchParams.get('placeId'));
+      if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
+      return redirect(res, `/webclient/web/play.html?placeId=${placeId}`);
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const lib = JQUERY_FALLBACKS[p];
       if (lib) return sendFile(res, path.join(config.vendorDir, 'cdn', 'ajax.aspnetcdn.com', ...lib.split('/')), { type: TYPES['.js'], maxAge: 31536000 });

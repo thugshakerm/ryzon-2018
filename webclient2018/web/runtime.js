@@ -1,0 +1,48 @@
+import { createEnv, FILES_DIR } from '../host/env.mjs';
+
+const ROOT = new URL('../', import.meta.url);
+
+export function fetchSync(path) {
+  const xhr = new XMLHttpRequest();
+  xhr.open('GET', new URL(path, ROOT), false);
+  xhr.responseType = 'arraybuffer';
+  try {
+    xhr.send();
+  } catch {
+    return null;
+  }
+  return xhr.status === 200 ? new Uint8Array(xhr.response) : null;
+}
+
+export function loadFile(path) {
+  if (!path.startsWith(FILES_DIR + '/')) return null;
+  const rel = path.slice(FILES_DIR.length + 1).split('/').map(encodeURIComponent).join('/');
+  return fetchSync(`content/${rel}`);
+}
+
+export async function startRuntime({ module, memory, config, tid, getCanvas, onFrame }) {
+  const lines = { 1: '', 2: '' };
+  const host = createEnv({
+    memory,
+    config,
+    write(fd, text) {
+      lines[fd] = (lines[fd] ?? '') + text;
+      const parts = lines[fd].split('\n');
+      lines[fd] = parts.pop();
+      for (const p of parts) postMessage({ op: 'log', tid, fd, text: p });
+    },
+    spawn(child, stackTop) {
+      postMessage({ op: 'spawn', tid: child, stackTop });
+      return true;
+    },
+    log: (text) => postMessage({ op: 'log', tid, fd: 2, text }),
+    loadFile,
+    getCanvas,
+    onFrame,
+    audioSink: (cmd, data) => postMessage({ op: 'audio', cmd, data }),
+  });
+  const instance = await WebAssembly.instantiate(module, { env: host.env });
+  const x = instance.exports;
+  host.bind({ ...x, memory });
+  return { x, host };
+}

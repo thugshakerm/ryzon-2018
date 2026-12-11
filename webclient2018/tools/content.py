@@ -12,6 +12,24 @@ def git(repo, *args):
     return subprocess.run(['git', '-C', repo, *args], check=True, capture_output=True).stdout
 
 
+def write_manifest(out):
+    entries = []
+
+    def walk(d, rel):
+        for name in sorted(os.listdir(d)):
+            p = os.path.join(d, name)
+            r = f'{rel}/{name}' if rel else name
+            if os.path.isdir(p):
+                entries.append([r, 0, True])
+                walk(p, r)
+            else:
+                entries.append([r, os.path.getsize(p), False])
+
+    walk(out, '')
+    with open(os.path.join(os.path.dirname(out), 'content.json'), 'w') as f:
+        json.dump(entries, f, separators=(',', ':'))
+
+
 def main():
     ref = json.load(open(os.path.join(ROOT, 'reference', 'corescripts.json')))
     vendor = os.path.join(ROOT, 'vendor')
@@ -47,8 +65,12 @@ def main():
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with open(dest, 'wb') as f:
                     f.write(git(repo, 'show', f'{ref["commit"]}:{path}'))
+    write_manifest(out)
     print(f'content in {out}: {replaced} scripts replaced, {added} added from the desktop CoreScripts {ref["commit"]}')
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:] == ['--manifest']:
+        write_manifest(os.path.join(ROOT, 'out', 'content'))
+    else:
+        main()

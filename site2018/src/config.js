@@ -17,6 +17,7 @@ export function loadConfig(env = process.env) {
     port,
     host: env.HOST ?? '127.0.0.1',
     portSuffix: publicPort && !defaultPort ? `:${publicPort}` : '',
+    webclientDir: env.WEBCLIENT_DIR ?? path.join(root, '..', 'webclient2018'),
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),
     dbFile: env.DB_PATH ?? path.join(root, 'data', 'site2018.sqlite'),
     secret: env.SITE_SECRET ?? randomBytes(32).toString('hex'),
