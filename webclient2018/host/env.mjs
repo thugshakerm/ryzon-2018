@@ -32,6 +32,11 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
     js_math2: (op, a, b) => math2[op](a, b),
     js_trace(kind, a, b) { log(`trace ${kind} ${a.toString(16)} ${b.toString(16)}`); },
     js_thread_spawn: (tid, stackTop) => (spawn(tid, stackTop) ? 1 : 0),
+    js_random(dest, len) {
+      const tmp = new Uint8Array(len);
+      for (let i = 0; i < len; i += 65536) crypto.getRandomValues(tmp.subarray(i, Math.min(len, i + 65536)));
+      new Uint8Array(memory.buffer, dest, len).set(tmp);
+    },
     js_fs_load(pathP, dest, size) {
       const u8 = new Uint8Array(memory.buffer);
       let e = pathP;

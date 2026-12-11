@@ -309,6 +309,8 @@ class Program:
                         out.append((t, True))
                     elif t in self.exidx_set:
                         out.append((t, self.mode_of(t)))
+                    elif not ins.thumb:
+                        out.append((t, False))
         for r in ins.regs_write:
             lit.pop(r, None)
 

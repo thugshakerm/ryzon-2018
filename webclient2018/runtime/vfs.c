@@ -9,7 +9,7 @@
 #define DIR_MAGIC 0x52494444u
 #define PATH_MAX_LEN 1024u
 
-enum { N_FREE, N_FILE, N_DIR };
+enum { N_FREE, N_FILE, N_DIR, N_RAND };
 enum { E_NOENT = 2, E_BADF = 9, E_ACCES = 13, E_EXIST = 17, E_NOTDIR = 20, E_ISDIR = 21, E_INVAL = 22, E_MFILE = 24, E_NOTEMPTY = 39, E_SPIPE = 29, E_NOSYS = 38 };
 
 typedef struct {
@@ -43,6 +43,7 @@ uint32_t rt_net_fcntl(uint32_t fd, uint32_t cmd, uint32_t arg);
 uint32_t rt_net_ioctl(Cpu *c, uint32_t fd, uint32_t req, uint32_t arg);
 
 WASM_IMPORT(js_fs_load) uint32_t js_fs_load(const char *path, uint32_t dest, uint32_t size);
+WASM_IMPORT(js_random) void js_random(uint32_t dest, uint32_t len);
 
 static void vlock(void) {
     while (__atomic_exchange_n(&vfs_lock_word, 1, __ATOMIC_ACQUIRE)) {
@@ -197,6 +198,7 @@ static int32_t vfs_open(Cpu *c, uint32_t path, uint32_t flags) {
     vlock();
     uint32_t i = resolve(c, path, norm);
     uint32_t acc = flags & 3u;
+    if (!i && (!rt_strcmp(norm, "/dev/urandom") || !rt_strcmp(norm, "/dev/random"))) i = create(norm, N_RAND);
     if (!i) {
         if (!(flags & 0100u)) {
             vunlock();
@@ -249,6 +251,11 @@ static int32_t vfs_read(Cpu *c, uint32_t fd, uint32_t buf, uint32_t len) {
         vunlock();
         rt_set_errno(c, E_ISDIR);
         return -1;
+    }
+    if (n->kind == N_RAND) {
+        vunlock();
+        js_random(buf, len);
+        return (int32_t)len;
     }
     ensure_loaded(n);
     uint32_t avail = f->pos < n->size ? n->size - f->pos : 0;

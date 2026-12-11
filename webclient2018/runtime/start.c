@@ -79,7 +79,11 @@ WASM_EXPORT(rt_start) uint32_t rt_start(void) {
     rt_sF = data_import("__sF");
     uint32_t guard = data_import("__stack_chk_guard");
     if (guard) ST32(guard, 0x5ec0de42u);
-    init_ctype(data_import("_ctype_"), data_import("_tolower_tab_"), data_import("_toupper_tab_"));
+    uint32_t ctype = data_import("_ctype_"), lower_tab = data_import("_tolower_tab_"), upper_tab = data_import("_toupper_tab_");
+    if (ctype) ST32(ctype, ctype + 8);
+    if (lower_tab) ST32(lower_tab, lower_tab + 8);
+    if (upper_tab) ST32(upper_tab, upper_tab + 8);
+    init_ctype(ctype ? ctype + 8 : 0, lower_tab ? lower_tab + 8 : 0, upper_tab ? upper_tab + 8 : 0);
     Cpu *c = rt_cpu_new(8u << 20);
     main_cpu = *c;
     main_cpu.tid = 1;
@@ -89,7 +93,7 @@ WASM_EXPORT(rt_start) uint32_t rt_start(void) {
 WASM_EXPORT(rt_main_cpu) uint32_t rt_main_cpu(void) { return (uint32_t)(uintptr_t)&main_cpu; }
 
 WASM_EXPORT(rt_run_init) void rt_run_init(uint32_t i) {
-    if (i < rt_init_count) rt_guest_call(&main_cpu, rt_init_array[i], 0);
+    if (i < rt_init_count && rt_init_array[i] && rt_init_array[i] != 0xffffffffu && rt_init_array[i] != RT_BASE - 1u) rt_guest_call(&main_cpu, rt_init_array[i], 0);
 }
 
 WASM_EXPORT(rt_init_addr) uint32_t rt_init_addr(uint32_t i) { return i < rt_init_count ? rt_init_array[i] : 0; }
