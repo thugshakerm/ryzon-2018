@@ -259,21 +259,26 @@ class Program:
         if iid == A.ARM_INS_ADD and fn.thumb and len(ops) == 2 and ops[0].kind == 'r' and ops[1].kind == 'r' and ops[1].reg == 'pc' and ops[0].reg in lit:
             tb[ops[0].reg] = (lit[ops[0].reg] + ins.pc) & 0xffffffff
             return pending
+        if iid == A.ARM_INS_ADR and len(ops) == 2 and ops[0].kind == 'r' and ops[1].kind == 'i':
+            tb[ops[0].reg] = ((ins.pc & ~3) + ops[1].imm) & 0xffffffff
+            return pending
         if iid == A.ARM_INS_LDR and len(ops) == 2 and ops[1].kind == 'm' and ops[1].base in tb and ops[1].index and not ops[1].disp:
-            pending = (tb[ops[1].base], ops[1].index, ins.addr)
-        elif pending is not None and iid == A.ARM_INS_MOV and len(ops) == 2 and ops[0].kind == 'r' and ops[0].reg == 'pc':
-            base = pending[0]
             n = None
-            for back in range(2, 24, 2):
-                p = fn.insns.get(pending[2] - back)
-                if p is not None and p.id == A.ARM_INS_LSL and len(p.ops) == 3 and p.ops[0].reg == pending[1] and p.ops[2].kind == 'i' and p.ops[2].imm == 2:
-                    n = self.table_count(fn, p, p.ops[1].reg)
-                    break
-            if n and n <= 4096 and base + 4 * n <= len(self.im.mem):
+            if ops[1].lshift == 2:
+                n = self.table_count(fn, ins, ops[1].index)
+            else:
+                for back in range(2, 24, 2):
+                    p = fn.insns.get(ins.addr - back)
+                    if p is not None and p.id == A.ARM_INS_LSL and len(p.ops) == 3 and p.ops[0].reg == ops[1].index and p.ops[2].kind == 'i' and p.ops[2].imm == 2:
+                        n = self.table_count(fn, p, p.ops[1].reg)
+                        break
+            pending = (tb[ops[1].base], n, ins.addr) if n else None
+        elif pending is not None and ((iid == A.ARM_INS_MOV and len(ops) == 2 and ops[0].kind == 'r' and ops[0].reg == 'pc') or (iid == A.ARM_INS_BX and ops and ops[0].kind == 'r' and ops[0].reg != 'lr')):
+            base, n = pending[0], pending[1]
+            if n <= 4096 and base + 4 * n <= len(self.im.mem):
                 ts = []
                 for k in range(n):
-                    off = self.im.u32(base + 4 * k)
-                    t = (base + off) & 0xffffffff & ~1
+                    t = (base + self.im.u32(base + 4 * k)) & 0xffffffff & ~1
                     if fn.lo <= t < fn.hi:
                         ts.append(t)
                 if ts:
