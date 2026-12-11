@@ -1,0 +1,37 @@
+[
+  {
+    "url": "https://static.rbxcdn.com/images/Landing/RollerCoaster/whatsroblox_12072017.jpg",
+    "source": "zip:https://archive.miikart.co/cache/cache.html_Files/site_cache-52f9fad445e2017e.zip!static.rbxcdn.com/images/landing/Rollercoaster/whatsroblox_12072017.jpg",
+    "sha256": "0af2cfc82aa80ac711dbef3c3fd39ef2671b65513287ebd7f77062b0f9b4d685"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Landing/RollerCoaster/gameimage1_12072017.jpg",
+    "source": "zip:https://archive.miikart.co/cache/cache.html_Files/site_cache-52f9fad445e2017e.zip!static.rbxcdn.com/images/landing/Rollercoaster/gameimage1_12072017.jpg",
+    "sha256": "802e019e9f5e1a4fca0d79cf3bae236988c9982397e7fc7bc580ea7968b9a0fa"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Landing/RollerCoaster/gameimage2_12072017.jpg",
+    "source": "zip:https://archive.miikart.co/cache/cache.html_Files/site_cache-52f9fad445e2017e.zip!static.rbxcdn.com/images/landing/Rollercoaster/gameimage2_12072017.jpg",
+    "sha256": "f430b160290ee27b739e5db79fb97e4a0cc55bdcc3b91c698d98ca58cdbcc98f"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Landing/RollerCoaster/gameimage3_12072017.jpg",
+    "source": "zip:https://archive.miikart.co/cache/cache.html_Files/site_cache-52f9fad445e2017e.zip!static.rbxcdn.com/images/landing/Rollercoaster/gameimage3_12072017.jpg",
+    "sha256": "4214fb0e2cf4ef3f33372661be894c30eb8fe54814681c5913cb590258768d93"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/shared/loading.gif",
+    "source": "https://images.rbxcdn.com/4bed93c91f909002b1f17f05c0ce13d1-loading.gif",
+    "sha256": "abe5cc7ec81a92de937f9402e5c9b31a55f8d50e984e66a876e05d2d0603cfe3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/loading.gif",
+    "source": "https://images.rbxcdn.com/4bed93c91f909002b1f17f05c0ce13d1-loading.gif",
+    "sha256": "abe5cc7ec81a92de937f9402e5c9b31a55f8d50e984e66a876e05d2d0603cfe3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Logo/icon_logo_tagline_white_09272017.svg",
+    "source": "https://images.rbxcdn.com/617d28507aa4cb7aa9ac8a6a37b6f5d6-icon_logo_tagline_white_09272017.svg",
+    "sha256": "96e3dc45ddd835e28a15676dda8547c3a59569cffe429f234042ea3c6e9f4f7d"
+  }
+]

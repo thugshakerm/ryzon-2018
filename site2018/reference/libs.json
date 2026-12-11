@@ -1,0 +1,10 @@
+[
+  {
+    "url": "https://ajax.aspnetcdn.com/ajax/jQuery/jquery-1.11.1.min.js",
+    "sha256": "540bc6dec1dd4b92ea4d3fb903f69eabf6d919afd48f4e312b163c28cff0f441"
+  },
+  {
+    "url": "https://ajax.aspnetcdn.com/ajax/jquery.migrate/jquery-migrate-1.2.1.min.js",
+    "sha256": "b3dd0087573d2e737db5ef7bb7f0c27c17e5831aac5fd19df39f104d1580d7d0"
+  }
+]

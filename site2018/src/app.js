@@ -1,0 +1,571 @@
+import { readFile } from 'node:fs/promises';
+import http from 'node:http';
+import path from 'node:path';
+import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken, usernameValid, verifyPassword } from './auth.js';
+import { createRealtime } from './realtime.js';
+import { cdnOriginHost, createSite } from './rewrite.js';
+import { loadTemplates, render } from './templates.js';
+
+const JQUERY_FALLBACKS = {
+  '/js/jquery/jquery-1.11.1.js': 'ajax/jQuery/jquery-1.11.1.min.js',
+  '/js/jquery/jquery-migrate-1.2.1.js': 'ajax/jquery.migrate/jquery-migrate-1.2.1.min.js',
+};
+const SESSION_COOKIE = '.ROBLOSECURITY';
+const GUEST_COOKIE = 'rbxcsrf';
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_BODY = 64 * 1024;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 10;
+const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
+const SIGNUP_MAX_PER_IP = 20;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const PIXEL = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64');
+const EMAIL_REGEX = '^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+$';
+const ALLOWED_HEADERS = 'Content-Type, X-CSRF-TOKEN, X-Requested-With, RBX-For-Gameauth, Accept';
+
+const TYPES = {
+  '.js': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.eot': 'application/vnd.ms-fontobject',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+};
+
+function sniffType(buf) {
+  if (buf.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))) return 'image/png';
+  if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
+  if (buf.subarray(0, 4).toString('latin1') === 'GIF8') return 'image/gif';
+  if (buf.subarray(0, 4).equals(Buffer.from([0, 0, 1, 0]))) return 'image/x-icon';
+  const head = buf.subarray(0, 256).toString('utf8').trimStart();
+  if (head.startsWith('<svg') || head.startsWith('<?xml')) return 'image/svg+xml';
+  return 'application/octet-stream';
+}
+
+export function parseCookies(header) {
+  const out = {};
+  if (!header) return out;
+  for (const part of header.split(';')) {
+    const i = part.indexOf('=');
+    if (i < 0) continue;
+    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+export function parseBirthday(value, today = new Date()) {
+  const m = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})$/.exec(String(value ?? '').trim());
+  if (!m) return null;
+  const month = MONTHS.indexOf(m[2]);
+  const day = Number(m[1]);
+  const year = Number(m[3]);
+  if (month < 0) return null;
+  const date = new Date(Date.UTC(year, month, day));
+  if (date.getUTCDate() !== day || date.getUTCMonth() !== month) return null;
+  if (date > today || year <= today.getUTCFullYear() - 100) return null;
+  return date.toISOString().slice(0, 10);
+}
+
+export function isUnder13(birthday, today = new Date()) {
+  const [y, m, d] = birthday.split('-').map(Number);
+  const thirteenth = Date.UTC(y + 13, m - 1, d);
+  return today.getTime() < thirteenth;
+}
+
+export function robuxText(amount) {
+  const n = Number(amount) || 0;
+  if (n < 10000) return n.toLocaleString('en-US');
+  if (n < 1000000) return `${Math.floor(n / 1000)}K+`;
+  if (n < 1000000000) return `${Math.floor(n / 1000000)}M+`;
+  return `${Math.floor(n / 1000000000)}B+`;
+}
+
+function countModel(url, total) {
+  return { Url: url, TotalCount: total, DiaplayCount: total > 99 ? '99+' : total > 0 ? String(total) : '' };
+}
+
+export function createApp({ db, config, now = () => Date.now() }) {
+  const site = createSite(config);
+  const templates = loadTemplates(config.vendorDir, site.rewrite);
+  const textCache = new Map();
+  const realtime = createRealtime({ now });
+
+  const stmt = {
+    userByName: db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?'),
+    insertUser: db.prepare('INSERT INTO users (username, password_hash, birthday, gender, created_at) VALUES (?, ?, ?, ?, ?)'),
+    insertSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)'),
+    sessionUser: db.prepare(
+      `SELECT u.id, u.username, u.birthday, u.robux, u.status FROM sessions s JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ? AND s.expires_at > ?`,
+    ),
+    deleteSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
+    deleteExpiredSessions: db.prepare('DELETE FROM sessions WHERE expires_at <= ?'),
+  };
+  stmt.deleteExpiredSessions.run(now());
+
+  const loginFailures = new Map();
+  const signupsByIp = new Map();
+
+  function windowCount(map, key, windowMs) {
+    const entry = map.get(key);
+    if (!entry || now() - entry.first > windowMs) return 0;
+    return entry.count;
+  }
+
+  function windowAdd(map, key, windowMs) {
+    const entry = map.get(key);
+    if (!entry || now() - entry.first > windowMs) map.set(key, { first: now(), count: 1 });
+    else entry.count += 1;
+  }
+
+  function cookie(name, value, maxAgeSeconds) {
+    const parts = [`${name}=${value}`, `Domain=${config.domain}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${maxAgeSeconds}`];
+    if (config.scheme === 'https') parts.push('Secure');
+    return parts.join('; ');
+  }
+
+  function addCookie(res, value) {
+    const existing = res.getHeader('Set-Cookie');
+    res.setHeader('Set-Cookie', existing ? [].concat(existing, value) : [value]);
+  }
+
+  function session(req) {
+    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    if (!token) return { token: null, user: null };
+    return { token, user: stmt.sessionUser.get(hashToken(token), now()) ?? null };
+  }
+
+  function startSession(res, userId) {
+    const token = newToken();
+    stmt.insertSession.run(hashToken(token), userId, now() + SESSION_MS);
+    addCookie(res, cookie(SESSION_COOKIE, token, Math.floor(SESSION_MS / 1000)));
+  }
+
+  function csrfBinding(req, res) {
+    const cookies = parseCookies(req.headers.cookie);
+    if (cookies[SESSION_COOKIE]) return `u:${hashToken(cookies[SESSION_COOKIE])}`;
+    let guest = cookies[GUEST_COOKIE];
+    if (!guest) {
+      guest = newToken();
+      addCookie(res, cookie(GUEST_COOKIE, guest, 24 * 60 * 60));
+    }
+    return `g:${guest}`;
+  }
+
+  function csrfOk(req, res) {
+    const expected = csrfToken(config.secret, csrfBinding(req, res));
+    if (sameToken(req.headers['x-csrf-token'] ?? '', expected)) return true;
+    res.setHeader('X-CSRF-TOKEN', expected);
+    json(res, 403, { errors: [{ code: 0, message: 'Token Validation Failed' }] });
+    return false;
+  }
+
+  function cors(req, res) {
+    const origin = req.headers.origin;
+    if (!origin || !site.isSiteOrigin(origin)) return;
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Expose-Headers', 'X-CSRF-TOKEN');
+    res.setHeader('Vary', 'Origin');
+  }
+
+  function json(res, status, body) {
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+    res.end(JSON.stringify(body));
+  }
+
+  function html(res, status, body) {
+    res.writeHead(status, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+    });
+    res.end(body);
+  }
+
+  function pixel(res) {
+    res.writeHead(200, { 'Content-Type': 'image/gif', 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' });
+    res.end(PIXEL);
+  }
+
+  function friendsModel() {
+    return countModel('/users/friends#!/friend-requests', 0);
+  }
+
+  function navigationData(user) {
+    return {
+      FriendUserDataModel: friendsModel(),
+      MessageUserDataModel: countModel('/my/messages/#!/inbox', 0),
+      CurrencyBalancesDisplay: {
+        HasError: false,
+        ErrorMessage: '',
+        RobuxText: robuxText(user.robux),
+        RobuxMessage: `${Number(user.robux).toLocaleString('en-US')} ROBUX`,
+      },
+      TradeUserDataModel: countModel('/My/Money.aspx#/#TradeItems_tab', 0),
+    };
+  }
+
+  function notificationStreamData(user) {
+    return {
+      CurrentUserId: user.id,
+      InApp: false,
+      IsUserOnPhone: false,
+      InAndroidApp: false,
+      IniOSApp: false,
+      InUWPApp: false,
+      BannerDismissTimeSpan: 5000,
+      SignalRDisconnectionResponseInMilliseconds: 3000,
+      IsChatDisabledByPrivacySetting: false,
+      IsI18nEnabled: false,
+      NotificationDomain: site.origin('notifications'),
+    };
+  }
+
+  function redirect(res, location) {
+    res.writeHead(302, { Location: location, 'Cache-Control': 'no-store' });
+    res.end();
+  }
+
+  function notFound(res) {
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not Found');
+  }
+
+  async function body(req) {
+    let size = 0;
+    const chunks = [];
+    for await (const chunk of req) {
+      size += chunk.length;
+      if (size > MAX_BODY) throw Object.assign(new Error('body too large'), { status: 413 });
+      chunks.push(chunk);
+    }
+    const text = Buffer.concat(chunks).toString('utf8');
+    const type = String(req.headers['content-type'] ?? '');
+    if (type.includes('application/json')) {
+      try {
+        return JSON.parse(text || '{}');
+      } catch {
+        return {};
+      }
+    }
+    return Object.fromEntries(new URLSearchParams(text));
+  }
+
+  async function rewrittenText(file) {
+    if (!textCache.has(file)) textCache.set(file, site.rewrite(await readFile(file, 'utf8')));
+    return textCache.get(file);
+  }
+
+  async function sendFile(res, file, { text = false, type, maxAge }) {
+    let data;
+    try {
+      data = text ? await rewrittenText(file) : await readFile(file);
+    } catch {
+      return notFound(res);
+    }
+    const contentType = type ?? TYPES[path.extname(file).toLowerCase()] ?? sniffType(data);
+    res.writeHead(200, {
+      'Content-Type': contentType,
+      'Cache-Control': `public, max-age=${maxAge}${maxAge >= 31536000 ? ', immutable' : ''}`,
+      'Access-Control-Allow-Origin': '*',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    res.end(data);
+  }
+
+  function cdnType(file) {
+    const name = file.replace(/\.gzip$/, '');
+    if (/\/css\/[^/]+\.css\/fetch$/.test(file)) return 'text/css; charset=utf-8';
+    return TYPES[path.extname(name).toLowerCase()];
+  }
+
+  async function cdnHost(req, res, sub, p) {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return notFound(res);
+    const origin = cdnOriginHost(sub);
+    const segments = p.split('/').slice(1);
+    if (!origin || !segments.length || segments.some((x) => !/^[A-Za-z0-9_.-]+$/.test(x) || x === '.' || x === '..')) return notFound(res);
+    const file = path.join(config.vendorDir, 'cdn', origin, ...segments);
+    const type = cdnType(file);
+    const text = Boolean(type && (type.startsWith('text/css') || type.startsWith('application/javascript')));
+    return sendFile(res, file, { text, type, maxAge: 31536000 });
+  }
+
+  function shellValues(req, user, page) {
+    const under13 = isUnder13(user.birthday, new Date(now()));
+    return {
+      title: page.title,
+      description: page.description,
+      headMeta: page.headMeta,
+      headAppLinks: page.headAppLinks,
+      pageName: page.pageName,
+      canonical: page.canonical,
+      pageCss: page.pageCss,
+      pageEndpoints: page.pageEndpoints,
+      pageTemplates: page.pageTemplates,
+      pageScripts: page.pageScripts,
+      searchOptions: page.searchOptions,
+      returnUrl: `${site.origin('www')}${req.url}`,
+      userId: user.id,
+      username: user.username,
+      isUnder13: under13 ? 'true' : 'false',
+      ageBracket: under13 ? '<13' : '13+',
+      robux: Number(user.robux).toLocaleString('en-US'),
+    };
+  }
+
+  function homePage(req, user) {
+    const page = templates.pages.home;
+    const content = render(page.content, {
+      userId: user.id,
+      username: user.username,
+      headshot: `${site.cdnOrigin('static')}/images/Avatar/avatar-headshot-placeholder.svg`,
+      status: user.status,
+      friendCount: 0,
+      friendItems: '',
+      friendActivityItems: '',
+      feedItems: '',
+    });
+    return render(templates.shell, { ...shellValues(req, user, page), content });
+  }
+
+  async function signup(req, res) {
+    const ip = req.socket.remoteAddress ?? '';
+    if (windowCount(signupsByIp, ip, SIGNUP_WINDOW_MS) >= SIGNUP_MAX_PER_IP) {
+      return json(res, 403, { reasons: ['TooManyAttempts'] });
+    }
+    const form = await body(req);
+    const username = String(form.username ?? '');
+    const password = String(form.password ?? '');
+    const birthday = parseBirthday(form.birthday, new Date(now()));
+    const gender = Number(form.gender);
+    const reasons = [];
+    if (!usernameValid(username)) reasons.push('UsernameInvalid');
+    else if (stmt.userByName.get(username)) reasons.push('UsernameTaken');
+    if (!passwordValid(password, username)) reasons.push('PasswordInvalid');
+    if (!birthday) reasons.push('BirthdayInvalid');
+    if (gender !== 2 && gender !== 3) reasons.push('GenderInvalid');
+    if (reasons.length) return json(res, 403, { reasons });
+
+    const hash = await hashPassword(password);
+    let userId;
+    try {
+      userId = Number(stmt.insertUser.run(username, hash, birthday, gender, new Date(now()).toISOString()).lastInsertRowid);
+    } catch (err) {
+      if (String(err.message).includes('UNIQUE')) return json(res, 403, { reasons: ['UsernameTaken'] });
+      throw err;
+    }
+    windowAdd(signupsByIp, ip, SIGNUP_WINDOW_MS);
+    startSession(res, userId);
+    return json(res, 200, { userId, starterPlaceId: 0 });
+  }
+
+  async function login(req, res) {
+    const input = await body(req);
+    const username = String(input.cvalue ?? input.username ?? '');
+    const password = String(input.password ?? '');
+    const key = username.toLowerCase();
+    if (windowCount(loginFailures, key, LOGIN_WINDOW_MS) >= LOGIN_MAX_FAILURES) {
+      return json(res, 403, { errors: [{ code: 7, message: 'Too many attempts. Please wait a bit.' }] });
+    }
+    const credentialType = String(input.ctype ?? 'Username');
+    const row = credentialType === 'Username' && username ? stmt.userByName.get(username) : null;
+    const ok = await verifyPassword(password, row ? row.password_hash : DUMMY_HASH);
+    if (!row || !ok) {
+      windowAdd(loginFailures, key, LOGIN_WINDOW_MS);
+      return json(res, 403, { errors: [{ code: 1, message: 'Incorrect username or password. Please try again.' }] });
+    }
+    loginFailures.delete(key);
+    startSession(res, row.id);
+    return json(res, 200, { user: { id: row.id, name: row.username }, isBanned: false });
+  }
+
+  function logout(req, res, current) {
+    if (current.token) stmt.deleteSession.run(hashToken(current.token));
+    addCookie(res, cookie(SESSION_COOKIE, '', 0));
+    return json(res, 200, {});
+  }
+
+  function usernameCheck(url, res) {
+    const name = url.searchParams.get('username') ?? '';
+    if (!usernameValid(name)) return json(res, 200, { data: 2 });
+    return json(res, 200, { data: stmt.userByName.get(name) ? 1 : 0 });
+  }
+
+  async function wwwHost(req, res, url, p) {
+    const current = session(req);
+    const user = current.user;
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const lib = JQUERY_FALLBACKS[p];
+      if (lib) return sendFile(res, path.join(config.vendorDir, 'cdn', 'ajax.aspnetcdn.com', ...lib.split('/')), { type: TYPES['.js'], maxAge: 31536000 });
+      if (p === '/') {
+        if (user) return redirect(res, '/home');
+        csrfBinding(req, res);
+        return html(res, 200, templates.landing);
+      }
+      if (p.toLowerCase() === '/home') {
+        if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+        return html(res, 200, homePage(req, user));
+      }
+      if (['/newlogin', '/login'].includes(p.toLowerCase())) {
+        if (user) return redirect(res, '/home');
+        csrfBinding(req, res);
+        return html(res, 200, templates.login);
+      }
+      const lower = p.toLowerCase();
+      if (lower === '/account/signupredir') return redirect(res, '/');
+      if (lower === '/usercheck/checkifinvalidusernameforsignup') return usernameCheck(url, res);
+      if (lower === '/usercheck/show-tos') return json(res, 200, {});
+      if (lower === '/regex/email') return json(res, 200, { Regex: EMAIL_REGEX });
+      if (lower === '/timg/rbx') return pixel(res);
+      if (lower.startsWith('/user-sponsorship/')) return html(res, 200, '<!DOCTYPE html><html><head></head><body></body></html>');
+      if (!user) return notFound(res);
+      if (lower === '/navigation/userdata') return json(res, 200, navigationData(user));
+      if (lower === '/navigation/friendrequestdata') return json(res, 200, friendsModel());
+      if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user));
+      if (lower === '/home/recently-visited-places' || lower === '/user/favorites/places') {
+        return json(res, 200, { Data: { GameDisplayModels: [], ShowSmallGameIcon: false } });
+      }
+      return notFound(res);
+    }
+    if (req.method === 'POST' && p.toLowerCase() === '/authentication/logout') {
+      if (!csrfOk(req, res)) return;
+      return logout(req, res, current);
+    }
+    return notFound(res);
+  }
+
+  async function apiHost(req, res, p) {
+    if (req.method === 'POST' && p === '/signup/v1') {
+      if (!csrfOk(req, res)) return;
+      return signup(req, res);
+    }
+    return notFound(res);
+  }
+
+  async function authHost(req, res, p) {
+    if (req.method === 'POST' && p === '/v1/login') {
+      if (!csrfOk(req, res)) return;
+      return login(req, res);
+    }
+    return notFound(res);
+  }
+
+  function notificationsHost(req, res, p, user) {
+    if (!user) return json(res, 401, { errors: [{ code: 0, message: 'Authorization has been denied for this request.' }] });
+    if (req.method === 'GET' && p === '/v2/stream-notifications/unread-count') return json(res, 200, { unreadNotifications: 0, statusMessage: null });
+    if (req.method === 'GET' && p === '/v2/stream-notifications/get-recent') return json(res, 200, []);
+    if (req.method === 'POST' && p.startsWith('/v2/')) {
+      if (!csrfOk(req, res)) return;
+      return json(res, 200, {});
+    }
+    return notFound(res);
+  }
+
+  function presenceHost(req, res, p) {
+    if (req.method === 'POST' && p === '/v1/presence/users') {
+      if (!csrfOk(req, res)) return;
+      return json(res, 200, { userPresences: [] });
+    }
+    return notFound(res);
+  }
+
+  function abtestingHost(req, res, p) {
+    if (req.method === 'POST' && p === '/v1/enrollments') {
+      if (!csrfOk(req, res)) return;
+      return json(res, 200, { data: [] });
+    }
+    return notFound(res);
+  }
+
+  function realtimeHost(req, res, url, p) {
+    const user = session(req).user;
+    if (!user) return json(res, 401, { errors: [{ code: 0, message: 'Authorization has been denied for this request.' }] });
+    const token = url.searchParams.get('connectionToken');
+    if (req.method === 'GET' && p === '/notifications/negotiate') return json(res, 200, realtime.negotiate(user));
+    if (req.method === 'GET' && p === '/notifications/start') {
+      const started = realtime.start(token, user);
+      return started ? json(res, 200, started) : json(res, 403, {});
+    }
+    if (req.method === 'GET' && p === '/notifications/ping') return json(res, 200, { Response: 'pong' });
+    if (req.method === 'POST' && p === '/notifications/abort') {
+      realtime.abort(token, user);
+      return json(res, 200, {});
+    }
+    return notFound(res);
+  }
+
+  function upgrade(req, socket) {
+    socket.on('error', () => socket.destroy());
+    const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
+    const origin = req.headers.origin;
+    const valid =
+      site.subdomainOf(req.headers.host) === 'realtime' &&
+      url.pathname.replace(/^\/+/, '/') === '/notifications/connect' &&
+      String(req.headers.upgrade ?? '').toLowerCase() === 'websocket' &&
+      origin && site.isSiteOrigin(origin);
+    if (!valid) {
+      socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    realtime.upgrade(req, socket, session(req).user, url);
+  }
+
+  async function route(req, res) {
+    const cdn = site.cdnSubdomainOf(req.headers.host);
+    const sub = site.subdomainOf(req.headers.host);
+    const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
+    const p = sub === 'realtime' ? url.pathname.replace(/^\/+/, '/') : url.pathname;
+    if (cdn !== null) return cdnHost(req, res, cdn, url.pathname);
+    if (sub === null) return notFound(res);
+    if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
+    if (sub === 'ecsv2') return pixel(res);
+
+    if (req.headers.origin && UNSAFE_METHODS.has(req.method) && !site.isSiteOrigin(req.headers.origin)) {
+      return json(res, 403, { errors: [{ code: 0, message: 'Forbidden' }] });
+    }
+    cors(req, res);
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, {
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': ALLOWED_HEADERS,
+        'Access-Control-Max-Age': '600',
+      });
+      return res.end();
+    }
+    if (sub === 'www') return wwwHost(req, res, url, p);
+    if (sub === 'api') return apiHost(req, res, p);
+    if (sub === 'auth') return authHost(req, res, p);
+    if (sub === 'notifications') return notificationsHost(req, res, p, session(req).user);
+    if (sub === 'presence') return presenceHost(req, res, p);
+    if (sub === 'abtesting') return abtestingHost(req, res, p);
+    if (sub === 'realtime') return realtimeHost(req, res, url, p);
+    return notFound(res);
+  }
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      await route(req, res);
+    } catch (err) {
+      if (err.status === 413) return json(res, 413, { errors: [{ code: 0, message: 'Request too large' }] });
+      console.error('request failed:', req.method, req.headers.host, req.url, err);
+      if (!res.headersSent) json(res, 500, { errors: [{ code: 0, message: 'InternalServerError' }] });
+    }
+  });
+  server.on('upgrade', upgrade);
+  server.realtime = realtime;
+  return server;
+}
+
+const DUMMY_HASH = await hashPassword(newToken());
+

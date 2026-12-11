@@ -1,0 +1,1617 @@
+[
+  {
+    "kind": "css",
+    "name": "leanbase___0a74352b50a8582305046755be00a87e_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___0a74352b50a8582305046755be00a87e_m.css/fetch",
+    "sha256": "d6a6339d8cf4fac9809d0eccf7289ddb70419eab281597c9e7919d3b1f24ba3f",
+    "size": 29397,
+    "pages": [
+      "landing"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "leanbase___44d3ec635baa2fbff8aed61cdea7301b_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___44d3ec635baa2fbff8aed61cdea7301b_m.css/fetch",
+    "sha256": "dd0b64a86fd3287a7afec76f983757ddf2105e4b8435b8afadcf8947ade15e8a",
+    "size": 229105,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "leanbase___49aad29dafc0d6c6966d24e041dc3b82_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___49aad29dafc0d6c6966d24e041dc3b82_m.css/fetch",
+    "sha256": "148b1ef09f3a24112c007f5386f6e44eee6c48ac11f5882297474213881ee1cc",
+    "size": 445598,
+    "pages": [
+      "robux"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "leanbase___b3b98daedd3c121777bef544ba5ca8a9_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___b3b98daedd3c121777bef544ba5ca8a9_m.css/fetch",
+    "sha256": "8b99936447176b40d7aa9b1aa5dcc91bd6fcce54a6d1dd9ff1bb1486e255e89d",
+    "size": 245591,
+    "pages": [
+      "login"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "leanbase___f35db34bfad4da1c5d490b34296ac54d_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___f35db34bfad4da1c5d490b34296ac54d_m.css/fetch",
+    "sha256": "bd62e2e1586884d45c819e6aea7148198647cc6528900054e284ff858f58685f",
+    "size": 421161,
+    "pages": [
+      "games"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___3b80b836fa4a50442948c32ad548fe15_m.css",
+    "url": "https://static.rbxcdn.com/css/page___3b80b836fa4a50442948c32ad548fe15_m.css/fetch",
+    "sha256": "2c66e639f56c9cfce4c2056c28b36dfdf53eb5166cbd9db8f636165c5fec2d7f",
+    "size": 73977,
+    "pages": [
+      "gamedetail"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___6d1510aff860a5b3dd13dd916b482c39_m.css",
+    "url": "https://static.rbxcdn.com/css/page___6d1510aff860a5b3dd13dd916b482c39_m.css/fetch",
+    "sha256": "4c10e1e77ad56951f58954f45c2e9b7f83891b3a51913fbf459104a67b3e661c",
+    "size": 41033,
+    "pages": [
+      "games"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___9bbaa40a0cba25d0df8e5bcd47fa1e53_m.css",
+    "url": "https://static.rbxcdn.com/css/page___9bbaa40a0cba25d0df8e5bcd47fa1e53_m.css/fetch",
+    "sha256": "1ac2f8b38aadfdc3c95d64c42757008e83565edb10b25f4816ecdf2d82f53682",
+    "size": 450112,
+    "pages": [
+      "landing"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___a243b93982335f7aa50a8d23b063b97a_m.css",
+    "url": "https://static.rbxcdn.com/css/page___a243b93982335f7aa50a8d23b063b97a_m.css/fetch",
+    "sha256": "7aa68de670ad20c62d2488e1ef8ea685304568d7ac1fd4e2df560e6c021d74fc",
+    "size": 14778,
+    "pages": [
+      "friends"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___ddf27612a36eda6cc492d0930642e0d7_m.css",
+    "url": "https://static.rbxcdn.com/css/page___ddf27612a36eda6cc492d0930642e0d7_m.css/fetch",
+    "sha256": "9febf63b1dab45b30bc7ae2fa27648a77ef759198157e3e0b9316624fb0be302",
+    "size": 38303,
+    "pages": [
+      "home"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___e8e5f76cacf1180187f7ae5357ecb825_m.css",
+    "url": "https://static.rbxcdn.com/css/page___e8e5f76cacf1180187f7ae5357ecb825_m.css/fetch",
+    "sha256": "9ec73fdf10b8c300965171b719d368619b295db43db9333ab26c170c0447baaa",
+    "size": 3024,
+    "pages": [
+      "login"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___f4e6be024ba1bc7f33684659630d2bb9_m.css",
+    "url": "https://static.rbxcdn.com/css/page___f4e6be024ba1bc7f33684659630d2bb9_m.css/fetch",
+    "sha256": "0c6dfc3825a929701341bf788e81729607f31a84032a2d43779a6bbaa31cd673",
+    "size": 6709,
+    "pages": [
+      "robux"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "03439fa0b96993e67979c05fb1cca2d2",
+    "url": "https://js.rbxcdn.com/03439fa0b96993e67979c05fb1cca2d2.js.gzip",
+    "sha256": "40bafce8cd376db2cfaf17f0fe329262e7a474a3e6fca2e44d5d1e0e29e0bbb3",
+    "size": 75239,
+    "pages": [
+      "landing"
+    ],
+    "sources": [
+      "~/Generated/js/Roblox_TranslationResources_Authentication_SignUpResources_en_us_standard.js",
+      "FormValidator.js",
+      "SignupFormValidatorGeneric.js",
+      "Landing/RollerCoaster/RollerCoaster.js",
+      "Landing/RollerCoaster/RollercoasterImageLazyLoading.js",
+      "Landing/RollerCoaster/LoadImagesOnLoad.js",
+      "Landing/RollerCoaster/LoadImagesOnScroll.js",
+      "Bootstrap/CaptchaModal.js",
+      "Tracking/FormEvents.js",
+      "~/viewapp/common/formEvents/formEvents.js",
+      "~/viewapp/common/formEvents/directives/formInteraction.js",
+      "~/viewapp/common/formEvents/directives/formContext.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/phoneConstants.js",
+      "~/viewapp/common/services/phoneService.js",
+      "~/viewapp/common/directives/toggleLoadingDirective.js",
+      "~/viewapp/common/components/systemFeedback/systemFeedbackComponent.js",
+      "~/viewapp/widgets/login/login.js",
+      "~/Generated/js/Roblox_TranslationResources_Authentication_LoginResources_en_us_standard.js",
+      "~/viewapp/widgets/login/constants/loginConstants.js",
+      "~/viewapp/widgets/login/services/loginLanguageService.js",
+      "~/viewapp/widgets/login/services/loginService.js",
+      "~/viewapp/widgets/login/controllers/verifyEmailController.js",
+      "~/viewapp/widgets/login/controllers/loginFormController.js",
+      "~/viewapp/widgets/login/components/loginPageComponent.js",
+      "~/viewapp/widgets/login/components/loginFormComponent.js",
+      "~/viewapp/widgets/login/components/horizontalLoginFormComponent.js",
+      "Bootstrap/GenericConfirmation.js",
+      "Signup/Signup.js",
+      "~/viewapp/common/formEvents/directives/formValidation.js",
+      "~/viewapp/common/formEvents/directives/formValidationRedactInput.js",
+      "~/viewapp/common/constants/userInfoConstants.js",
+      "~/viewapp/widgets/signup/signup.js",
+      "~/viewapp/widgets/signup/constants/signupConstants.js",
+      "~/viewapp/widgets/signup/controllers/signupController.js",
+      "~/viewapp/widgets/signup/directives/showSection.js",
+      "~/viewapp/widgets/signup/directives/validBirthday.js",
+      "~/viewapp/widgets/signup/directives/validPassword.js",
+      "~/viewapp/widgets/signup/directives/validPasswordConfirm.js",
+      "~/viewapp/widgets/signup/directives/validUsername.js",
+      "~/viewapp/widgets/signup/services/displayService.js",
+      "~/viewapp/widgets/signup/services/signupService.js",
+      "~/viewapp/common/services/eventTrackerService.js",
+      "EventTracker.js",
+      "Constants.js",
+      "Logger.js",
+      "Service.js",
+      "~/viewapp/widgets/captcha/captcha.js",
+      "~/viewapp/widgets/captcha/constants/captchaConstants.js",
+      "~/viewapp/widgets/captcha/directives/captchaDirective.js",
+      "~/viewapp/widgets/captcha/services/captchaInterface.js",
+      "CaptchaService.js",
+      "~/viewapp/widgets/captcha/services/funCaptchaInterface.js",
+      "~/viewapp/widgets/captcha/directives/funCaptchaDirective.js",
+      "Meta.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "1177246899871d6d4947b87b88713aea",
+    "url": "https://js.rbxcdn.com/1177246899871d6d4947b87b88713aea.js.gzip",
+    "sha256": "3f28ce6a6f75cf70318cedae5ddbee813d300036e28c2cad3a470702af601d57",
+    "size": 91938,
+    "pages": [
+      "gamedetail"
+    ],
+    "sources": [
+      "Leaderboards/en-us.js",
+      "ItemPurchaseForDialog/en-us.js",
+      "Tracking/FormEvents.js",
+      "Game/Index.js",
+      "VotingPanel.js",
+      "Leaderboards/Leaderboard.js",
+      "PlaceProductPromotion.js",
+      "StyleNotifications.js",
+      "ItemPurchaseForDialog/ItemPurchaseForDialog.js",
+      "Tabs.js",
+      "Games/GameDetailReferral.js",
+      "Game/GameDetailsInteractionEvents.js",
+      "PrivateServers/LinkJoin.js",
+      "Ads.js",
+      "LoadImage/jquery.lazyload.js",
+      "LoadImage/lazyLoadImg.js",
+      "NumberFormatting.js",
+      "Game/PlaceThumbnailsView.js",
+      "Favorites.js",
+      "PrivateServers/PrivateServer.js",
+      "StringTruncator.js",
+      "GameItemCard.js",
+      "Game/GamePassLazyLoading.js",
+      "Game/PlaceProductPromotionLazy.js",
+      "GameInstances/CombinedRunningGameInstances.js",
+      "GenericModal.js",
+      "Events/DevelopNavigationButtonClickEvent.js",
+      "Navigation/ShopAmazon.js",
+      "GenericConfirmation.js",
+      "Meta.js",
+      "TosModalCheck.js",
+      "AbuseReport/AbuseReportDispatcher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "274cdda5d1120633af7486a6f25b2019",
+    "url": "https://js.rbxcdn.com/274cdda5d1120633af7486a6f25b2019.js.gzip",
+    "sha256": "cc995ae2fdcba04c20c723ce1eef1cec8b73e6c524bdd440043aa87b5a943751",
+    "size": 83342,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "sources": [
+      "GPTAdScript.js",
+      "RobloxHeaderInit.js",
+      "RobloxCookies.js",
+      "RobloxEventStream.js",
+      "Events/UserInteractionsEvent.js",
+      "Events/PageHeartbeatEvent.js",
+      "Service.js",
+      "Storage.js",
+      "ExponentialBackoff.js",
+      "ExponentialBackoffSpecification.js",
+      "SignalR/jquery.signalr-2.2.0.js",
+      "SignalR/SignalRAbortAsyncPatch-2.2.0.js",
+      "Notifications/RealTime/signalRConnectionWrapper.js",
+      "Notifications/RealTime/Sources/signalRSource.js",
+      "Notifications/RealTime/client.js",
+      "Notifications/RealTime/factory.js",
+      "Notifications/RealTime/stateTracker.js",
+      "Notifications/RealTime/Sources/hybridSource.js",
+      "Notifications/RealTime/Sources/crossTabReplicatedSource.js",
+      "CrossTabCommunication/Kingmaker.js",
+      "CrossTabCommunication/PubSub.js",
+      "Notifications/AuthenticationNotificationsHandler.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "320c48b73216ab58062c45351addcaa1",
+    "url": "https://js.rbxcdn.com/320c48b73216ab58062c45351addcaa1.js.gzip",
+    "sha256": "6a19d1420bee3a29a433266f4bbc55a99b92d9813df89edef5fd069b9c412ab7",
+    "size": 13444,
+    "pages": [
+      "games",
+      "landing",
+      "login"
+    ],
+    "sources": [
+      "GPTAdScript.js",
+      "RobloxCookies.js",
+      "RobloxEventStream.js",
+      "Events/UserInteractionsEvent.js",
+      "Events/PageHeartbeatEvent.js",
+      "Service.js",
+      "DataValues.js",
+      "Storage.js",
+      "ExponentialBackoff.js",
+      "ExponentialBackoffSpecification.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "351896654d3d3fe0de05f95c1cd5f79f",
+    "url": "https://js.rbxcdn.com/351896654d3d3fe0de05f95c1cd5f79f.js.gzip",
+    "sha256": "6b1cfe8c0fc9018a76f86c15da53481e99f615acaebcb527c337a0a47b96b0e5",
+    "size": 361729,
+    "pages": [
+      "robux"
+    ],
+    "sources": [
+      "BootstrapNamespacing.js",
+      "GoogleAnalytics/GoogleAnalyticsEvents.js",
+      "JSErrorTracker.js",
+      "RobloxEventManager.js",
+      "GoogleEventListener.js",
+      "UpsellAdModal.js",
+      "JavaScriptEndpoints.js",
+      "FeatureDetection.js",
+      "Load.js",
+      "Parser.js",
+      "MovementSensitivity.js",
+      "SubmitButton.js",
+      "XsrfToken.js",
+      "DeveloperConsoleWarning.js",
+      "CustomScrollbar.concat.min.js",
+      "Navigation.js",
+      "Reference/widget.js",
+      "CookieUpgrader.js",
+      "Game/GamePlayEvents.js",
+      "RobloxBaseInit.js",
+      "Error.js",
+      "Locales/en.js",
+      "Locales/es.js",
+      "Resources/translationResourceProvider.js",
+      "Switcher.js",
+      "~/Generated/js/Roblox_TranslationResources_CommonUI_ControlsResources_en_us_standard.js",
+      "StringTruncator.js",
+      "MasterPageUI.js",
+      "Player/2.9.2/jquery.jplayer.min.js",
+      "Thumbnails.js",
+      "Linkify.js",
+      "Format.js",
+      "Tracking/SignupTrackingScript.js",
+      "Tracking/AsyncGoogleOnScript.js",
+      "VideoPreRollDFP.js",
+      "MadStatus.js",
+      "PlaceLauncher.js",
+      "~/Generated/js/Roblox_TranslationResources_Feature_GameLaunchGuestModeResources_en_us_standard.js",
+      "GameLauncher.js",
+      "GameLaunchLogger.js",
+      "~/Generated/js/Roblox_TranslationResources_Common_VisitGameResources_en_us_standard.js",
+      "ProtocolHandlerClientInterface.js",
+      "GameLaunchAdRefresher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "3afc03adcc2aaca01500baaf69b52d9c",
+    "url": "https://js.rbxcdn.com/3afc03adcc2aaca01500baaf69b52d9c.js.gzip",
+    "sha256": "ea90dc22252665fe9852f64ebf484f0e10dc1aafa36f0333d20d8ab0265cb34d",
+    "size": 1346,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.GroupImage",
+    "sources": [
+      "Widgets/GroupImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "3f2a863e0026fe90136944e1837e13df",
+    "url": "https://js.rbxcdn.com/3f2a863e0026fe90136944e1837e13df.js.gzip",
+    "sha256": "c65f720599818ec19c300de5b7571bb5214b76cce5c1f80d35fe9c71fe510179",
+    "size": 12291,
+    "pages": [
+      "games",
+      "robux"
+    ],
+    "sources": [
+      "EventTracker.js",
+      "ClientInstaller.js",
+      "InstallationInstructions.js",
+      "IEMetroInstructions.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "40a96a3f6416195184c29720f8400a53",
+    "url": "https://js.rbxcdn.com/40a96a3f6416195184c29720f8400a53.js.gzip",
+    "sha256": "95674401ff42e721b94668f39653881b4776d91de567be7dbb67c6fe3046aa76",
+    "size": 13633,
+    "pages": [
+      "gamedetail",
+      "home"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "446f2ae6dc0920de1e1bd875984f4c36",
+    "url": "https://js.rbxcdn.com/446f2ae6dc0920de1e1bd875984f4c36.js.gzip",
+    "sha256": "bb4f2b3ca39dc51ee01eb1336a77559584eca324563dfd907d33bf6fc81738c0",
+    "size": 7038,
+    "pages": [
+      "games",
+      "landing",
+      "login"
+    ],
+    "module": "Pages.Catalog",
+    "sources": [
+      "Pages/Catalog.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "471a028b8c19ca48863decdd5b38c7e6",
+    "url": "https://js.rbxcdn.com/471a028b8c19ca48863decdd5b38c7e6.js.gzip",
+    "sha256": "c4b11165085fee1edc6e0709368803cdc69cdd30f4f3a6e30ee81b7949385818",
+    "size": 5744,
+    "pages": [
+      "landing"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "4cce7f4769b3c355204172298256dac7",
+    "url": "https://js.rbxcdn.com/4cce7f4769b3c355204172298256dac7.js.gzip",
+    "sha256": "e54404c0f488f415aeadc22bfb866da9759c90c6ff428bbba3a8d2e04ffb3941",
+    "size": 294136,
+    "pages": [
+      "games"
+    ],
+    "sources": [
+      "~/viewapp/app.js",
+      "~/viewapp/common/services/robloxService.js",
+      "~/viewapp/common/services/cacheService.js",
+      "~/viewapp/common/services/chatDispatchService.js",
+      "~/viewapp/common/services/errorMessageService.js",
+      "~/viewapp/common/services/eventStreamService.js",
+      "~/viewapp/common/services/friendsInfoService.js",
+      "~/viewapp/common/services/googleAnalyticsEventsService.js",
+      "~/viewapp/common/services/httpService.js",
+      "~/viewapp/common/services/hybridService.js",
+      "~/viewapp/common/services/imagesService.js",
+      "~/viewapp/common/services/localStorageService.js",
+      "~/viewapp/common/services/numericCodeService.js",
+      "~/viewapp/common/services/realtimeService.js",
+      "~/viewapp/common/services/playGameService.js",
+      "~/viewapp/common/services/retryService.js",
+      "~/viewapp/common/services/urlService.js",
+      "~/viewapp/common/services/userService.js",
+      "~/viewapp/common/services/performanceService.js",
+      "~/viewapp/common/services/regexService.js",
+      "~/viewapp/common/constants/keyCode.js",
+      "~/viewapp/common/constants/callBackTypes.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/deviceTypes.js",
+      "~/viewapp/common/constants/performanceMarkLabels.js",
+      "~/viewapp/common/constants/presenceTypes.js",
+      "~/viewapp/common/constants/thumbnailResponseStatuses.js",
+      "~/viewapp/common/constants/thumbnailStatusStyleMap.js",
+      "~/viewapp/common/constants/thumbnailStyleConstants.js",
+      "~/viewapp/common/constants/httpStatusCodes.js",
+      "~/viewapp/common/filters.js",
+      "~/viewapp/common/helpers.js",
+      "~/viewapp/common/filters/abbreviate.js",
+      "~/viewapp/common/filters/capitalize.js",
+      "~/viewapp/common/filters/camelCase.js",
+      "~/viewapp/common/filters/firstLetter.js",
+      "~/viewapp/common/filters/formatString.js",
+      "~/viewapp/common/filters/getPercentage.js",
+      "~/viewapp/common/filters/htmlToPlainText.js",
+      "~/viewapp/common/filters/isEmpty.js",
+      "~/viewapp/common/filters/orderList.js",
+      "~/viewapp/common/filters/parseTimeStamp.js",
+      "~/viewapp/common/filters/positive.js",
+      "~/viewapp/common/filters/reverse.js",
+      "~/viewapp/common/filters/startsWith.js",
+      "~/viewapp/common/filters/seoUrl.js",
+      "~/viewapp/common/directives/autoResizeDirective.js",
+      "~/viewapp/common/directives/blurDirective.js",
+      "~/viewapp/common/directives/clickOutsideDirective.js",
+      "~/viewapp/common/directives/enterEscapeShiftDirective.js",
+      "~/viewapp/common/directives/focusDirective.js",
+      "~/viewapp/common/directives/focusMeDirective.js",
+      "~/viewapp/common/directives/formValidationDirective.js",
+      "~/viewapp/common/directives/hoverPopoverDirective.js",
+      "~/viewapp/common/directives/toastDirective.js",
+      "~/viewapp/common/directives/imageRetryWithLazyLoadDirective.js",
+      "~/viewapp/common/directives/inputMaxLength.js",
+      "~/viewapp/common/directives/keyPressEnterDirective.js",
+      "~/viewapp/common/directives/keyPressEscapeDirective.js",
+      "~/viewapp/common/directives/numbersOnlyDirective.js",
+      "~/viewapp/common/directives/alphanumericInputDirective.js",
+      "~/viewapp/common/directives/onFinishRenderDirective.js",
+      "~/viewapp/common/directives/phoneDirective.js",
+      "~/viewapp/common/directives/switcherDirective.js",
+      "~/viewapp/widgets/modal/modal.js",
+      "~/viewapp/widgets/modal/services/modalStringService.js",
+      "~/viewapp/widgets/modal/constants/modalOptions.js",
+      "~/viewapp/widgets/modal/services/modalService.js",
+      "~/viewapp/widgets/modal/controllers/modalController.js",
+      "~/viewapp/common/providers/languageResourceProvider.js",
+      "~/viewapp/common/filters/translate.js",
+      "~/viewapp/common/filters/localNumberFormat.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "4eed11b2f28c267a8aa70917e03bd189",
+    "url": "https://js.rbxcdn.com/4eed11b2f28c267a8aa70917e03bd189.js.gzip",
+    "sha256": "07ea7ca0a534c2ce1d1a030dab0a7f2524da5cc115c33db4b1616d865d713494",
+    "size": 14581,
+    "pages": [
+      "friends"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "52ff803e77bb661839e8b2c93bb5ba27",
+    "url": "https://js.rbxcdn.com/52ff803e77bb661839e8b2c93bb5ba27.js.gzip",
+    "sha256": "93e21fc4187b7f7cd29428667197a4e2b5a0e4419351e93b79674e325c480daf",
+    "size": 1499,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.PlaceImage",
+    "sources": [
+      "Widgets/PlaceImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "5427273a98f48e9016ba208a84faa124",
+    "url": "https://js.rbxcdn.com/5427273a98f48e9016ba208a84faa124.js.gzip",
+    "sha256": "bd27899559a9370705e8fcfd41fbeb9377d9a55ede2a3cc8b8f9124f90b748aa",
+    "size": 294486,
+    "pages": [
+      "landing"
+    ],
+    "sources": [
+      "~/viewapp/app.js",
+      "~/viewapp/common/services/robloxService.js",
+      "~/viewapp/common/services/cacheService.js",
+      "~/viewapp/common/services/chatDispatchService.js",
+      "~/viewapp/common/services/errorMessageService.js",
+      "~/viewapp/common/services/eventStreamService.js",
+      "~/viewapp/common/services/friendsInfoService.js",
+      "~/viewapp/common/services/googleAnalyticsEventsService.js",
+      "~/viewapp/common/services/httpService.js",
+      "~/viewapp/common/services/hybridService.js",
+      "~/viewapp/common/services/imagesService.js",
+      "~/viewapp/common/services/localStorageService.js",
+      "~/viewapp/common/services/numericCodeService.js",
+      "~/viewapp/common/services/realtimeService.js",
+      "~/viewapp/common/services/playGameService.js",
+      "~/viewapp/common/services/retryService.js",
+      "~/viewapp/common/services/urlService.js",
+      "~/viewapp/common/services/userService.js",
+      "~/viewapp/common/services/performanceService.js",
+      "~/viewapp/common/services/regexService.js",
+      "~/viewapp/common/constants/keyCode.js",
+      "~/viewapp/common/constants/callBackTypes.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/deviceTypes.js",
+      "~/viewapp/common/constants/performanceMarkLabels.js",
+      "~/viewapp/common/constants/presenceTypes.js",
+      "~/viewapp/common/constants/thumbnailResponseStatuses.js",
+      "~/viewapp/common/constants/thumbnailStatusStyleMap.js",
+      "~/viewapp/common/constants/thumbnailStyleConstants.js",
+      "~/viewapp/common/constants/httpStatusCodes.js",
+      "~/viewapp/common/filters.js",
+      "~/viewapp/common/helpers.js",
+      "~/viewapp/common/filters/abbreviate.js",
+      "~/viewapp/common/filters/capitalize.js",
+      "~/viewapp/common/filters/camelCase.js",
+      "~/viewapp/common/filters/firstLetter.js",
+      "~/viewapp/common/filters/formatString.js",
+      "~/viewapp/common/filters/getPercentage.js",
+      "~/viewapp/common/filters/htmlToPlainText.js",
+      "~/viewapp/common/filters/isEmpty.js",
+      "~/viewapp/common/filters/orderList.js",
+      "~/viewapp/common/filters/parseTimeStamp.js",
+      "~/viewapp/common/filters/positive.js",
+      "~/viewapp/common/filters/reverse.js",
+      "~/viewapp/common/filters/startsWith.js",
+      "~/viewapp/common/filters/seoUrl.js",
+      "~/viewapp/common/directives/autoResizeDirective.js",
+      "~/viewapp/common/directives/blurDirective.js",
+      "~/viewapp/common/directives/clickOutsideDirective.js",
+      "~/viewapp/common/directives/enterEscapeShiftDirective.js",
+      "~/viewapp/common/directives/focusDirective.js",
+      "~/viewapp/common/directives/focusMeDirective.js",
+      "~/viewapp/common/directives/formValidationDirective.js",
+      "~/viewapp/common/directives/hoverPopoverDirective.js",
+      "~/viewapp/common/directives/toastDirective.js",
+      "~/viewapp/common/directives/imageRetryWithLazyLoadDirective.js",
+      "~/viewapp/common/directives/inputMaxLength.js",
+      "~/viewapp/common/directives/keyPressEnterDirective.js",
+      "~/viewapp/common/directives/keyPressEscapeDirective.js",
+      "~/viewapp/common/directives/numbersOnlyDirective.js",
+      "~/viewapp/common/directives/alphanumericInputDirective.js",
+      "~/viewapp/common/directives/onFinishRenderDirective.js",
+      "~/viewapp/common/directives/phoneDirective.js",
+      "~/viewapp/common/directives/switcherDirective.js",
+      "~/viewapp/widgets/modal/modal.js",
+      "~/viewapp/widgets/modal/services/modalStringService.js",
+      "~/viewapp/widgets/modal/constants/modalOptions.js",
+      "~/viewapp/widgets/modal/services/modalService.js",
+      "~/viewapp/widgets/modal/controllers/modalController.js",
+      "~/viewapp/common/providers/languageResourceProvider.js",
+      "~/viewapp/common/filters/translate.js",
+      "~/viewapp/common/filters/localNumberFormat.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "556af22c86bce192fb12defcd4d2121c",
+    "url": "https://js.rbxcdn.com/556af22c86bce192fb12defcd4d2121c.js.gzip",
+    "sha256": "1bf51e5cecc72d1cd7a5cdd6b8ef0d385ee927591a8f2b5a8d4e47bd868f25a2",
+    "size": 1228,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.GroupImage",
+    "sources": [
+      "Widgets/GroupImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "56ad7af86ee4f8bc82af94269ed50148",
+    "url": "https://js.rbxcdn.com/56ad7af86ee4f8bc82af94269ed50148.js.gzip",
+    "sha256": "7a7b0667ad7e6f30c84c7608488850c60b2102e08686b3c27e1ea2d090eb33e4",
+    "size": 575,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.SurveyModal",
+    "sources": [
+      "Widgets/SurveyModal.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "5c0ac85bd60f40a577bfff7e323e3690",
+    "url": "https://js.rbxcdn.com/5c0ac85bd60f40a577bfff7e323e3690.js.gzip",
+    "sha256": "87ae5e71f213741a424cd233f01f63afffe6fb60e6de413c099e5f7cd263ab7a",
+    "size": 2412,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Pages.CatalogShared",
+    "sources": [
+      "Pages/CatalogShared.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "5cf0eb71249768c86649bbf0c98591b0",
+    "url": "https://js.rbxcdn.com/5cf0eb71249768c86649bbf0c98591b0.js.gzip",
+    "sha256": "d40df8acdca979be47b20806763e1643f022b1962f9573202b580266129214e6",
+    "size": 1504,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.DropdownMenu",
+    "sources": [
+      "Widgets/DropdownMenu.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "6003f8790df31d5445169faea5c04fd7",
+    "url": "https://js.rbxcdn.com/6003f8790df31d5445169faea5c04fd7.js.gzip",
+    "sha256": "ae518e376227f80137a8102133dff561a253f549e249b6975325f1bb15da03ed",
+    "size": 1617,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.PlaceImage",
+    "sources": [
+      "Widgets/PlaceImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "618d49dce2478a1cf8267d2a1293ccd2",
+    "url": "https://js.rbxcdn.com/618d49dce2478a1cf8267d2a1293ccd2.js.gzip",
+    "sha256": "280602e4c8c7cfa7e539e47ae8b9809cf4157e127a96f95b8d708179f58f4b7e",
+    "size": 223050,
+    "pages": [
+      "landing"
+    ],
+    "sources": [
+      "BootstrapNamespacing.js",
+      "GoogleAnalytics/GoogleAnalyticsEvents.js",
+      "JSErrorTracker.js",
+      "RobloxEventManager.js",
+      "GoogleEventListener.js",
+      "UpsellAdModal.js",
+      "JavaScriptEndpoints.js",
+      "FeatureDetection.js",
+      "Load.js",
+      "Parser.js",
+      "MovementSensitivity.js",
+      "SubmitButton.js",
+      "XsrfToken.js",
+      "DeveloperConsoleWarning.js",
+      "CustomScrollbar.concat.min.js",
+      "Navigation.js",
+      "Reference/widget.js",
+      "CookieUpgrader.js",
+      "Game/GamePlayEvents.js",
+      "RobloxBaseInit.js",
+      "Error.js",
+      "Locales/en.js",
+      "Locales/es.js",
+      "Resources/translationResourceProvider.js",
+      "Switcher.js",
+      "~/Generated/js/Roblox_TranslationResources_CommonUI_ControlsResources_en_us_standard.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "618ea8e3b68b72dc96f172717227c3eb",
+    "url": "https://js.rbxcdn.com/618ea8e3b68b72dc96f172717227c3eb.js.gzip",
+    "sha256": "8bea7ffdd669a90d14b5034df4e07a2dc1df76cf7c3f97978f640a1424840f4d",
+    "size": 285568,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "sources": [
+      "~/viewapp/app.js",
+      "~/viewapp/common/services/robloxService.js",
+      "~/viewapp/common/services/cacheService.js",
+      "~/viewapp/common/services/chatDispatchService.js",
+      "~/viewapp/common/services/eventStreamService.js",
+      "~/viewapp/common/services/googleAnalyticsEventsService.js",
+      "~/viewapp/common/services/httpService.js",
+      "~/viewapp/common/services/hybridService.js",
+      "~/viewapp/common/services/imagesService.js",
+      "~/viewapp/common/services/localStorageService.js",
+      "~/viewapp/common/services/numericCodeService.js",
+      "~/viewapp/common/services/realtimeService.js",
+      "~/viewapp/common/services/retryService.js",
+      "~/viewapp/common/services/urlService.js",
+      "~/viewapp/common/services/userService.js",
+      "~/viewapp/common/services/performanceService.js",
+      "~/viewapp/common/services/regexService.js",
+      "~/viewapp/common/constants/keyCode.js",
+      "~/viewapp/common/constants/callBackTypes.js",
+      "~/viewapp/common/constants/deviceTypes.js",
+      "~/viewapp/common/constants/performanceMarkLabels.js",
+      "~/viewapp/common/filters.js",
+      "~/viewapp/common/helpers.js",
+      "~/viewapp/common/filters/abbreviate.js",
+      "~/viewapp/common/filters/capitalize.js",
+      "~/viewapp/common/filters/camelCase.js",
+      "~/viewapp/common/filters/firstLetter.js",
+      "~/viewapp/common/filters/formatString.js",
+      "~/viewapp/common/filters/getPercentage.js",
+      "~/viewapp/common/filters/htmlToPlainText.js",
+      "~/viewapp/common/filters/isEmpty.js",
+      "~/viewapp/common/filters/orderList.js",
+      "~/viewapp/common/filters/parseTimeStamp.js",
+      "~/viewapp/common/filters/positive.js",
+      "~/viewapp/common/filters/reverse.js",
+      "~/viewapp/common/filters/startsWith.js",
+      "~/viewapp/common/directives/autoResizeDirective.js",
+      "~/viewapp/common/directives/blurDirective.js",
+      "~/viewapp/common/directives/clickOutsideDirective.js",
+      "~/viewapp/common/directives/enterEscapeShiftDirective.js",
+      "~/viewapp/common/directives/focusDirective.js",
+      "~/viewapp/common/directives/focusMeDirective.js",
+      "~/viewapp/common/directives/formValidationDirective.js",
+      "~/viewapp/common/directives/imageRetryWithLazyLoadDirective.js",
+      "~/viewapp/common/directives/inputMaxLength.js",
+      "~/viewapp/common/directives/keyPressEnterDirective.js",
+      "~/viewapp/common/directives/keyPressEscapeDirective.js",
+      "~/viewapp/common/directives/numbersOnlyDirective.js",
+      "~/viewapp/common/directives/onFinishRenderDirective.js",
+      "~/viewapp/common/directives/phoneDirective.js",
+      "~/viewapp/common/directives/switcherDirective.js",
+      "~/viewapp/widgets/modal/modal.js",
+      "~/viewapp/widgets/modal/services/modalStringI18nService.js",
+      "~/viewapp/widgets/modal/languages/en-us.js",
+      "~/viewapp/widgets/modal/constants/modalOptions.js",
+      "~/viewapp/widgets/modal/services/modalService.js",
+      "~/viewapp/widgets/modal/controllers/modalController.js",
+      "~/viewapp/common/providers/languageResourceProvider.js",
+      "~/viewapp/common/filters/translate.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "707576a452335673d204029ec35d69c5",
+    "url": "https://js.rbxcdn.com/707576a452335673d204029ec35d69c5.js.gzip",
+    "sha256": "4ed150424eac0de8ee6dd8c3ed76a38d55cf0324c7cd5b58c956cc49964c6787",
+    "size": 5228,
+    "pages": [
+      "login"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "7689b2fd3f7467640cda2d19e5968409",
+    "url": "https://js.rbxcdn.com/7689b2fd3f7467640cda2d19e5968409.js.gzip",
+    "sha256": "2f5785dc9ca1d8c652e6956506b87cd774e2efc239fd9a26327eeb8a4c742c8f",
+    "size": 1182,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.HierarchicalDropdown",
+    "sources": [
+      "Widgets/HierarchicalDropdown.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "76e30b0ae6a1be83cbf018579681b891",
+    "url": "https://js.rbxcdn.com/76e30b0ae6a1be83cbf018579681b891.js.gzip",
+    "sha256": "5b1c3d7782e97d189e9da586a3682e93b06a68ed2f141ad60d89740c0933a3d0",
+    "size": 1731,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.AvatarImage",
+    "sources": [
+      "Widgets/AvatarImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "7dd0411e24c123a3a2fbc2eca20b4dae",
+    "url": "https://js.rbxcdn.com/7dd0411e24c123a3a2fbc2eca20b4dae.js.gzip",
+    "sha256": "dda510a024a039647f4c53ba326b101eca82b275dc608ca1ce7e23c5e87f1f22",
+    "size": 913331,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "sources": [
+      "BootstrapNamespacing.js",
+      "GoogleAnalytics/GoogleAnalyticsEvents.js",
+      "JSErrorTracker.js",
+      "RobloxEventManager.js",
+      "GoogleEventListener.js",
+      "SiteTouchEvent.js",
+      "UpsellAdModal.js",
+      "JavaScriptEndpoints.js",
+      "FeatureDetection.js",
+      "Load.js",
+      "Parser.js",
+      "MovementSensitivity.js",
+      "SubmitButton.js",
+      "XsrfToken.js",
+      "DeveloperConsoleWarning.js",
+      "CustomScrollbar.concat.min.js",
+      "Navigation.js",
+      "Reference/widget.js",
+      "CookieUpgrader.js",
+      "Game/GamePlayEvents.js",
+      "RobloxBaseInit.js",
+      "Locales/en.js",
+      "Locales/es.js",
+      "Switcher.js",
+      "StringTruncator.js",
+      "MasterPageUI.js",
+      "Storage.js",
+      "Player/2.9.2/jquery.jplayer.min.js",
+      "AjaxAvatarThumbnail.js",
+      "Thumbnails.js",
+      "ThreeDeeThumbnails.js",
+      "AnimatedThumbnails.js",
+      "Thumbnails/ThumbnailView.js",
+      "Thumbnails/ThumbnailSpinner.js",
+      "D/three.js",
+      "D/MTLLoader.js",
+      "D/OBJMTLLoader.js",
+      "D/tween.js",
+      "D/RobloxOrbitControls.js",
+      "Linkify.js",
+      "Format.js",
+      "Tracking/SignupTrackingScript.js",
+      "Tracking/AsyncGoogleOnScript.js",
+      "VideoPreRollDFP.js",
+      "CharacterSelect.js",
+      "MadStatus.js",
+      "PlaceLauncher.js",
+      "GameLauncher.js",
+      "GameLaunchLogger.js",
+      "~/Generated/js/VisitGameResources_en_us.js",
+      "ProtocolHandlerClientInterface.js",
+      "GameLaunchAdRefresher.js",
+      "Interstitial.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "823c7d686e6b3d8321275740fe498f9d",
+    "url": "https://js.rbxcdn.com/823c7d686e6b3d8321275740fe498f9d.js.gzip",
+    "sha256": "e9e56636d295eca702bd7f82fe3c9f663166c827a1de9952d01539b339c98493",
+    "size": 1612,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.AvatarImage",
+    "sources": [
+      "Widgets/AvatarImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "870627a407775d4d842d8d08646c5caa",
+    "url": "https://js.rbxcdn.com/870627a407775d4d842d8d08646c5caa.js.gzip",
+    "sha256": "802cf640b7c0b781c31139c75aef95ad6c921d5dbdc0994c62899506cec75839",
+    "size": 12634,
+    "pages": [
+      "robux"
+    ],
+    "sources": [
+      "GenericConfirmation.js",
+      "Meta.js",
+      "TosModalCheck.js",
+      "AbuseReport/AbuseReportDispatcher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "8b515cf0a7086589f99d9d150d9e2a4e",
+    "url": "https://js.rbxcdn.com/8b515cf0a7086589f99d9d150d9e2a4e.js.gzip",
+    "sha256": "80b1a4d6a379a8c3fa790040d814b20e204241506b59a8d5694ddb264748a098",
+    "size": 332702,
+    "pages": [
+      "games"
+    ],
+    "sources": [
+      "BootstrapNamespacing.js",
+      "GoogleAnalytics/GoogleAnalyticsEvents.js",
+      "JSErrorTracker.js",
+      "RobloxEventManager.js",
+      "GoogleEventListener.js",
+      "UpsellAdModal.js",
+      "JavaScriptEndpoints.js",
+      "FeatureDetection.js",
+      "Load.js",
+      "Parser.js",
+      "MovementSensitivity.js",
+      "SubmitButton.js",
+      "XsrfToken.js",
+      "DeveloperConsoleWarning.js",
+      "CustomScrollbar.concat.min.js",
+      "Navigation.js",
+      "Reference/widget.js",
+      "CookieUpgrader.js",
+      "Game/GamePlayEvents.js",
+      "RobloxBaseInit.js",
+      "Error.js",
+      "Locales/en.js",
+      "Locales/es.js",
+      "Resources/translationResourceProvider.js",
+      "Switcher.js",
+      "~/Generated/js/Roblox_TranslationResources_CommonUI_ControlsResources_en_us_standard.js",
+      "StringTruncator.js",
+      "MasterPageUI.js",
+      "Player/2.9.2/jquery.jplayer.min.js",
+      "Thumbnails.js",
+      "Linkify.js",
+      "Format.js",
+      "Tracking/SignupTrackingScript.js",
+      "Tracking/AsyncGoogleOnScript.js",
+      "VideoPreRollDFP.js",
+      "MadStatus.js",
+      "PlaceLauncher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "8d2b12a25514c8733fe0899983c8c7e6",
+    "url": "https://js.rbxcdn.com/8d2b12a25514c8733fe0899983c8c7e6.js.gzip",
+    "sha256": "b2170fa055e90009ecf33e0e51c8a327ea0f97effd559e2d879a81076adaf7c6",
+    "size": 36812,
+    "pages": [
+      "friends"
+    ],
+    "sources": [
+      "~/Generated/js/FriendsResources_en_us.js",
+      "~/viewapp/pages/friends/friends.js",
+      "~/viewapp/pages/friends/constants/friendsConstants.js",
+      "~/viewapp/pages/friends/services/friendsLanguageService.js",
+      "~/viewapp/pages/friends/controllers/friendsController.js",
+      "~/viewapp/pages/friends/services/friendsService.js",
+      "~/viewapp/pages/friends/directives/cardMenuDirective.js",
+      "Constants.js",
+      "Service.js",
+      "~/viewapp/widgets/captcha/captcha.js",
+      "~/viewapp/widgets/captcha/constants/captchaConstants.js",
+      "~/viewapp/widgets/captcha/directives/captchaDirective.js",
+      "~/viewapp/widgets/captcha/services/captchaInterface.js",
+      "Events/DevelopNavigationButtonClickEvent.js",
+      "Navigation/ShopAmazon.js",
+      "GenericConfirmation.js",
+      "Meta.js",
+      "TosModalCheck.js",
+      "AbuseReport/AbuseReportDispatcher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "8d6821a4eed971155a4829a1e43336f4",
+    "url": "https://js.rbxcdn.com/8d6821a4eed971155a4829a1e43336f4.js.gzip",
+    "sha256": "69f523eba6e9d7c23b407f36bf8b870e2fdbc2569caf5465fc30a8d7901025a0",
+    "size": 6925,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Pages.Catalog",
+    "sources": [
+      "Pages/Catalog.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "9c95e70093dfd44ebd59d721961624a7",
+    "url": "https://js.rbxcdn.com/9c95e70093dfd44ebd59d721961624a7.js.gzip",
+    "sha256": "9917930966ec4aef8b6bec770f119970b705c7af9332e14e455e2030e6947598",
+    "size": 45069,
+    "pages": [
+      "login"
+    ],
+    "sources": [
+      "Constants.js",
+      "Logger.js",
+      "Service.js",
+      "~/viewapp/widgets/captcha/captcha.js",
+      "~/viewapp/widgets/captcha/constants/captchaConstants.js",
+      "~/viewapp/widgets/captcha/directives/captchaDirective.js",
+      "~/viewapp/widgets/captcha/services/captchaInterface.js",
+      "SocialLogin.js",
+      "Tracking/FormEvents.js",
+      "~/viewapp/common/formEvents/formEvents.js",
+      "~/viewapp/common/formEvents/directives/formInteraction.js",
+      "~/viewapp/common/formEvents/directives/formContext.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/phoneConstants.js",
+      "~/viewapp/common/services/phoneService.js",
+      "~/viewapp/common/directives/toggleLoadingDirective.js",
+      "~/viewapp/common/components/systemFeedback/systemFeedbackComponent.js",
+      "~/viewapp/widgets/login/login.js",
+      "~/Generated/js/Roblox_TranslationResources_Authentication_LoginResources_en_us_standard.js",
+      "~/viewapp/widgets/login/constants/loginConstants.js",
+      "~/viewapp/widgets/login/services/loginLanguageService.js",
+      "~/viewapp/widgets/login/services/loginService.js",
+      "~/viewapp/widgets/login/controllers/verifyEmailController.js",
+      "~/viewapp/widgets/login/controllers/loginFormController.js",
+      "~/viewapp/widgets/login/components/loginPageComponent.js",
+      "~/viewapp/widgets/login/components/loginFormComponent.js",
+      "~/Generated/js/Roblox_TranslationResources_Feature_ShopDialogResources_en_us_standard.js",
+      "Navigation/ShopAmazon.js",
+      "GenericConfirmation.js",
+      "Meta.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "9f0f49c8b42c045ad5879958dae58e0d",
+    "url": "https://js.rbxcdn.com/9f0f49c8b42c045ad5879958dae58e0d.js.gzip",
+    "sha256": "d5b338196bda5d018d7cf0d9b813244bd3d009aea39571466334b1e0299c7797",
+    "size": 34389,
+    "pages": [
+      "home"
+    ],
+    "sources": [
+      "GenericConfirmation.js",
+      "GenericModal.js",
+      "Games/GameCards.js",
+      "Service.js",
+      "Games/GameDetailReferral.js",
+      "Ads.js",
+      "StringTruncator.js",
+      "VotingPanel.js",
+      "GameItemCard.js",
+      "Events/DevelopNavigationButtonClickEvent.js",
+      "Navigation/ShopAmazon.js",
+      "Meta.js",
+      "TosModalCheck.js",
+      "AbuseReport/AbuseReportDispatcher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "a1c1db9de0e1d721ba154d95aed2f861",
+    "url": "https://js.rbxcdn.com/a1c1db9de0e1d721ba154d95aed2f861.js.gzip",
+    "sha256": "118d51e0f2ce40fcd65c78220b5909e2bfbc8746ecf1cef3a06f5274b65b9a6f",
+    "size": 36201,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "sources": [
+      "~/viewapp/widgets/notificationStream/notificationStreamIcon.js",
+      "~/viewapp/widgets/notificationStream/filters/abbreviateCountFilter.js",
+      "~/viewapp/widgets/notificationStream/notificationStreamI18n.js",
+      "~/viewapp/widgets/notificationStream/services/layoutLibraryI18nService.js",
+      "~/viewapp/widgets/notificationStream/languages/en-us.js",
+      "~/viewapp/widgets/notificationStream/constants/signalR.js",
+      "~/viewapp/widgets/notificationStream/services/notificationStreamUtility.js",
+      "~/viewapp/widgets/notificationStream/services/notificationStreamService.js",
+      "~/viewapp/widgets/notificationStream/controllers/notificationStreamIconController.js",
+      "~/viewapp/widgets/notificationStream/controllers/notificationStreamController.js",
+      "~/viewapp/widgets/notificationStream/controllers/notificationsController.js",
+      "~/viewapp/widgets/notificationStream/directives/notificationIndicatorDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/notificationStreamBodyDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/notificationContentDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/notificationCardDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/friendRequestDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/lazyLoadingDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/clickInCardDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/privateMessageDirective.js",
+      "~/viewapp/widgets/notificationStream/directives/testDirective.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "b2f3eb65c682a9ada7ea9c7f5b289e53",
+    "url": "https://js.rbxcdn.com/b2f3eb65c682a9ada7ea9c7f5b289e53.js.gzip",
+    "sha256": "1a3c0e6c8fc372c49bcb2b403fc4ca5ca81c8e8e0df316c8777e117e76557da9",
+    "size": 127322,
+    "pages": [
+      "games"
+    ],
+    "sources": [
+      "Ads.js",
+      "VotingPanel.js",
+      "Games/constants.js",
+      "Games/gamesPage.js",
+      "Games/filters.js",
+      "Games/search.js",
+      "Games/settings.js",
+      "Games/state.js",
+      "Games/legacy.js",
+      "Games/ads.js",
+      "Games/gamesList.js",
+      "LoadImage/jquery.lazyload.js",
+      "LoadImage/lazyLoadImg.js",
+      "Games/GameDetailReferral.js",
+      "Games/GamesPageInteraction.js",
+      "Games/SponsoredGames/SponsoredGames.js",
+      "~/Generated/js/Roblox_TranslationResources_Feature_ShopDialogResources_en_us_standard.js",
+      "Constants.js",
+      "Logger.js",
+      "Service.js",
+      "~/viewapp/widgets/captcha/captcha.js",
+      "~/viewapp/widgets/captcha/constants/captchaConstants.js",
+      "~/viewapp/widgets/captcha/directives/captchaDirective.js",
+      "~/viewapp/widgets/captcha/services/captchaInterface.js",
+      "Tracking/FormEvents.js",
+      "~/viewapp/common/formEvents/formEvents.js",
+      "~/viewapp/common/formEvents/directives/formInteraction.js",
+      "~/viewapp/common/formEvents/directives/formContext.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/phoneConstants.js",
+      "~/viewapp/common/services/phoneService.js",
+      "~/viewapp/common/directives/toggleLoadingDirective.js",
+      "~/viewapp/common/components/systemFeedback/systemFeedbackComponent.js",
+      "~/viewapp/widgets/login/login.js",
+      "~/Generated/js/Roblox_TranslationResources_Authentication_LoginResources_en_us_standard.js",
+      "~/viewapp/widgets/login/constants/loginConstants.js",
+      "~/viewapp/widgets/login/services/loginLanguageService.js",
+      "~/viewapp/widgets/login/services/loginService.js",
+      "~/viewapp/widgets/login/controllers/verifyEmailController.js",
+      "~/viewapp/widgets/login/controllers/loginFormController.js",
+      "~/viewapp/widgets/login/components/loginPageComponent.js",
+      "~/viewapp/widgets/login/components/loginFormComponent.js",
+      "Navigation/ShopAmazon.js",
+      "GenericConfirmation.js",
+      "Meta.js",
+      "History.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "baa0c90950583c77f295ecd0748e32ce",
+    "url": "https://js.rbxcdn.com/baa0c90950583c77f295ecd0748e32ce.js.gzip",
+    "sha256": "d72b30d22b4a37aaf40e238448019548f4890aaa2d577263bf78c0cfea56e9dd",
+    "size": 6791,
+    "pages": [
+      "robux"
+    ],
+    "module": "Pages.Catalog",
+    "sources": [
+      "Pages/Catalog.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "c2aa2fcc2b1e8ec82e1bacfdb9dfffea",
+    "url": "https://js.rbxcdn.com/c2aa2fcc2b1e8ec82e1bacfdb9dfffea.js.gzip",
+    "sha256": "c7fe4e6ddc0b008632aff9410fc217bb192e200cdda5259aa6a0332f915cb79f",
+    "size": 1342,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "module": "Widgets.ItemImage",
+    "sources": [
+      "Widgets/ItemImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "c595daa1054b8bc26de4dc26428a3eae",
+    "url": "https://js.rbxcdn.com/c595daa1054b8bc26de4dc26428a3eae.js.gzip",
+    "sha256": "4eb784f17f9c67be700cca4915d6dc581cda710ea56c0e09f9d2c3e33f12ea29",
+    "size": 3977,
+    "pages": [
+      "games"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "c90aea1e430a241776db6775e98c3e03",
+    "url": "https://js.rbxcdn.com/c90aea1e430a241776db6775e98c3e03.js.gzip",
+    "sha256": "f714b2f016ba3dd87fc29228b11f5927944b96b31b46cc388c0a00b69f5b25b3",
+    "size": 1310,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.HierarchicalDropdown",
+    "sources": [
+      "Widgets/HierarchicalDropdown.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "c948a7edd36e01db699c8cf19303376d",
+    "url": "https://js.rbxcdn.com/c948a7edd36e01db699c8cf19303376d.js.gzip",
+    "sha256": "f98e93ec6c9af862d549811872757b5c55b31a26267aa153edaff61a2e3a122e",
+    "size": 1624,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.DropdownMenu",
+    "sources": [
+      "Widgets/DropdownMenu.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "cbaa19d624645aa7982dd4b3d0bbca77",
+    "url": "https://js.rbxcdn.com/cbaa19d624645aa7982dd4b3d0bbca77.js.gzip",
+    "sha256": "5af1bdebec06a77598545225d6218b0e0dd1c3ae079821ef2e951cc3257c3a91",
+    "size": 294524,
+    "pages": [
+      "robux"
+    ],
+    "sources": [
+      "~/viewapp/app.js",
+      "~/viewapp/common/services/robloxService.js",
+      "~/viewapp/common/services/cacheService.js",
+      "~/viewapp/common/services/chatDispatchService.js",
+      "~/viewapp/common/services/errorMessageService.js",
+      "~/viewapp/common/services/eventStreamService.js",
+      "~/viewapp/common/services/friendsInfoService.js",
+      "~/viewapp/common/services/googleAnalyticsEventsService.js",
+      "~/viewapp/common/services/httpService.js",
+      "~/viewapp/common/services/hybridService.js",
+      "~/viewapp/common/services/imagesService.js",
+      "~/viewapp/common/services/localStorageService.js",
+      "~/viewapp/common/services/numericCodeService.js",
+      "~/viewapp/common/services/realtimeService.js",
+      "~/viewapp/common/services/playGameService.js",
+      "~/viewapp/common/services/retryService.js",
+      "~/viewapp/common/services/urlService.js",
+      "~/viewapp/common/services/userService.js",
+      "~/viewapp/common/services/performanceService.js",
+      "~/viewapp/common/services/regexService.js",
+      "~/viewapp/common/constants/keyCode.js",
+      "~/viewapp/common/constants/callBackTypes.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/deviceTypes.js",
+      "~/viewapp/common/constants/performanceMarkLabels.js",
+      "~/viewapp/common/constants/presenceTypes.js",
+      "~/viewapp/common/constants/thumbnailResponseStatuses.js",
+      "~/viewapp/common/constants/thumbnailStatusStyleMap.js",
+      "~/viewapp/common/constants/thumbnailStyleConstants.js",
+      "~/viewapp/common/constants/httpStatusCodes.js",
+      "~/viewapp/common/filters.js",
+      "~/viewapp/common/helpers.js",
+      "~/viewapp/common/filters/abbreviate.js",
+      "~/viewapp/common/filters/capitalize.js",
+      "~/viewapp/common/filters/camelCase.js",
+      "~/viewapp/common/filters/firstLetter.js",
+      "~/viewapp/common/filters/formatString.js",
+      "~/viewapp/common/filters/getPercentage.js",
+      "~/viewapp/common/filters/htmlToPlainText.js",
+      "~/viewapp/common/filters/isEmpty.js",
+      "~/viewapp/common/filters/orderList.js",
+      "~/viewapp/common/filters/parseTimeStamp.js",
+      "~/viewapp/common/filters/positive.js",
+      "~/viewapp/common/filters/reverse.js",
+      "~/viewapp/common/filters/startsWith.js",
+      "~/viewapp/common/filters/seoUrl.js",
+      "~/viewapp/common/directives/autoResizeDirective.js",
+      "~/viewapp/common/directives/blurDirective.js",
+      "~/viewapp/common/directives/clickOutsideDirective.js",
+      "~/viewapp/common/directives/enterEscapeShiftDirective.js",
+      "~/viewapp/common/directives/focusDirective.js",
+      "~/viewapp/common/directives/focusMeDirective.js",
+      "~/viewapp/common/directives/formValidationDirective.js",
+      "~/viewapp/common/directives/hoverPopoverDirective.js",
+      "~/viewapp/common/directives/toastDirective.js",
+      "~/viewapp/common/directives/imageRetryWithLazyLoadDirective.js",
+      "~/viewapp/common/directives/inputMaxLength.js",
+      "~/viewapp/common/directives/keyPressEnterDirective.js",
+      "~/viewapp/common/directives/keyPressEscapeDirective.js",
+      "~/viewapp/common/directives/numbersOnlyDirective.js",
+      "~/viewapp/common/directives/alphanumericInputDirective.js",
+      "~/viewapp/common/directives/onFinishRenderDirective.js",
+      "~/viewapp/common/directives/phoneDirective.js",
+      "~/viewapp/common/directives/switcherDirective.js",
+      "~/viewapp/widgets/modal/modal.js",
+      "~/viewapp/widgets/modal/services/modalStringService.js",
+      "~/viewapp/widgets/modal/constants/modalOptions.js",
+      "~/viewapp/widgets/modal/services/modalService.js",
+      "~/viewapp/widgets/modal/controllers/modalController.js",
+      "~/viewapp/common/providers/languageResourceProvider.js",
+      "~/viewapp/common/filters/translate.js",
+      "~/viewapp/common/filters/localNumberFormat.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "cbcec0ccd516a5736a33df29b3a7129f",
+    "url": "https://js.rbxcdn.com/cbcec0ccd516a5736a33df29b3a7129f.js.gzip",
+    "sha256": "4dd3767807a2bec151cf324113e99117db747d56a7e7982153344b5c021757b4",
+    "size": 12249,
+    "pages": [
+      "login"
+    ],
+    "sources": [
+      "EventTracker.js",
+      "ClientInstaller.js",
+      "InstallationInstructions.js",
+      "IEMetroInstructions.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "cbd9a121217c4887264ffe32686ecd52",
+    "url": "https://js.rbxcdn.com/cbd9a121217c4887264ffe32686ecd52.js.gzip",
+    "sha256": "115957982335da4e0b10287d0b44ddd905ec9179902a86109a2dfabab13de5e9",
+    "size": 1431,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home",
+      "login"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "d4946399c6ecee278a8d49cb20c81389",
+    "url": "https://js.rbxcdn.com/d4946399c6ecee278a8d49cb20c81389.js.gzip",
+    "sha256": "8b91f3751c1309be0f4c7c4e127364a0bb4012c3c79451c0a3037b83592f1442",
+    "size": 328172,
+    "pages": [
+      "login"
+    ],
+    "sources": [
+      "BootstrapNamespacing.js",
+      "GoogleAnalytics/GoogleAnalyticsEvents.js",
+      "JSErrorTracker.js",
+      "RobloxEventManager.js",
+      "GoogleEventListener.js",
+      "UpsellAdModal.js",
+      "JavaScriptEndpoints.js",
+      "FeatureDetection.js",
+      "Load.js",
+      "Parser.js",
+      "MovementSensitivity.js",
+      "SubmitButton.js",
+      "XsrfToken.js",
+      "DeveloperConsoleWarning.js",
+      "CustomScrollbar.concat.min.js",
+      "Navigation.js",
+      "Reference/widget.js",
+      "CookieUpgrader.js",
+      "Game/GamePlayEvents.js",
+      "RobloxBaseInit.js",
+      "Locales/en.js",
+      "Locales/es.js",
+      "Switcher.js",
+      "~/Generated/js/Roblox_TranslationResources_CommonUI_ControlsResources_en_us_standard.js",
+      "StringTruncator.js",
+      "MasterPageUI.js",
+      "Player/2.9.2/jquery.jplayer.min.js",
+      "Thumbnails.js",
+      "Linkify.js",
+      "Format.js",
+      "Tracking/SignupTrackingScript.js",
+      "Tracking/AsyncGoogleOnScript.js",
+      "VideoPreRollDFP.js",
+      "CharacterSelect.js",
+      "MadStatus.js",
+      "PlaceLauncher.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "de56e6c24a3e70ee7d1ec900c24042e8",
+    "url": "https://js.rbxcdn.com/de56e6c24a3e70ee7d1ec900c24042e8.js.gzip",
+    "sha256": "e2ab5c2688473c094b1bcd91d594f8e28761bb211d77206b27604c170ec303bd",
+    "size": 1459,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Widgets.ItemImage",
+    "sources": [
+      "Widgets/ItemImage.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "e2cb6070c58f829226a04307a3f3e28a",
+    "url": "https://js.rbxcdn.com/e2cb6070c58f829226a04307a3f3e28a.js.gzip",
+    "sha256": "014de6448e3264bed9f67fb8af0c9e07228473149ac29557b7169208e939318b",
+    "size": 12136,
+    "pages": [
+      "friends",
+      "gamedetail",
+      "home"
+    ],
+    "sources": [
+      "EventTracker.js",
+      "ClientInstaller.js",
+      "InstallationInstructions.js",
+      "IEMetroInstructions.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "e373344b83fd7967d90d582dd0fafedf",
+    "url": "https://js.rbxcdn.com/e373344b83fd7967d90d582dd0fafedf.js.gzip",
+    "sha256": "00ce0720b5a719d578503daae8b97fd2882d6531caf444f19a104440d351a4df",
+    "size": 66562,
+    "pages": [
+      "robux"
+    ],
+    "sources": [
+      "GPTAdScript.js",
+      "RobloxCookies.js",
+      "RobloxEventStream.js",
+      "Events/UserInteractionsEvent.js",
+      "Events/PageHeartbeatEvent.js",
+      "Service.js",
+      "DataValues.js",
+      "Storage.js",
+      "ExponentialBackoff.js",
+      "ExponentialBackoffSpecification.js",
+      "SignalR/jquery.signalR-2.2.2.js",
+      "SignalR/SignalRAbortAsyncPatch-2.2.2.js",
+      "Notifications/RealTime/signalRConnectionWrapper.js",
+      "Notifications/RealTime/Sources/signalRSource.js",
+      "Notifications/RealTime/client.js",
+      "Notifications/RealTime/factory.js",
+      "Notifications/RealTime/stateTracker.js",
+      "Notifications/RealTime/Sources/hybridSource.js",
+      "Notifications/AuthenticationNotificationsHandler.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "f34ced0a0b94c66ba8b904dad9f7d9ea",
+    "url": "https://js.rbxcdn.com/f34ced0a0b94c66ba8b904dad9f7d9ea.js.gzip",
+    "sha256": "96ac5cbc3f95f42315fe62d865291cb5b14043a9db7eb93e85de75cd9adc3ea5",
+    "size": 291361,
+    "pages": [
+      "login"
+    ],
+    "sources": [
+      "~/viewapp/app.js",
+      "~/viewapp/common/services/robloxService.js",
+      "~/viewapp/common/services/cacheService.js",
+      "~/viewapp/common/services/chatDispatchService.js",
+      "~/viewapp/common/services/errorMessageService.js",
+      "~/viewapp/common/services/eventStreamService.js",
+      "~/viewapp/common/services/friendsInfoService.js",
+      "~/viewapp/common/services/googleAnalyticsEventsService.js",
+      "~/viewapp/common/services/httpService.js",
+      "~/viewapp/common/services/hybridService.js",
+      "~/viewapp/common/services/imagesService.js",
+      "~/viewapp/common/services/localStorageService.js",
+      "~/viewapp/common/services/numericCodeService.js",
+      "~/viewapp/common/services/realtimeService.js",
+      "~/viewapp/common/services/retryService.js",
+      "~/viewapp/common/services/urlService.js",
+      "~/viewapp/common/services/userService.js",
+      "~/viewapp/common/services/performanceService.js",
+      "~/viewapp/common/services/regexService.js",
+      "~/viewapp/common/constants/keyCode.js",
+      "~/viewapp/common/constants/callBackTypes.js",
+      "~/viewapp/common/constants/urlConstants.js",
+      "~/viewapp/common/constants/deviceTypes.js",
+      "~/viewapp/common/constants/performanceMarkLabels.js",
+      "~/viewapp/common/constants/presenceTypes.js",
+      "~/viewapp/common/constants/thumbnailResponseStatuses.js",
+      "~/viewapp/common/constants/thumbnailStatusStyleMap.js",
+      "~/viewapp/common/constants/thumbnailStyleConstants.js",
+      "~/viewapp/common/constants/httpStatusCodes.js",
+      "~/viewapp/common/filters.js",
+      "~/viewapp/common/helpers.js",
+      "~/viewapp/common/filters/abbreviate.js",
+      "~/viewapp/common/filters/capitalize.js",
+      "~/viewapp/common/filters/camelCase.js",
+      "~/viewapp/common/filters/firstLetter.js",
+      "~/viewapp/common/filters/formatString.js",
+      "~/viewapp/common/filters/getPercentage.js",
+      "~/viewapp/common/filters/htmlToPlainText.js",
+      "~/viewapp/common/filters/isEmpty.js",
+      "~/viewapp/common/filters/orderList.js",
+      "~/viewapp/common/filters/parseTimeStamp.js",
+      "~/viewapp/common/filters/positive.js",
+      "~/viewapp/common/filters/reverse.js",
+      "~/viewapp/common/filters/startsWith.js",
+      "~/viewapp/common/filters/seoUrl.js",
+      "~/viewapp/common/directives/autoResizeDirective.js",
+      "~/viewapp/common/directives/blurDirective.js",
+      "~/viewapp/common/directives/clickOutsideDirective.js",
+      "~/viewapp/common/directives/enterEscapeShiftDirective.js",
+      "~/viewapp/common/directives/focusDirective.js",
+      "~/viewapp/common/directives/focusMeDirective.js",
+      "~/viewapp/common/directives/formValidationDirective.js",
+      "~/viewapp/common/directives/hoverPopoverDirective.js",
+      "~/viewapp/common/directives/imageRetryWithLazyLoadDirective.js",
+      "~/viewapp/common/directives/inputMaxLength.js",
+      "~/viewapp/common/directives/keyPressEnterDirective.js",
+      "~/viewapp/common/directives/keyPressEscapeDirective.js",
+      "~/viewapp/common/directives/numbersOnlyDirective.js",
+      "~/viewapp/common/directives/alphanumericInputDirective.js",
+      "~/viewapp/common/directives/onFinishRenderDirective.js",
+      "~/viewapp/common/directives/phoneDirective.js",
+      "~/viewapp/common/directives/switcherDirective.js",
+      "~/viewapp/widgets/modal/modal.js",
+      "~/viewapp/widgets/modal/services/modalStringService.js",
+      "~/viewapp/widgets/modal/constants/modalOptions.js",
+      "~/viewapp/widgets/modal/services/modalService.js",
+      "~/viewapp/widgets/modal/controllers/modalController.js",
+      "~/viewapp/common/providers/languageResourceProvider.js",
+      "~/viewapp/common/filters/translate.js",
+      "~/viewapp/common/filters/localNumberFormat.js"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "f6f21acbca51f8beeba773a02c6ec91a",
+    "url": "https://js.rbxcdn.com/f6f21acbca51f8beeba773a02c6ec91a.js.gzip",
+    "sha256": "0ce418a047c54b5a6ddbbde3dc38a1f09d49c1ab6d794819a4558b9602aff176",
+    "size": 1633,
+    "pages": [
+      "games",
+      "landing",
+      "robux"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "fac702cb852bab6006d426d83c56f8ab",
+    "url": "https://js.rbxcdn.com/fac702cb852bab6006d426d83c56f8ab.js.gzip",
+    "sha256": "d8e6f8a8770cccdf7a4e0b7ca85f3afbfc3285d96bbe01064eec4a551e18eef7",
+    "size": 2531,
+    "pages": [
+      "games",
+      "landing",
+      "login",
+      "robux"
+    ],
+    "module": "Pages.CatalogShared",
+    "sources": [
+      "Pages/CatalogShared.js"
+    ]
+  }
+]

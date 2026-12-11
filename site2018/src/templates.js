@@ -1,0 +1,38 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
+const TOKEN = /@@(raw:)?([A-Za-z]+)@@/g;
+
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function render(template, values) {
+  return template.replace(TOKEN, (m, raw, name) => {
+    if (!(name in values)) throw new Error(`template value missing: ${name}`);
+    const value = values[name];
+    if (raw) return String(value);
+    if (name === 'returnUrl') return encodeURIComponent(value);
+    return escapeHtml(value);
+  });
+}
+
+export function loadTemplates(vendorDir, rewrite) {
+  const dir = path.join(vendorDir, 'templates');
+  const read = (file) => rewrite(readFileSync(path.join(dir, file), 'utf8'));
+  const page = (id) => {
+    const json = JSON.parse(readFileSync(path.join(dir, 'pages', `${id}.json`), 'utf8'));
+    return Object.fromEntries(Object.entries(json).map(([k, v]) => [k, typeof v === 'string' ? rewrite(v) : v]));
+  };
+  return {
+    shell: read('shell.html'),
+    landing: read('landing.html'),
+    login: read('login.html'),
+    pages: { home: page('home') },
+  };
+}

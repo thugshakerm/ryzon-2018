@@ -1,0 +1,16 @@
+{
+  "name": "ryzon-2018-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Website for the 2018 Roblox private server, rebuilt from captured 2018 pages and their original bundles",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "fetch": "NODE_USE_ENV_PROXY=1 node tools/fetch.mjs",
+    "build": "node tools/build-templates.mjs",
+    "start": "node src/server.js",
+    "test": "node --test"
+  }
+}
