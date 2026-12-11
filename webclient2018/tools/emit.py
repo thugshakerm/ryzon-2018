@@ -179,6 +179,12 @@ class FnEmitter:
         return out
 
     def jump_value(self, expr):
+        ts = self.fn.jumps.get(self.ins.addr)
+        if ts:
+            for t in ts:
+                self.gotos.add(t)
+            cases = ' '.join(f'case {h(BASE + t)}: goto L{t:x};' for t in ts)
+            return [f't1={expr};', f'switch (t1 & ~1u) {{ {cases} default: break; }}', 'ITAIL(t1);']
         return ['RET;'] if expr == 'lr' else [f'ITAIL({expr});']
 
     def ea(self, m, rest):

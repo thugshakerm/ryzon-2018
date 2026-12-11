@@ -138,6 +138,7 @@ class Function:
         self.calls = set()
         self.tails = set()
         self.tables = {}
+        self.jumps = {}
         self.problems = []
         self.resumes = set()
 
@@ -250,6 +251,41 @@ class Program:
             return ('func', name & ~1, bool(name & 1) or self.mode_of(name & ~1) if not name & 1 else True)
         return ('func', target, thumb)
 
+    def track_table(self, fn, ins, lit, tb, pending, work):
+        ops = ins.ops
+        iid = ins.id
+        if pending is not None and ins.addr - pending[2] > 8:
+            pending = None
+        if iid == A.ARM_INS_ADD and fn.thumb and len(ops) == 2 and ops[0].kind == 'r' and ops[1].kind == 'r' and ops[1].reg == 'pc' and ops[0].reg in lit:
+            tb[ops[0].reg] = (lit[ops[0].reg] + ins.pc) & 0xffffffff
+            return pending
+        if iid == A.ARM_INS_LDR and len(ops) == 2 and ops[1].kind == 'm' and ops[1].base in tb and ops[1].index and not ops[1].disp:
+            pending = (tb[ops[1].base], ops[1].index, ins.addr)
+        elif pending is not None and iid == A.ARM_INS_MOV and len(ops) == 2 and ops[0].kind == 'r' and ops[0].reg == 'pc':
+            base = pending[0]
+            n = None
+            for back in range(2, 24, 2):
+                p = fn.insns.get(pending[2] - back)
+                if p is not None and p.id == A.ARM_INS_LSL and len(p.ops) == 3 and p.ops[0].reg == pending[1] and p.ops[2].kind == 'i' and p.ops[2].imm == 2:
+                    n = self.table_count(fn, p, p.ops[1].reg)
+                    break
+            if n and n <= 4096 and base + 4 * n <= len(self.im.mem):
+                ts = []
+                for k in range(n):
+                    off = self.im.u32(base + 4 * k)
+                    t = (base + off) & 0xffffffff & ~1
+                    if fn.lo <= t < fn.hi:
+                        ts.append(t)
+                if ts:
+                    fn.jumps[ins.addr] = sorted(set(ts))
+                    for t in ts:
+                        fn.targets.add(t)
+                        work.append(t)
+            pending = None
+        for r in ins.regs_write:
+            tb.pop(r, None)
+        return pending
+
     def track_pointer(self, ins, lit, out):
         ops = ins.ops
         iid = ins.id
@@ -311,6 +347,8 @@ class Program:
             addr = start
             stopped = False
             lit = {}
+            tb = {}
+            pending = None
             it_left = 0
             for ins in self.dec.run(start, thumb, max(64, hi - start + 4)):
                 if ins.addr != addr:
@@ -322,6 +360,7 @@ class Program:
                     break
                 fn.insns[ins.addr] = ins
                 addr = ins.addr + ins.size
+                pending = self.track_table(fn, ins, lit, tb, pending, work)
                 self.track_pointer(ins, lit, new_entries)
                 cond = ins.cc not in (A.ARM_CC_AL, A.ARM_CC_INVALID)
                 iid = ins.id
