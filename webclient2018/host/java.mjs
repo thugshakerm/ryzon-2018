@@ -31,6 +31,13 @@ export function createJava(getExports, config, log) {
     return decoder.decode(new Uint8Array(x.memory.buffer, p, x.rt_jni_length(h)).slice());
   };
 
+  const readBytes = (h) => {
+    const x = getExports();
+    if (!h || x.rt_jni_kind(h) !== 5) return '';
+    return decoder.decode(new Uint8Array(x.memory.buffer, x.rt_jni_data(h), x.rt_jni_length(h)).slice());
+  };
+  const keyboard = typeof BroadcastChannel === 'function' ? new BroadcastChannel('rbx18-kbd') : null;
+
   const fields = new Map();
   const newObject = (cls, values) => {
     const x = getExports();
@@ -48,8 +55,9 @@ export function createJava(getExports, config, log) {
       getApiUrl: () => jstring(config.apiUrl),
       getUsedMemoryInKB: () => 65536,
       screenOrientationChanged: () => 0,
-      showKeyboard2: () => 0,
-      hideKeyboard: () => 0,
+      showKeyboard2: (ptr, multiline, text) => keyboard?.postMessage({ op: 'show', ptr: String(ptr), multiline: Boolean(multiline), text: readBytes(text) }),
+      showKeyboard: (ptr, multiline, text) => keyboard?.postMessage({ op: 'show', ptr: String(ptr), multiline: Boolean(multiline), text: readString(text) ?? '' }),
+      hideKeyboard: () => keyboard?.postMessage({ op: 'hide' }),
       exitGame: () => config.onExit?.(),
       exitGameWithError: (_, msg) => config.onExit?.(readString(msg)),
       gameDidLeave: () => 0,

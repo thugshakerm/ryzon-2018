@@ -122,7 +122,7 @@ async function main() {
     if (code === undefined) return;
     if (!(e.ctrlKey && (e.code === 'KeyR' || e.code === 'KeyW'))) e.preventDefault();
     audio.resume();
-    send({ kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat });
+    send({ kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat, key: e.key, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
   };
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
