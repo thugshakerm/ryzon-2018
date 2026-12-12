@@ -24,5 +24,6 @@ void nv_ext(Cpu *c, int d, int n, int m, int bytes, int shift);
 void nv_tbl(Cpu *c, int d, int tbl, int len, int m, int extend);
 void nv_cvt(Cpu *c, const char *kind, int d, int m, int bytes, int fbits);
 void nv_ldst(Cpu *c, uint32_t addr, int k, int es, const uint16_t *regs, int nregs, int mode, int lane, int store);
+void nv_cmpz(Cpu *c, int op, char et, int es, int d, int m, int bytes);
 
 #endif

@@ -765,6 +765,9 @@ class FnEmitter:
             if iid in NEON2 and len(ops) == 2:
                 d, m = ops[0], ops[1]
                 return [f'nv2(c,NV_{NEON2[iid].upper()},\'{et}\',{es},{voff(d.reg)},{voff(m.reg)},{vbytes(d.reg)},{vbytes(m.reg)});']
+        if iid in (A.ARM_INS_VCEQ, A.ARM_INS_VCGT, A.ARM_INS_VCGE, A.ARM_INS_VCLT, A.ARM_INS_VCLE) and len(ops) == 3 and classes[0] in 'dq' and classes[1] in 'dq' and classes[2] in 'if':
+            es = esize(ins) or 4
+            return [f'nv_cmpz(c,NV_{NEON3[iid].upper()},\'{etype(ins)}\',{es},{voff(ops[0].reg)},{voff(ops[1].reg)},{vbytes(ops[0].reg)});']
         if iid in NEON_SHIFT and len(ops) == 3 and classes[2] == 'i' and classes[0] in 'dq':
             es = esize(ins) or 4
             d, m = ops[0], ops[1]

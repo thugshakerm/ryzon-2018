@@ -10,6 +10,7 @@ import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
 import { loadRelayTls } from './relaytls.js';
 import { createWebclient } from './webclient.js';
+import { createAssetCache } from './assets.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { loadTemplates, render } from './templates.js';
 
@@ -118,6 +119,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     stmt.insertSession.run(hashToken(token), userId, now() + GAME_SESSION_MS);
     return token;
   };
+  const assets = createAssetCache({ dir: config.assetCacheDir });
   const gameServers = createGameServers({
     rcc: createRcc(config.rccUrl),
     baseUrl: config.domain,
@@ -127,17 +129,22 @@ export function createApp({ db, config, now = () => Date.now() }) {
     log: (m) => console.log(m),
   });
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
+  const robloxHost = (h) => h === 'roblox.com' || h.endsWith('.roblox.com');
+  const localHost = config.host === '0.0.0.0' ? '127.0.0.1' : config.host;
   const relayTls = loadRelayTls({ dir: config.keysDir, domain: config.domain, certFile: config.relayCert, keyFile: config.relayKey });
   const sockRelay = createSockRelay({
-    terminateTls: { accepts: (host) => siteHost(String(host).toLowerCase()), context: relayTls.context },
+    terminateTls: { accepts: (host) => siteHost(String(host).toLowerCase()) || robloxHost(String(host).toLowerCase()), context: relayTls.context },
     links: {
       accepts: (host) => siteHost(String(host).toLowerCase()),
       attach: (port, token) => relayLinks.set(port, token),
       detach: (port) => relayLinks.delete(port),
     },
     rules: parseAllow(config.relayAllow),
-    resolveTarget: (host, port) =>
-      siteHost(host.toLowerCase()) ? { host: config.host === '0.0.0.0' ? '127.0.0.1' : config.host, port } : { host, port },
+    resolveTarget: (host, port) => {
+      const h = host.toLowerCase();
+      if (robloxHost(h)) return { host: localHost, port: config.port };
+      return siteHost(h) ? { host: localHost, port } : { host, port };
+    },
   });
 
   const stmt = {
@@ -609,13 +616,66 @@ export function createApp({ db, config, now = () => Date.now() }) {
     realtime.upgrade(req, socket, session(req).user, url);
   }
 
+  const THUMBNAIL_ROUTES = {
+    '/asset-thumbnail/json': '/images/webclient/placeholder.png',
+    '/avatar-thumbnail/json': '/images/webclient/placeholder.png',
+    '/thumbs/asset.ashx': '/images/webclient/placeholder.png',
+    '/thumbs/avatar.ashx': '/images/webclient/placeholder.png',
+  };
+
+  const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
+
   function gameRoute(req, res, url, sub) {
     const lp = url.pathname.toLowerCase();
-    if (lp === '/asset/' || lp === '/asset') {
-      const place = loadPlace(path.join(config.gameDir, 'places'), Number(url.searchParams.get('id')));
-      if (!place) return false;
-      res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
-      res.end(place);
+    if (lp === '/images/webclient/placeholder.png') {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'public, max-age=86400' });
+      res.end(PLACEHOLDER_PNG);
+      return true;
+    }
+    if (lp === '/asset/' || lp === '/asset' || lp === '/v1/asset/' || lp === '/v1/asset') {
+      const id = Number(url.searchParams.get('id') ?? url.searchParams.get('ID'));
+      const place = loadPlace(path.join(config.gameDir, 'places'), id);
+      if (place) {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
+        res.end(place);
+        return true;
+      }
+      return assets.get(id).then((data) => {
+        if (!data) {
+          res.writeHead(404, { 'Content-Type': 'text/plain' });
+          res.end('');
+          return true;
+        }
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'public, max-age=86400' });
+        res.end(data);
+        return true;
+      });
+    }
+    const thumb = THUMBNAIL_ROUTES[lp];
+    if (thumb) {
+      json(res, 200, { Url: `${site.origin('www')}${thumb}`, Final: true, SubstitutionType: 0 });
+      return true;
+    }
+    if (lp === '/game/luawebservice/handlesocialrequest.ashx') {
+      const method = String(url.searchParams.get('method') ?? '').toLowerCase();
+      res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8' });
+      if (method === 'isingroup' || method === 'isfriendswith' || method === 'isbestfriendswith') res.end('<Value Type="boolean">false</Value>');
+      else if (method === 'getgrouprank') res.end('<Value Type="integer">0</Value>');
+      else if (method === 'getgrouprole') res.end('Guest');
+      else res.end('');
+      return true;
+    }
+    if (lp === '/game/joinrate.ashx' || lp === '/game/clientpresence.ashx') {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('');
+      return true;
+    }
+    if (sub === 'api' && /^\/game\/players\/\d+\/?$/.test(lp)) {
+      json(res, 200, { ChatFilter: 'whitelist' });
+      return true;
+    }
+    if (sub === 'api' && (lp.startsWith('/presence/') || lp === '/user/multi-following-exists')) {
+      json(res, 200, lp === '/user/multi-following-exists' ? { followings: [] } : {});
       return true;
     }
     if (sub === 'api' && lp === '/v1.1/avatar-fetch/') {
@@ -725,6 +785,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
     if (sub === 'ecsv2') return pixel(res);
+    if (sub === 'ephemeralcounters.api' || sub === 'ephemeralcounters') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{}');
+    }
     if ((sub === 'versioncompatibility.api' || sub === `versioncompatibility.api.${site.domain}`) && req.method === 'GET') return versionCompatibility(res, url.pathname);
     if (/^\/setting\/quietget\/[a-z0-9]+\/?$/i.test(url.pathname) && (sub === 'www' || /^clientsettings(\.api)?$/.test(sub))) {
       return json(res, 200, clientSettings(url.pathname.split('/').filter(Boolean)[2]));

@@ -432,3 +432,20 @@ void nv_ldst(Cpu *c, uint32_t addr, int k, int es, const uint16_t *regs, int nre
         }
     }
 }
+
+void nv_cmpz(Cpu *c, int op, char et, int es, int d, int m, int bytes) {
+    uint8_t out[16];
+    const uint8_t *src = R8(c, m);
+    for (int i = 0; i < bytes; i += es) {
+        int r;
+        if (et == 'f') {
+            float x = getf(src + i);
+            r = op == NV_CEQ ? x == 0.0f : op == NV_CGT ? x > 0.0f : op == NV_CGE ? x >= 0.0f : op == NV_CLT ? x < 0.0f : x <= 0.0f;
+        } else {
+            int64_t x = get(src + i, es, 1);
+            r = op == NV_CEQ ? x == 0 : op == NV_CGT ? x > 0 : op == NV_CGE ? x >= 0 : op == NV_CLT ? x < 0 : x <= 0;
+        }
+        for (int k = 0; k < es; k++) out[i + k] = r ? 0xffu : 0u;
+    }
+    __builtin_memcpy(R8(c, d), out, (size_t)bytes);
+}

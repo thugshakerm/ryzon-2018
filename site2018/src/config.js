@@ -24,6 +24,7 @@ export function loadConfig(env = process.env) {
     gamePorts: (env.GAME_PORTS ?? '53640-53700').split('-').map(Number),
     gameDir: env.GAME_DIR ?? path.join(root, 'game'),
     keysDir: env.KEYS_DIR ?? path.join(root, 'data', 'keys'),
+    assetCacheDir: env.ASSET_CACHE_DIR ?? path.join(root, 'data', 'assets'),
     relayCert: env.RELAY_TLS_CERT ?? null,
     relayKey: env.RELAY_TLS_KEY ?? null,
     dbFile: env.DB_PATH ?? path.join(root, 'data', 'site2018.sqlite'),
@@ -31,7 +32,7 @@ export function loadConfig(env = process.env) {
     securityKeys: list(env.SECURITY_KEYS ?? '2e427f51c4dab762fe9e3471c6cfa1650841723b'),
     md5Hashes: list(env.MD5_HASHES ?? '237bf2e7ef609985ef26fc502504ef41'),
     securityVersions: list(env.SECURITY_VERSIONS ?? '237bf2e7ef609985ef26fc502504ef41'),
-    relayAllow: env.RELAY_ALLOW ?? `tcp:${domain}:${port},tcp:*.${domain}:${port},udp:127.0.0.1:53640-53700`,
+    relayAllow: env.RELAY_ALLOW ?? `tcp:${domain}:${port},tcp:*.${domain}:${port},tcp:roblox.com:80,tcp:roblox.com:443,tcp:*.roblox.com:80,tcp:*.roblox.com:443,udp:127.0.0.1:53640-53700`,
   };
 }
 

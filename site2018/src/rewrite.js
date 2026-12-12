@@ -35,7 +35,8 @@ export function createSite({ domain, cdnDomain, scheme, portSuffix }) {
 
   function subdomainOf(hostHeader) {
     const name = hostName(hostHeader);
-    if (name === domain) return '';
+    if (name === domain || name === 'roblox.com') return '';
+    if (name.endsWith('.roblox.com')) return name.slice(0, -'.roblox.com'.length);
     if (!name.endsWith(`.${domain}`)) return null;
     return name.slice(0, -domain.length - 1);
   }

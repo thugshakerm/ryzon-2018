@@ -39,7 +39,15 @@ async function start({ module, memory, config, layout, manifest }) {
   boot.startGraphics(window, size[0], size[1]);
   boot.surfaceHandle = window;
   status('');
+  const started = Date.now();
+  const nudge = setInterval(() => {
+    if (realInput || Date.now() - started > NUDGE_MS) return clearInterval(nudge);
+    input({ kind: 'move', x: Atomics.load(size, 0) / 2, y: Atomics.load(size, 1) / 2, dx: 0, dy: 0 });
+  }, 250);
 }
+
+const NUDGE_MS = 60000;
+let realInput = false;
 
 const BUTTONS = { 0: 0, 1: 3, 2: 1 };
 
@@ -64,6 +72,7 @@ onmessage = (ev) => {
   if (m.op === 'start') {
     start(m).catch((e) => postMessage({ op: 'fatal', text: String(e?.stack ?? e) }));
   } else if (m.op === 'input') {
+    if (m.kind !== 'resize') realInput = true;
     try {
       input(m);
     } catch (e) {

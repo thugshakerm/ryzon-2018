@@ -30,6 +30,28 @@ def write_manifest(out):
         json.dump(entries, f, separators=(',', ':'))
 
 
+RCC_CONTENT = os.path.join(os.path.dirname(ROOT), 'rcc2018', 'vendor', 'RCCService', 'content')
+RCC_FILL = ('textures', 'sky', 'sounds', 'particles', 'avatar')
+
+
+def fill_from_rcc(out):
+    filled = 0
+    if not os.path.isdir(RCC_CONTENT):
+        return filled
+    for top in RCC_FILL:
+        base = os.path.join(RCC_CONTENT, top)
+        for d, _, names in os.walk(base):
+            for name in names:
+                rel = os.path.relpath(os.path.join(d, name), RCC_CONTENT)
+                dest = os.path.join(out, 'content', rel)
+                if os.path.exists(dest):
+                    continue
+                os.makedirs(os.path.dirname(dest), exist_ok=True)
+                shutil.copyfile(os.path.join(d, name), dest)
+                filled += 1
+    return filled
+
+
 def main():
     ref = json.load(open(os.path.join(ROOT, 'reference', 'corescripts.json')))
     vendor = os.path.join(ROOT, 'vendor')
@@ -65,8 +87,9 @@ def main():
                 os.makedirs(os.path.dirname(dest), exist_ok=True)
                 with open(dest, 'wb') as f:
                     f.write(git(repo, 'show', f'{ref["commit"]}:{path}'))
+    filled = fill_from_rcc(out)
     write_manifest(out)
-    print(f'content in {out}: {replaced} scripts replaced, {added} added from the desktop CoreScripts {ref["commit"]}')
+    print(f'content in {out}: {replaced} scripts replaced, {added} added from the desktop CoreScripts {ref["commit"]}, {filled} files filled from the RCC')
 
 
 if __name__ == '__main__':

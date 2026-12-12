@@ -14,7 +14,7 @@ export function loadRelayTls({ dir, domain, certFile, keyFile }) {
       execFileSync('openssl', [
         'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-sha256', '-days', '3650',
         '-keyout', key, '-out', cert, '-subj', `/CN=${domain}`,
-        '-addext', `subjectAltName=DNS:${domain},DNS:*.${domain},DNS:*.api.${domain}`,
+        '-addext', `subjectAltName=DNS:${domain},DNS:*.${domain},DNS:*.api.${domain},DNS:roblox.com,DNS:*.roblox.com,DNS:*.api.roblox.com`,
       ], { stdio: 'ignore' });
     }
   }
