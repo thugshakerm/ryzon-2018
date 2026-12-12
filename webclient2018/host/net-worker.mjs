@@ -26,12 +26,15 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     return ringSize - ((load(sock + OFF_TAIL) - load(sock + OFF_HEAD)) >>> 0);
   }
 
-  function writeRing(sock, bytes) {
+  function writeRing(sock, ...parts) {
     const ring = load(sock + OFF_RING);
-    const tail = load(sock + OFF_TAIL);
+    let tail = load(sock + OFF_TAIL);
     const m = u8();
-    for (let i = 0; i < bytes.length; i++) m[ring + ((tail + i) & (ringSize - 1))] = bytes[i];
-    store(sock + OFF_TAIL, (tail + bytes.length) >>> 0);
+    for (const bytes of parts) {
+      for (let i = 0; i < bytes.length; i++) m[ring + ((tail + i) & (ringSize - 1))] = bytes[i];
+      tail = (tail + bytes.length) >>> 0;
+    }
+    store(sock + OFF_TAIL, tail);
   }
 
   function deliver(conn) {
@@ -51,8 +54,7 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
         const port = load(conn.sock + OFF_PEER_PORT);
         h[2] = ip >>> 24; h[3] = (ip >>> 16) & 255; h[4] = (ip >>> 8) & 255; h[5] = ip & 255;
         h[6] = port >> 8; h[7] = port & 255;
-        writeRing(conn.sock, h);
-        writeRing(conn.sock, chunk);
+        writeRing(conn.sock, h, chunk);
         conn.inbox.shift();
         moved = true;
       } else {

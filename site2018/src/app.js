@@ -621,6 +621,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     '/avatar-thumbnail/json': '/images/webclient/placeholder.png',
     '/thumbs/asset.ashx': '/images/webclient/placeholder.png',
     '/thumbs/avatar.ashx': '/images/webclient/placeholder.png',
+    '/thumbs/gameicon.ashx': '/images/webclient/placeholder.png',
   };
 
   const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
@@ -652,6 +653,11 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
     }
     const thumb = THUMBNAIL_ROUTES[lp];
+    if (thumb && lp.endsWith('.ashx')) {
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'public, max-age=3600' });
+      res.end(PLACEHOLDER_PNG);
+      return true;
+    }
     if (thumb) {
       json(res, 200, { Url: `${site.origin('www')}${thumb}`, Final: true, SubstitutionType: 0 });
       return true;
