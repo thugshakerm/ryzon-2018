@@ -670,6 +670,21 @@ export function createApp({ db, config, now = () => Date.now() }) {
       res.end('');
       return true;
     }
+    if (sub === 'api' && (lp === '/v1.1/game-start-info/' || lp === '/v1.1/game-start-info')) {
+      json(res, 200, {
+        gameAvatarType: 'MorphToR6',
+        allowCustomAnimations: 'True',
+        universeAvatarCollisionType: 'OuterBox',
+        universeAvatarBodyType: 'Standard',
+        jointPositioningType: 'ArtistIntent',
+        message: '',
+        universeAvatarMinScales: { height: 0.9, width: 0.7, head: 0.95, depth: 0, proportion: 0, bodyType: 0 },
+        universeAvatarMaxScales: { height: 1.05, width: 1, head: 1, depth: 0, proportion: 0, bodyType: 0 },
+        universeAvatarAssetOverrides: [],
+        moderationStatus: null,
+      });
+      return true;
+    }
     if (sub === 'api' && /^\/game\/players\/\d+\/?$/.test(lp)) {
       json(res, 200, { ChatFilter: 'whitelist' });
       return true;

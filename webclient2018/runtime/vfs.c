@@ -16,6 +16,7 @@ typedef struct {
     uint32_t kind;
     uint32_t path;
     uint32_t hash_next;
+    uint32_t lhash_next;
     uint32_t data, size, cap;
     uint32_t lazy;
     uint32_t mtime;
@@ -30,6 +31,7 @@ typedef struct {
 static Node nodes[MAX_NODES];
 static uint32_t node_count = 1;
 static uint32_t buckets[HASH_SIZE];
+static uint32_t lbuckets[HASH_SIZE];
 static Fd fds[MAX_FDS];
 static volatile uint32_t vfs_lock_word;
 static char cwd[PATH_MAX_LEN] = "/";
@@ -56,6 +58,19 @@ static uint32_t hash(const char *s) {
     uint32_t h = 2166136261u;
     while (*s) h = (h ^ (uint8_t)*s++) * 16777619u;
     return h & (HASH_SIZE - 1);
+}
+
+static uint8_t lower(uint8_t ch) { return ch >= 'A' && ch <= 'Z' ? (uint8_t)(ch + 32) : ch; }
+
+static uint32_t lhash(const char *s) {
+    uint32_t h = 2166136261u;
+    while (*s) h = (h ^ lower((uint8_t)*s++)) * 16777619u;
+    return h & (HASH_SIZE - 1);
+}
+
+static int same_ci(const char *a, const char *b) {
+    while (*a && lower((uint8_t)*a) == lower((uint8_t)*b)) a++, b++;
+    return !*a && !*b;
 }
 
 static void normalize(const char *in, char *out) {
@@ -98,6 +113,12 @@ static uint32_t lookup(const char *path) {
     return 0;
 }
 
+static uint32_t lookup_ci(const char *path) {
+    for (uint32_t i = lbuckets[lhash(path)]; i; i = nodes[i].lhash_next)
+        if (nodes[i].kind != N_FREE && same_ci(STR(nodes[i].path), path)) return i;
+    return 0;
+}
+
 static void parent_of(const char *path, char *out) {
     uint32_t n = rt_strlen(path);
     while (n > 1 && path[n - 1] != '/') n--;
@@ -124,6 +145,9 @@ static uint32_t create(const char *path, uint32_t kind) {
     uint32_t h = hash(path);
     n->hash_next = buckets[h];
     buckets[h] = i;
+    uint32_t lh = lhash(path);
+    n->lhash_next = lbuckets[lh];
+    lbuckets[lh] = i;
     return i;
 }
 
@@ -176,7 +200,12 @@ static uint32_t resolve(Cpu *c, uint32_t path, char *norm) {
         return 0;
     }
     normalize(STR(path), norm);
-    return lookup(norm);
+    uint32_t i = lookup(norm);
+    if (!i) {
+        i = lookup_ci(norm);
+        if (i) rt_memcpy(norm, STR(nodes[i].path), rt_strlen(STR(nodes[i].path)) + 1);
+    }
+    return i;
 }
 
 static uint32_t fd_alloc(uint32_t node, uint32_t flags) {
@@ -439,6 +468,9 @@ static void unlink_node(uint32_t i) {
     uint32_t *link = &buckets[h];
     while (*link && *link != i) link = &nodes[*link].hash_next;
     if (*link) *link = n->hash_next;
+    link = &lbuckets[lhash(STR(n->path))];
+    while (*link && *link != i) link = &nodes[*link].lhash_next;
+    if (*link) *link = n->lhash_next;
     n->kind = N_FREE;
 }
 
