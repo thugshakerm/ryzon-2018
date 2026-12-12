@@ -346,6 +346,8 @@ static uint32_t file_new(int fd) {
     uint32_t f = rt_calloc(1, FILE_SIZE);
     ST32(f, FILE_MAGIC);
     ST32(f + 4, (uint32_t)fd);
+    ST16(f + 12, 0x10u);
+    ST16(f + 14, (uint32_t)fd);
     return f;
 }
 
@@ -600,7 +602,9 @@ H(freopen) {
     ST32(A2, FILE_MAGIC);
     ST32(A2 + 4, (uint32_t)fd);
     ST32(A2 + 8, 0);
-    ST32(A2 + 12, 0);
+    ST32(A2 + 16, 0);
+    ST16(A2 + 12, 0x10u);
+    ST16(A2 + 14, (uint32_t)fd);
     RET32(A2);
 }
 
@@ -620,9 +624,9 @@ H(fclose) {
 int32_t file_getc(Cpu *c, uint32_t f) {
     int fd = fd_of(f);
     if (fd < 0) return -1;
-    if (fd > 2 && LD32(f + 12)) {
-        uint32_t v = LD32(f + 12) - 1;
-        ST32(f + 12, 0);
+    if (fd > 2 && LD32(f + 16)) {
+        uint32_t v = LD32(f + 16) - 1;
+        ST32(f + 16, 0);
         return (int32_t)v;
     }
     uint8_t ch;
@@ -642,9 +646,9 @@ H(fread) {
     uint32_t total = A1 * A2;
     if (fd < 0 || !total) { RET32(0); return; }
     uint32_t got = 0;
-    if (fd > 2 && LD32(A3 + 12)) {
-        ST8(A0, LD32(A3 + 12) - 1);
-        ST32(A3 + 12, 0);
+    if (fd > 2 && LD32(A3 + 16)) {
+        ST8(A0, LD32(A3 + 16) - 1);
+        ST32(A3 + 16, 0);
         got = 1;
     }
     int32_t r = vfs_read(c, (uint32_t)fd, A0 + got, total - got);
@@ -679,7 +683,7 @@ H(fgetc) { H_getc(c); }
 
 H(ungetc) {
     if (A0 == 0xffffffffu || fd_of(A1) <= 2) { RET32(0xffffffffu); return; }
-    ST32(A1 + 12, (A0 & 0xffu) + 1);
+    ST32(A1 + 16, (A0 & 0xffu) + 1);
     ST32(A1 + 8, LD32(A1 + 8) & ~1u);
     RET32(A0 & 0xffu);
 }
@@ -701,7 +705,7 @@ H(fgets) {
 H(fseek) {
     int fd = fd_of(A0);
     if (fd <= 2) { RET32(0xffffffffu); return; }
-    ST32(A0 + 12, 0);
+    ST32(A0 + 16, 0);
     ST32(A0 + 8, LD32(A0 + 8) & ~1u);
     RET32(vfs_seek(c, (uint32_t)fd, (int32_t)A1, A2) < 0 ? 0xffffffffu : 0u);
 }
@@ -710,7 +714,7 @@ H(ftell) {
     int fd = fd_of(A0);
     Fd *f = fd > 2 ? fd_get((uint32_t)fd) : 0;
     if (!f) { RET32(0xffffffffu); return; }
-    RET32(f->pos - (LD32(A0 + 12) ? 1u : 0u));
+    RET32(f->pos - (LD32(A0 + 16) ? 1u : 0u));
 }
 
 H(feof) { int fd = fd_of(A0); RET32(fd > 2 ? LD32(A0 + 8) & 1u : 0u); }
