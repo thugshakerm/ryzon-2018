@@ -30,11 +30,14 @@ test('OpenJobEx escapes the job and reads faults', () => {
 test('jobs start once per place and report waiting until the RCC answers', async () => {
   let release;
   const opened = [];
-  const rcc = { openJob: (job) => { opened.push(job); return new Promise((r) => { release = r; }); } };
+  let closed = 0;
+  const rcc = { closeAllJobs: async () => { closed++; }, openJob: (job) => { opened.push(job); return new Promise((r) => { release = r; }); } };
   const servers = createGameServers({ rcc, baseUrl: 'd', address: '127.0.0.1', apiKey: 'k', ports: [53640, 53641] });
   const a = servers.request(1);
   assert.equal(a.status, 0);
   assert.equal(servers.request(1).job, a.job);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(closed, 1);
   assert.equal(opened.length, 1);
   release();
   await new Promise((r) => setImmediate(r));
@@ -46,11 +49,12 @@ test('jobs start once per place and report waiting until the RCC answers', async
 
 test('client tickets are signed with the join key', () => {
   const keys = createJoinKeys(fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')));
-  const t = clientTicket(keys, { userId: 5, userName: 'Bob', characterAppearance: 'http://a/', jobId: 'j', now: new Date(Date.UTC(2018, 11, 5, 13, 4, 9)) });
-  const [ts, s1, s2] = t.split(';');
+  const t = clientTicket(keys, { userId: 5, userName: 'Bob', characterAppearanceId: 7, jobId: 'j', now: new Date(Date.UTC(2018, 11, 5, 13, 4, 9)) });
+  const [ts, s1, s2, version] = t.split(';');
   assert.equal(ts, '12/5/2018 1:04:09 PM');
-  assert.ok(createVerify('sha1').update(`5\nBob\nhttp://a/\nj\n${ts}`).verify(keys.publicKeys[0], s1, 'base64'));
-  assert.ok(createVerify('sha1').update(`5\nj\n${ts}`).verify(keys.publicKeys[0], s2, 'base64'));
+  assert.equal(version, '2');
+  assert.ok(createVerify('sha1').update(`5\nBob\n7\nj\n${ts}`).verify(keys.publicKeys[1], s1, 'base64'));
+  assert.ok(createVerify('sha1').update(`5\nj\n${ts}`).verify(keys.publicKeys[1], s2, 'base64'));
 });
 
 test('places come only from numbered files', () => {

@@ -1,6 +1,8 @@
 import crypto from 'node:crypto';
 import dgram from 'node:dgram';
 import net from 'node:net';
+import { Duplex } from 'node:stream';
+import tls from 'node:tls';
 import { frame, parseFrames } from './realtime.js';
 
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
@@ -34,14 +36,14 @@ export function allowed(rules, proto, host, port) {
   );
 }
 
-export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host, port }) }) {
+export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host, port }), terminateTls = null, links = null }) {
   const perUser = new Map();
 
   function refuse(socket, status) {
     socket.end(`HTTP/1.1 ${status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   }
 
-  function upgrade(req, socket, user, url) {
+  function upgrade(req, socket, user, url, token = null) {
     const proto = url.searchParams.get('t');
     const host = url.searchParams.get('h') ?? '';
     const port = Number(url.searchParams.get('p'));
@@ -68,6 +70,10 @@ export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host
     let peer = null;
     let queued = [];
     let ready = false;
+    let decided = proto !== 'tcp' || !terminateTls?.accepts(host);
+    let secure = null;
+    let wire = null;
+    let linked = null;
 
     const close = () => {
       if (closed) return;
@@ -79,6 +85,8 @@ export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host
       } catch {
       }
       socket.destroy();
+      if (secure) secure.destroy();
+      if (linked !== null) links.detach(linked);
       if (peer) {
         try {
           if (proto === 'tcp') peer.destroy();
@@ -107,17 +115,42 @@ export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host
       }
     };
 
+    const fromClient = (data) => {
+      if (!decided) {
+        decided = true;
+        if (data.length && data[0] === 0x16) {
+          wire = new Duplex({
+            read() {},
+            write(chunk, _enc, done) {
+              toClient(chunk);
+              done();
+            },
+          });
+          secure = new tls.TLSSocket(wire, { isServer: true, secureContext: terminateTls.context });
+          secure.on('data', toPeer);
+          secure.on('error', close);
+          secure.on('close', close);
+        }
+      }
+      if (secure) wire.push(data);
+      else toPeer(data);
+    };
+
     if (proto === 'tcp') {
       peer = net.connect({ host: target.host, port: target.port });
       peer.setNoDelay(true);
       const timer = setTimeout(close, CONNECT_TIMEOUT_MS);
       peer.on('connect', () => {
         clearTimeout(timer);
+        if (links && token && links.accepts(host) && !closed) {
+          linked = peer.localPort;
+          links.attach(linked, token);
+        }
         ready = true;
         for (const q of queued) peer.write(q);
         queued = [];
       });
-      peer.on('data', toClient);
+      peer.on('data', (data) => (secure ? secure.write(data) : toClient(data)));
       peer.on('error', close);
       peer.on('close', close);
     } else {
@@ -145,7 +178,7 @@ export function createSockRelay({ rules, resolveTarget = (host, port) => ({ host
       for (const f of parsed.frames) {
         if (f.opcode === 0x8) return close();
         if (f.opcode === 0x9) socket.write(frame(0xa, f.payload));
-        else if (f.opcode === 0x2 || f.opcode === 0x0) toPeer(f.payload);
+        else if (f.opcode === 0x2 || f.opcode === 0x0) fromClient(f.payload);
       }
     });
     socket.on('error', close);

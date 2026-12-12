@@ -25,9 +25,9 @@ export function createJoinKeys(dir) {
   });
   return {
     publicKeys: keys.map((k) => k.publicPem),
-    signRaw(text, name = 'rbxsig') {
+    signRaw(text, name = 'rbxsig', hash = null) {
       const k = keys.find((x) => x.name === name);
-      return createSign(k.hash).update(text).sign(k.privatePem, 'base64');
+      return createSign(hash ?? k.hash).update(text).sign(k.privatePem, 'base64');
     },
     sign(body, name = 'rbxsig') {
       const k = keys.find((x) => x.name === name);

@@ -3,10 +3,12 @@ import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
+import fs from 'node:fs';
 import path from 'node:path';
 import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken, usernameValid, verifyPassword } from './auth.js';
 import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
+import { loadRelayTls } from './relaytls.js';
 import { createWebclient } from './webclient.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { loadTemplates, render } from './templates.js';
@@ -125,7 +127,14 @@ export function createApp({ db, config, now = () => Date.now() }) {
     log: (m) => console.log(m),
   });
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
+  const relayTls = loadRelayTls({ dir: config.keysDir, domain: config.domain, certFile: config.relayCert, keyFile: config.relayKey });
   const sockRelay = createSockRelay({
+    terminateTls: { accepts: (host) => siteHost(String(host).toLowerCase()), context: relayTls.context },
+    links: {
+      accepts: (host) => siteHost(String(host).toLowerCase()),
+      attach: (port, token) => relayLinks.set(port, token),
+      detach: (port) => relayLinks.delete(port),
+    },
     rules: parseAllow(config.relayAllow),
     resolveTarget: (host, port) =>
       siteHost(host.toLowerCase()) ? { host: config.host === '0.0.0.0' ? '127.0.0.1' : config.host, port } : { host, port },
@@ -170,8 +179,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
     res.setHeader('Set-Cookie', existing ? [].concat(existing, value) : [value]);
   }
 
+  const relayLinks = new Map();
+  const loopback = (a) => a === '127.0.0.1' || a === '::1' || a === '::ffff:127.0.0.1';
+
   function session(req) {
-    const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    let token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
+    if (!token && loopback(req.socket?.remoteAddress)) token = relayLinks.get(req.socket.remotePort) ?? null;
     if (!token) return { token: null, user: null };
     return { token, user: stmt.sessionUser.get(hashToken(token), now()) ?? null };
   }
@@ -547,6 +560,27 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return notFound(res);
   }
 
+  function clientSettings(group) {
+    const defaults = CLIENT_SETTINGS_DEFAULTS[group.toLowerCase()] ?? {};
+    const file = path.join(config.gameDir, 'clientsettings', `${group}.json`);
+    try {
+      const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+      return value && typeof value === 'object' && !Array.isArray(value) ? { ...defaults, ...value } : { ...defaults };
+    } catch {
+      return { ...defaults };
+    }
+  }
+
+  function versionCompatibility(res, p) {
+    const lists = {
+      getallowedsecuritykeys: config.securityKeys,
+      getallowedmd5hashes: config.md5Hashes,
+      getallowedsecurityversions: config.securityVersions,
+    };
+    const list = lists[p.split('/').filter(Boolean)[0]?.toLowerCase() ?? ''];
+    return list ? json(res, 200, { data: list }) : notFound(res);
+  }
+
   function upgrade(req, socket) {
     socket.on('error', () => socket.destroy());
     const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
@@ -560,7 +594,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
         socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
         return;
       }
-      return sockRelay.upgrade(req, socket, session(req).user, url);
+      const current = session(req);
+      return sockRelay.upgrade(req, socket, current.user, url, current.token);
     }
     const valid =
       site.subdomainOf(req.headers.host) === 'realtime' &&
@@ -643,7 +678,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         UserId: user.id,
         SuperSafeChat: false,
         CharacterAppearance: characterAppearance,
-        ClientTicket: clientTicket(joinKeys, { userId: user.id, userName: user.username, characterAppearance, jobId: job.id }),
+        ClientTicket: clientTicket(joinKeys, { userId: user.id, userName: user.username, characterAppearanceId: user.id, jobId: job.id }),
         GameId: job.id,
         PlaceId: job.placeId,
         MeasurementUrl: '',
@@ -690,8 +725,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
     if (sub === 'ecsv2') return pixel(res);
+    if ((sub === 'versioncompatibility.api' || sub === `versioncompatibility.api.${site.domain}`) && req.method === 'GET') return versionCompatibility(res, url.pathname);
     if (/^\/setting\/quietget\/[a-z0-9]+\/?$/i.test(url.pathname) && (sub === 'www' || /^clientsettings(\.api)?$/.test(sub))) {
-      return json(res, 200, {});
+      return json(res, 200, clientSettings(url.pathname.split('/').filter(Boolean)[2]));
     }
 
     if (req.headers.origin && UNSAFE_METHODS.has(req.method) && !site.isSiteOrigin(req.headers.origin)) {
@@ -728,8 +764,13 @@ export function createApp({ db, config, now = () => Date.now() }) {
   });
   server.on('upgrade', upgrade);
   server.realtime = realtime;
+  server.secureContext = relayTls.context;
   return server;
 }
+
+const CLIENT_SETTINGS_DEFAULTS = {
+  rccservicerccservice: { DFFlagCLI120342: 'True' },
+};
 
 const DUMMY_HASH = await hashPassword(newToken());
 

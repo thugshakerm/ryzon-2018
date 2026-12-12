@@ -330,10 +330,12 @@ class Program:
     def table_count(self, fn, ins, reg):
         best = None
         other = None
-        for back in range(2, 40, 2):
+        for back in range(2, 96, 2):
             p = fn.insns.get(ins.addr - back)
             if p is None:
                 continue
+            if back >= 40 and p.uf and p.id != A.ARM_INS_CMP:
+                break
             if p.id == A.ARM_INS_CMP and len(p.ops) == 2 and p.ops[0].kind == 'r' and p.ops[1].kind == 'i':
                 if p.ops[0].reg == reg:
                     best = p.ops[1].imm + 1

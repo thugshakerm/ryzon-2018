@@ -11,6 +11,9 @@ EXE = os.path.join(ROOT, 'vendor', 'RCCService', 'RCCService.exe')
 ZIP = os.path.join(ROOT, 'vendor', 'rcc.zip')
 TRUSTED = (b'robloxlabs.com', b'.robloxlabs.com')
 BLOB = re.compile(rb'BgIAAACkAABSU0Ex[A-Za-z0-9+/=]+')
+CODE = (
+    (bytes.fromhex('83ec14803d848e4201007412b001'), bytes.fromhex('83ec14803d848e4201009090b001')),
+)
 
 
 def public_numbers(pem_path):
@@ -33,6 +36,13 @@ def replace_string(data, old, new):
     if at < 0 or data.find(needle, at + 1) >= 0:
         raise SystemExit(f'expected one {old!r} in RCCService.exe')
     data[at + 1:at + 1 + len(old)] = new.ljust(len(old), b'\0')
+
+
+def replace_code(data, old, new):
+    at = data.find(old)
+    if at < 0 or data.find(old, at + 1) >= 0:
+        raise SystemExit(f'expected one {old.hex()} in RCCService.exe')
+    data[at:at + len(old)] = new
 
 
 def main():
@@ -59,6 +69,8 @@ def main():
         raise SystemExit(f'expected 2 keys in RCCService.exe, found {count}')
     replace_string(data, TRUSTED[0], domain)
     replace_string(data, TRUSTED[1], b'.' + domain)
+    for old, new in CODE:
+        replace_code(data, old, new)
     open(EXE, 'wb').write(data)
     print(f'RCCService.exe: {count} keys replaced, {domain.decode()} trusted')
 

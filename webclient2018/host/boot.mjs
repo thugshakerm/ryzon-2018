@@ -49,6 +49,8 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
     });
   }
 
+  const cookieHost = () => String(config.baseHost).split(':')[0];
+
   function settings() {
     const base = config.baseHost;
     call(SETTINGS + 'nativeSetExceptionReasonFilename', [str('exception_reason.txt')]);
@@ -59,7 +61,7 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
     call(SETTINGS + 'nativeSetRobloxVersion', [str(VERSION)]);
     call(SETTINGS + 'nativeSetPlatformHeaders', [str(config.deviceId ?? 'web'), str('googleplay')]);
     call(SETTINGS + 'nativeSetHttpProxy', aligned([str('')], 0));
-    call(SETTINGS + 'nativeSetCookiesForDomain', [str(config.cookieDomain ?? base), str(config.cookies ?? '')]);
+    call(SETTINGS + 'nativeSetCookiesForDomain', [str(cookieHost()), str(config.cookies ?? '')]);
     call(SETTINGS + 'nativeInitFastLog', []);
     call(SETTINGS + 'nativeSetAdditionalEngineSettings', [0, 0]);
     call(SETTINGS + 'nativeSetIsEmulator', [0]);
@@ -76,6 +78,7 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
       call(GL + 'nativeGameGlobalInit', []);
     },
     startGame({ surface, placeId, userId, accessCode = '', gameId = '', joinType = 0 }) {
+      call(SETTINGS + 'nativeSetCookiesForDomain', [str(cookieHost()), str(config.cookies ?? '')]);
       let args = [surface, platformParams(), deviceParams()];
       args = aligned(args, placeId);
       args = [...args, ...long(userId), str(accessCode), str(gameId), joinType];

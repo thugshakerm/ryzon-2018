@@ -53,6 +53,7 @@ export function createRcc(baseUrl, { timeoutMs = 120000 } = {}) {
     version: async () => (await call('GetVersion', '')).match(/<ns1:GetVersionResult>([^<]*)</)?.[1] ?? null,
     openJob: (job) => call('OpenJobEx', openJobBody(job)),
     closeJob: (id) => call('CloseJob', `<jobID>${xmlEscape(id)}</jobID>`),
+    closeAllJobs: () => call('CloseAllJobs', ''),
     renewLease: (id, seconds) => call('RenewLease', `<jobID>${xmlEscape(id)}</jobID><expirationInSeconds>${seconds}</expirationInSeconds>`),
   };
 }

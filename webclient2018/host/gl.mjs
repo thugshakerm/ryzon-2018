@@ -1,3 +1,5 @@
+import { decodeEtc1 } from './etc1.mjs';
+
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 const f32 = new Float32Array(1);
@@ -10,6 +12,8 @@ const EGL = {
 };
 
 const GL_EXTENSIONS = 0x1f03;
+const ETC1_RGB8 = 0x8d64;
+const ETC2_RGB8 = 0x9274;
 
 function texelBytes(gl, format, type) {
   if (type === gl.UNSIGNED_SHORT_5_6_5 || type === gl.UNSIGNED_SHORT_4_4_4_4 || type === gl.UNSIGNED_SHORT_5_5_5_1) return 2;
@@ -93,10 +97,17 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     return gl;
   }
 
+  let etc = null;
+  function etcMode() {
+    if (etc) return etc;
+    etc = gl.getExtension('WEBGL_compressed_texture_etc1') ? 'etc1' : gl.getExtension('WEBGL_compressed_texture_etc') ? 'etc2' : 'soft';
+    return etc;
+  }
+
   function extensionString() {
     const list = ['GL_OES_element_index_uint', 'GL_OES_packed_depth_stencil', 'GL_OES_depth24', 'GL_OES_rgb8_rgba8', 'GL_OES_texture_npot', 'GL_OES_texture_half_float', 'GL_OES_standard_derivatives', 'GL_EXT_texture_format_BGRA8888'];
     if (gl.getExtension('WEBGL_compressed_texture_s3tc')) list.push('GL_EXT_texture_compression_dxt1', 'GL_EXT_texture_compression_s3tc');
-    if (gl.getExtension('WEBGL_compressed_texture_etc1')) list.push('GL_OES_compressed_ETC1_RGB8_texture');
+    list.push('GL_OES_compressed_ETC1_RGB8_texture');
     return list.join(' ');
   }
 
@@ -256,8 +267,24 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     glPixelStorei: (a) => { if (a[0] === gl.UNPACK_ALIGNMENT) unpackAlign = a[1]; gl.pixelStorei(a[0], a[1]); },
     glTexImage2D: (a) => gl.texImage2D(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], pixels(a[3], a[4], a[6], a[7], a[8])),
     glTexSubImage2D: (a) => gl.texSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7], pixels(a[4], a[5], a[6], a[7], a[8])),
-    glCompressedTexImage2D: (a) => gl.compressedTexImage2D(a[0], a[1], a[2], a[3], a[4], a[5], bytes(a[7], a[6])),
-    glCompressedTexSubImage2D: (a) => gl.compressedTexSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], a[6], bytes(a[8], a[7])),
+    glCompressedTexImage2D: (a) => {
+      const data = bytes(a[7], a[6]);
+      if (a[2] !== ETC1_RGB8) return gl.compressedTexImage2D(a[0], a[1], a[2], a[3], a[4], a[5], data);
+      const mode = etcMode();
+      if (mode === 'etc1') return gl.compressedTexImage2D(a[0], a[1], ETC1_RGB8, a[3], a[4], a[5], data);
+      if (mode === 'etc2') return gl.compressedTexImage2D(a[0], a[1], ETC2_RGB8, a[3], a[4], a[5], data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      return gl.texImage2D(a[0], a[1], gl.RGBA8, a[3], a[4], 0, gl.RGBA, gl.UNSIGNED_BYTE, decodeEtc1(data, a[3], a[4]));
+    },
+    glCompressedTexSubImage2D: (a) => {
+      const data = bytes(a[8], a[7]);
+      if (a[6] !== ETC1_RGB8) return gl.compressedTexSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], a[6], data);
+      const mode = etcMode();
+      if (mode === 'etc1') return gl.compressedTexSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], ETC1_RGB8, data);
+      if (mode === 'etc2') return gl.compressedTexSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], ETC2_RGB8, data);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      return gl.texSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], gl.RGBA, gl.UNSIGNED_BYTE, decodeEtc1(data, a[4], a[5]));
+    },
     glCopyTexSubImage2D: (a) => gl.copyTexSubImage2D(a[0], a[1], a[2], a[3], a[4], a[5], a[6], a[7]),
     glGenerateMipmap: (a) => gl.generateMipmap(a[0]),
     glViewport: (a) => gl.viewport(a[0] | 0, a[1] | 0, a[2], a[3]),

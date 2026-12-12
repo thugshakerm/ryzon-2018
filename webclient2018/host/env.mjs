@@ -1,5 +1,7 @@
 import { createJava } from './java.mjs';
 import { createGL } from './gl.mjs';
+
+const CLOCK_BASE = 1700000000000;
 import { createAudio } from './audio.mjs';
 import { netClient } from './net-worker.mjs';
 
@@ -26,7 +28,7 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
       write(fd, decoder.decode(new Uint8Array(memory.buffer, ptr, len).slice()));
     },
     js_abort() { throw new GuestAbort('guest aborted'); },
-    js_now_ms: () => performance.now(),
+    js_now_ms: () => performance.timeOrigin + performance.now() - CLOCK_BASE,
     js_wall_ms: () => Date.now(),
     js_math1: (op, a) => math1[op](a),
     js_math2: (op, a, b) => math2[op](a, b),

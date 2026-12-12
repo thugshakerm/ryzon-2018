@@ -36,6 +36,9 @@ export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, max
 export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {} }) {
   const jobs = new Map();
   const used = new Set();
+  const cleared = Promise.resolve(rcc.closeAllJobs?.())
+    .then(() => log('closed leftover game jobs'))
+    .catch(() => {});
   const freePort = () => {
     for (let p = ports[0]; p <= ports[1]; p++) if (!used.has(p)) return p;
     return null;
@@ -47,7 +50,8 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
     used.add(port);
     jobs.set(placeId, job);
     const script = gameServerJob({ id: job.id, placeId, port, baseUrl, address, apiKey });
-    rcc.openJob({ id: job.id, expiration, name: job.id, script, args: [] })
+    cleared
+      .then(() => rcc.openJob({ id: job.id, expiration, name: job.id, script, args: [] }))
       .then(() => { job.state = 'running'; log(`game job ${job.id} place ${placeId} on ${port}`); })
       .catch((e) => {
         job.state = 'failed';
@@ -82,9 +86,9 @@ export function loadPlace(dir, placeId) {
   }
 }
 
-export function clientTicket(joinKeys, { userId, userName, characterAppearance, jobId, now = new Date() }) {
+export function clientTicket(joinKeys, { userId, userName, characterAppearanceId = userId, jobId, now = new Date() }) {
   const ts = `${now.getUTCMonth() + 1}/${now.getUTCDate()}/${now.getUTCFullYear()} ${((now.getUTCHours() + 11) % 12) + 1}:${String(now.getUTCMinutes()).padStart(2, '0')}:${String(now.getUTCSeconds()).padStart(2, '0')} ${now.getUTCHours() < 12 ? 'AM' : 'PM'}`;
-  const sig1 = joinKeys.signRaw(`${userId}\n${userName}\n${characterAppearance}\n${jobId}\n${ts}`);
-  const sig2 = joinKeys.signRaw(`${userId}\n${jobId}\n${ts}`);
-  return `${ts};${sig1};${sig2}`;
+  const sig1 = joinKeys.signRaw(`${userId}\n${userName}\n${characterAppearanceId}\n${jobId}\n${ts}`, 'rbxsig2', 'sha1');
+  const sig2 = joinKeys.signRaw(`${userId}\n${jobId}\n${ts}`, 'rbxsig2', 'sha1');
+  return `${ts};${sig1};${sig2};2`;
 }
