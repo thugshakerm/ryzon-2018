@@ -12,6 +12,8 @@ const EGL = {
 };
 
 const GL_EXTENSIONS = 0x1f03;
+const NUM_COMPRESSED_TEXTURE_FORMATS = 0x86a2;
+const COMPRESSED_TEXTURE_FORMATS = 0x86a3;
 const ETC1_RGB8 = 0x8d64;
 const ETC2_RGB8 = 0x9274;
 
@@ -104,6 +106,11 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     return etc;
   }
 
+  function compressedFormats() {
+    const native = Array.from(gl.getParameter(gl.COMPRESSED_TEXTURE_FORMATS) ?? []);
+    return [...new Set([ETC1_RGB8, ...native])];
+  }
+
   function extensionString() {
     const list = ['GL_OES_element_index_uint', 'GL_OES_packed_depth_stencil', 'GL_OES_depth24', 'GL_OES_rgb8_rgba8', 'GL_OES_texture_npot', 'GL_OES_texture_half_float', 'GL_OES_standard_derivatives', 'GL_EXT_texture_format_BGRA8888'];
     if (gl.getExtension('WEBGL_compressed_texture_s3tc')) list.push('GL_EXT_texture_compression_dxt1', 'GL_EXT_texture_compression_s3tc');
@@ -161,6 +168,12 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     },
     glGetError: () => gl.getError(),
     glGetIntegerv: (a) => {
+      if (a[0] === NUM_COMPRESSED_TEXTURE_FORMATS || a[0] === COMPRESSED_TEXTURE_FORMATS) {
+        const list = compressedFormats();
+        if (a[0] === NUM_COMPRESSED_TEXTURE_FORMATS) dv().setInt32(a[1], list.length, true);
+        else list.forEach((f, i) => dv().setInt32(a[1] + 4 * i, f, true));
+        return 0;
+      }
       const v = gl.getParameter(a[0]);
       const d = dv();
       if (v === null || v === undefined) d.setInt32(a[1], 0, true);
