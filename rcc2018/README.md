@@ -25,7 +25,7 @@ The 2018 game server is Roblox's own RCCService 0.366.0.264966 (gametest2, `vers
    ```
 
    The base URL must have no port: the RCC builds its API hosts from it (`versioncompatibility.api.<env>.<domain>` for `www.<env>.<domain>`), and a port breaks them. With `www.<domain>` it asks `versioncompatibility.api.<domain>.<domain>`, which the site answers like `versioncompatibility.api.<domain>`, so that name has to resolve to the site too.
-4. The settings key is also read from the registry: `HKLM\Software\ROBLOX Corporation\Roblox`, values `SettingsKey` (`RCCService`) and `AccessKey`.
+4. The settings key is also read from the registry: `HKLM\Software\ROBLOX Corporation\Roblox`, values `SettingsKey` (`RCCService`) and `AccessKey`, which must equal the site's `RCC_ACCESS_KEY`.
 5. `RCCService.exe -Console -Verbose -Port 64989` serves SOAP on that port. Its own log is in `%LOCALAPPDATA%\Roblox\logs`.
 
 It also runs under Wine (32-bit, `wine32`) on Linux. Start Wine with a clean environment (`env -i PATH=/usr/bin:/bin HOME=$HOME WINEPREFIX=… wine …`): with some environments `wine` aborts with `free(): invalid pointer` before it starts.

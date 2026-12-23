@@ -6,12 +6,16 @@
 <title>ROBLOX</title>
 <style>
 html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-#screen { display: block; width: 100vw; height: 100vh; outline: none; }
+#screen { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+@font-face { font-family: "Game Text"; font-weight: 700; src: url(../content/content/fonts/SourceSansPro-Bold.ttf); }
+#field { position: fixed; box-sizing: border-box; margin: 0; padding: 0 4px; border: 0; outline: none; overflow: hidden; resize: none; color: #1b1b1b; background: rgba(255, 255, 255, 0.85); font: 700 14px "Game Text", Arial, sans-serif; }
+#field[hidden] { display: none; }
 #status { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); color: #fff; font: 16px "Source Sans Pro", Arial, sans-serif; background: rgba(0, 0, 0, 0.6); padding: 8px 16px; border-radius: 4px; }
 </style>
 </head>
 <body>
 <canvas id="screen" tabindex="0"></canvas>
+<textarea id="field" hidden autocomplete="off" autocapitalize="sentences" enterkeyhint="send" aria-label="Game text"></textarea>
 <div id="status">Starting</div>
 <script type="module" src="main.js"></script>
 </body>

@@ -1,7 +1,10 @@
+import json
+import os
 import struct
 from elftools.elf.elffile import ELFFile
 
 BASE = 0x01000000
+PATCHES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reference', 'engine-patches.json')
 IMPORT_BASE = 0x00001000
 IMPORT_STRIDE = 8
 
@@ -35,6 +38,7 @@ class Image:
         self.mem = bytearray(self.file_span)
         for s in loads:
             self.mem[s['p_vaddr']:s['p_vaddr'] + s['p_filesz']] = s.data()
+        self.patch()
         self.text = self.sections['.text']
         self.text_lo = self.text['sh_addr']
         self.text_hi = self.text_lo + self.text['sh_size']
@@ -63,6 +67,15 @@ class Image:
         self.relocate()
         self.init_list = self.init_array()
         self.exidx_list = self.exidx_starts()
+
+    def patch(self):
+        with open(PATCHES) as f:
+            patches = json.load(f)
+        for p in patches:
+            at, old, new = int(p['address'], 16), bytes.fromhex(p['from']), bytes.fromhex(p['to'])
+            if len(old) != len(new) or self.mem[at:at + len(old)] != old:
+                raise SystemExit(f'engine patch at {p["address"]} does not match the library')
+            self.mem[at:at + len(new)] = new
 
     def __getstate__(self):
         d = dict(self.__dict__)

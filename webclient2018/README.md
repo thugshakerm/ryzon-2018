@@ -51,17 +51,30 @@ Nothing from Roblox is committed. `tools/fetch.py` downloads the pinned APK and 
 
 ## CoreScripts
 
-The OBB ships the mobile build's scripts in `content/scripts/CoreScripts` and `content/scripts/PlayerScripts`. The web client uses the 2018 desktop CoreScripts instead: `reference/corescripts.json` pins Roblox's public core-scripts repository at `425d2d6` (13 August 2018, its last sync). `tools/content.py` copies `CoreScriptsRoot/` over `content/scripts/CoreScripts/` and `PlayerScripts/` over `content/scripts/PlayerScripts/`, which replaces 366 scripts and adds 38. Scripts the desktop set doesn't have are kept from the OBB.
+The engine doesn't read its CoreScripts from files. All 1,820 of them (57 CoreScripts, 1,730 modules, 33 player scripts) are compiled into `libroblox.so` as bytecode, and no script file is ever opened, on the client or on the RCC. Android and desktop builds of that release shipped the same scripts, which pick the desktop or the touch interface from the input devices the engine reports. So the page reports what the visitor has: mouse and keyboard on a computer (desktop interface), touch on a phone or tablet (thumbstick, jump button, compact top bar).
+
+`tools/content.py` still copies the 2018 desktop scripts pinned in `reference/corescripts.json` into the content folder for reference; editing them changes nothing in the game.
+
+## Engine patches
+
+`reference/engine-patches.json` lists the few bytes changed in the engine before it is translated, each checked against the original bytes by `tools/elfimage.py`:
+
+- key events are offered to GuiService directly. The engine otherwise waits for text events that Android never sends, so `/` never opened the chat.
+- GuiService compares the key code with `/` instead of the typed character, which Android leaves empty.
+
+## Text boxes
+
+As in the Android app, a text box being typed in is a native field drawn over the game: `showKeyboard2` opens it, `nativeGetTextBoxInfo` gives its place and font size, and `nativePassText` returns the text (`web/field.js`).
 
 ## Networking
 
-The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets. `runtime/net.c` gives it TCP and UDP sockets (fds 512 and up) whose received bytes land in a 512 KB ring in guest memory; `poll`, `select` and `recv` wait on a shared sequence word. Host names resolve to fake addresses (10.0.0.x) so the relay sees the real name. A network worker (`host/net-worker.mjs`, `web/net.js`) owns one WebSocket per socket to the site's `/sock-relay?t=tcp|udp&h=<host>&p=<port>`, which connects to the destination if `RELAY_ALLOW` permits it (by default the site's own hosts on its port and UDP 53640-53700 on loopback). UDP datagrams are one WebSocket message each.
+The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets. `runtime/net.c` gives it TCP and UDP sockets (fds 512 and up) whose received bytes land in a 512 KB ring in guest memory; `poll`, `select` and `recv` wait on a shared sequence word. Host names resolve to fake addresses (10.0.0.x) so the relay sees the real name. A network worker (`host/net-worker.mjs`, `web/net.js`) owns one WebSocket per socket to the site's `/sock-relay?t=tcp|udp&h=<host>&p=<port>`, which connects to the destination if `RELAY_ALLOW` permits it (by default the site's own hosts on its port and UDP 53640-53700 on loopback). UDP datagrams are one WebSocket message each. Threads post to the worker in no fixed order, so every connection has a generation number, and a closed socket's slot is reused only after the worker has let go of it.
 
 ## Browser
 
 `site2018` serves the client at `/webclient/` with cross-origin isolation (SharedArrayBuffer): `/games/start?placeId=` sends a signed-in player to `web/play.html`. The page compiles the module, creates the shared memory and starts:
 
-- `web/engine.js`: loads `image.bin`, runs the constructors and `JNI_OnLoad`, then the app's own start order (`host/boot.mjs`, taken from `RobloxSettings.updateNativeSettings` and `FragmentGlView`): settings, `nativeInitClientSettings`, `nativeGameGlobalInit`, `nativeStartGame` and `nativeStartUpGraphics`. PlatformParams reports a mouse and keyboard device without touch, the desktop setup the desktop CoreScripts expect. Mouse, wheel and keys (as Android key codes) go to `NativeInputInterface` and `nativePassKeyEvent`.
+- `web/engine.js`: loads `image.bin`, runs the constructors and `JNI_OnLoad`, then the app's own start order (`host/boot.mjs`, taken from `RobloxSettings.updateNativeSettings` and `FragmentGlView`): settings, `nativeInitClientSettings`, `nativeGameGlobalInit`, `nativeStartGame` and `nativeStartUpGraphics`. PlatformParams reports a mouse and keyboard on a computer and a touch screen on a phone or tablet. Mouse, wheel and keys (as Android key codes) go to `NativeInputInterface` and `nativePassKeyEvent`.
 - `web/thread.js`: one worker per guest thread.
 - `web/net.js`: the network worker.
 - `web/audio-out.js`: plays the FMOD emulation's commands on WebAudio.
@@ -70,5 +83,6 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 ## Status
 
-- Done: the recompiler, the build, the runtime core, networking and the relay, the browser page.
-- Next: running the constructors, `JNI_OnLoad` and the start order through to the first frame.
+- Working against the 2018 RCC: joining, movement, camera, jump, chat with bubbles, the game menu, several players in one server, and the touch controls.
+- Not checked yet: sound, meshes, decals, terrain and tools from full games.
+- Not possible: voice chat, which the 2018 engine doesn't have.

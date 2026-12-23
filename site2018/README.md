@@ -76,3 +76,11 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 - `/asset/?id=` serves places from `game/places/<id>.rbxlx`; `api` `/v1.1/avatar-fetch/` is the character appearance.
 - The signing keys are made on first start in `data/keys` (`KEYS_DIR`). The web client gets the public keys with its config and puts them in the engine in place of Roblox's; `rcc2018/tools/patch.py` does the same in `RCCService.exe`.
 - The RCC only trusts roblox.com and robloxlabs.com hosts, so `patch.py` puts the site's domain in place of robloxlabs.com. The domain must be 14 characters or fewer (`ryzon18.test` locally).
+
+## Game services
+
+`src/gameservices.js` answers the web calls the 2018 game server and client make: data stores (`gamepersistence.<domain>`: get, set, increment, update, remove and ordered pages), the old player data blobs, the chat filter, friends, follows, blocks, product info and place checks.
+
+- `RCC_ACCESS_KEY` must equal the RCC's `AccessKey` registry value. Data stores and the chat filter refuse every call without it, and refuse everything when it isn't set.
+- `game/places/<id>.json` (`name`, `description`, `creatorId`, `creatorName`) describes the place in `game/places/<id>.rbxlx`.
+- `game/chatfilter.txt`, one word or phrase per line, is hidden in chat. Without it nothing is filtered.

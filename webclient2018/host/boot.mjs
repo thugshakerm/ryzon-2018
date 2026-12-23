@@ -34,9 +34,9 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
     return java.newObject('com/roblox/engine/params/PlatformParams', {
       assetFolderPath: FILES_DIR + '/content/',
       dpiScale: config.dpiScale ?? 1,
-      isKeyboardDevice: 1,
-      isMouseDevice: 1,
-      isTouchDevice: 0,
+      isKeyboardDevice: config.touch ? 0 : 1,
+      isMouseDevice: config.touch ? 0 : 1,
+      isTouchDevice: config.touch ? 1 : 0,
     });
   }
 

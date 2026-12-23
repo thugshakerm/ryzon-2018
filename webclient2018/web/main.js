@@ -1,4 +1,6 @@
 import { createAudioOut } from './audio-out.js';
+import { createField } from './field.js';
+import { createTouch } from './touch.js';
 
 const KEYCODES = {
   Digit0: 7, Digit1: 8, Digit2: 9, Digit3: 10, Digit4: 11, Digit5: 12, Digit6: 13, Digit7: 14, Digit8: 15, Digit9: 16,
@@ -25,6 +27,7 @@ const SCANCODES = {
 const ROOT = new URL('../', import.meta.url);
 const statusEl = document.getElementById('status');
 const canvasEl = document.getElementById('screen');
+const fieldEl = document.getElementById('field');
 const logs = [];
 
 function setStatus(text) {
@@ -64,12 +67,14 @@ async function main() {
   canvasEl.width = Math.round(innerWidth * dpr);
   canvasEl.height = Math.round(innerHeight * dpr);
   config.dpiScale = dpr;
+  config.touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   config.size = new SharedArrayBuffer(8);
   const size = new Int32Array(config.size);
   size[0] = canvasEl.width;
   size[1] = canvasEl.height;
   const screen = canvasEl.getContext('bitmaprenderer');
 
+  let handleField = () => {};
   function onMessage(ev) {
     const m = ev.data;
     if (m.op === 'frame') {
@@ -80,7 +85,8 @@ async function main() {
     else if (m.op === 'fatal') {
       log('engine', 2, m.text);
       setStatus('The game stopped because of an error.');
-    } else if (m.op === 'audio') audio.handle(m.cmd, m.data);
+    } else if (m.op === 'field') handleField(m);
+    else if (m.op === 'audio') audio.handle(m.cmd, m.data);
     else if (m.op === 'spawn') spawnThread(m.tid, m.stackTop);
     else if (m.op === 'exit') threads.delete(m.tid);
     else if (m.op === 'net') {
@@ -117,15 +123,31 @@ async function main() {
     e.preventDefault();
     send({ kind: 'wheel', ...pos(e), delta: -Math.sign(e.deltaY) });
   }, { passive: false });
+  createTouch(canvasEl, (m) => {
+    if (m.kind === 'touch' && m.state === 2) audio.resume();
+    send(m);
+  });
+  const held = new Map();
+  const releaseHeld = () => {
+    for (const m of held.values()) send({ ...m, down: false, repeat: false });
+    held.clear();
+  };
+  handleField = createField(fieldEl, canvasEl, { send, onFocus: releaseHeld });
   const key = (down) => (e) => {
+    if (e.target === fieldEl) return;
     const code = KEYCODES[e.code];
     if (code === undefined) return;
     if (!(e.ctrlKey && (e.code === 'KeyR' || e.code === 'KeyW'))) e.preventDefault();
     audio.resume();
-    send({ kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat, key: e.key, ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
+    const m = { kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat };
+    if (down && e.code === 'Slash' && !e.repeat) releaseHeld();
+    if (down) held.set(code, m);
+    else held.delete(code);
+    send(m);
   };
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
+  window.addEventListener('blur', releaseHeld);
   window.addEventListener('resize', () => {
     canvasEl.width = Math.round(innerWidth * dpr);
     canvasEl.height = Math.round(innerHeight * dpr);

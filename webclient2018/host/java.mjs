@@ -58,6 +58,8 @@ export function createJava(getExports, config, log) {
       showKeyboard2: (ptr, multiline, text) => keyboard?.postMessage({ op: 'show', ptr: String(ptr), multiline: Boolean(multiline), text: readBytes(text) }),
       showKeyboard: (ptr, multiline, text) => keyboard?.postMessage({ op: 'show', ptr: String(ptr), multiline: Boolean(multiline), text: readString(text) ?? '' }),
       hideKeyboard: () => keyboard?.postMessage({ op: 'hide' }),
+      onLuaTextBoxPositionChangedCallback: () => keyboard?.postMessage({ op: 'move' }),
+      onLuaTextBoxChangedCallback: () => keyboard?.postMessage({ op: 'move' }),
       exitGame: () => config.onExit?.(),
       exitGameWithError: (_, msg) => config.onExit?.(readString(msg)),
       gameDidLeave: () => 0,
@@ -80,6 +82,10 @@ export function createJava(getExports, config, log) {
     'com/roblox/engine/jni/SessionReporterJavaInterface': {},
   };
 
+  const constructors = {
+    'com/roblox/engine/components/NativeTextBoxInfo': (x, y, width, height, fontSize, multiline) => ({ x, y, width, height, fontSize, multiline: Boolean(multiline) }),
+  };
+
   function parseSig(sig) {
     const params = [];
     let i = 1;
@@ -95,6 +101,11 @@ export function createJava(getExports, config, log) {
 
   return {
     newObject,
+    takeObject: (h) => {
+      const values = fields.get(h);
+      fields.delete(h);
+      return values;
+    },
     jstring,
     jbytes,
     readString,
@@ -110,6 +121,10 @@ export function createJava(getExports, config, log) {
         if (t === 'F') return dv.getFloat32(argsP + 8 * i, true);
         return dv.getInt32(argsP + 8 * i, true);
       });
+      if (name === '<init>' && constructors[cls]) {
+        fields.set(self, constructors[cls](...args));
+        return;
+      }
       const impl = classes[cls]?.[name];
       let r = 0;
       if (impl) r = impl(...args);

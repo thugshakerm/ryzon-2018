@@ -1,0 +1,14 @@
+[
+  {
+    "name": "Key events reach GuiService, which otherwise waits for text events that Android never sends",
+    "address": "0x4deee4",
+    "from": "1428",
+    "to": "0828"
+  },
+  {
+    "name": "GuiService raises ChatHotkey from the key code, since Android key events carry no typed character",
+    "address": "0x5d83f2",
+    "from": "90f89400",
+    "to": "d0f88400"
+  }
+]

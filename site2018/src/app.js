@@ -1,5 +1,6 @@
 import { createJoinKeys } from './joinkeys.js';
 import { clientTicket, createGameServers, loadPlace } from './game.js';
+import { createGameServices } from './gameservices.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -294,15 +295,16 @@ export function createApp({ db, config, now = () => Date.now() }) {
     res.end('Not Found');
   }
 
-  async function body(req) {
+  async function body(req, limit = MAX_BODY, raw = false) {
     let size = 0;
     const chunks = [];
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > MAX_BODY) throw Object.assign(new Error('body too large'), { status: 413 });
+      if (size > limit) throw Object.assign(new Error('body too large'), { status: 413 });
       chunks.push(chunk);
     }
     const text = Buffer.concat(chunks).toString('utf8');
+    if (raw) return text;
     const type = String(req.headers['content-type'] ?? '');
     if (type.includes('application/json')) {
       try {
@@ -695,11 +697,11 @@ export function createApp({ db, config, now = () => Date.now() }) {
       json(res, 200, { ChatFilter: 'whitelist' });
       return true;
     }
-    if (sub === 'api' && (lp.startsWith('/presence/') || lp === '/user/multi-following-exists')) {
-      json(res, 200, lp === '/user/multi-following-exists' ? { followings: [] } : {});
+    if (sub === 'api' && lp.startsWith('/presence/')) {
+      json(res, 200, {});
       return true;
     }
-    if (sub === 'api' && lp === '/v1.1/avatar-fetch/') {
+    if ((sub === 'api' && lp === '/v1.1/avatar-fetch/') || (sub === 'avatar' && /^\/v1\/avatar-fetch(-deprecated)?\/?$/.test(lp))) {
       json(res, 200, {
         resolvedAvatarType: 'R6',
         accessoryVersionIds: [],
@@ -797,6 +799,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return false;
   }
 
+  const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
+
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
     const sub = site.subdomainOf(req.headers.host);
@@ -827,7 +831,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
       return res.end();
     }
-    if ((sub === 'www' || sub === 'assetgame' || sub === 'api') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;
+    if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
+    if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
     if (sub === 'api') return apiHost(req, res, p);
     if (sub === 'auth') return authHost(req, res, p);

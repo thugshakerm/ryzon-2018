@@ -20,6 +20,7 @@ export function loadConfig(env = process.env) {
     webclientDir: env.WEBCLIENT_DIR ?? path.join(root, '..', 'webclient2018'),
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),
     rccUrl: env.RCC_URL ?? 'http://127.0.0.1:64989/',
+    rccAccessKey: env.RCC_ACCESS_KEY ?? null,
     gameAddress: env.GAME_ADDRESS ?? '127.0.0.1',
     gamePorts: (env.GAME_PORTS ?? '53640-53700').split('-').map(Number),
     gameDir: env.GAME_DIR ?? path.join(root, 'game'),

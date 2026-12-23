@@ -9,6 +9,7 @@
 
 enum { S_FREE, S_NEW, S_CONNECTING, S_CONNECTED, S_FAILED, S_CLOSED, S_BOUND };
 enum { T_TCP = 1, T_UDP = 2 };
+enum { U_FREE, U_OPEN, U_CLOSING };
 enum { E_AGAIN = 11, E_BADF = 9, E_INVAL = 22, E_NOTSOCK = 88, E_INPROGRESS = 115, E_ISCONN = 106, E_NOTCONN = 107, E_CONNREFUSED = 111, E_CONNRESET = 104, E_AFNOSUPPORT = 97, E_TIMEDOUT = 110 };
 
 typedef struct {
@@ -24,6 +25,7 @@ typedef struct {
     uint32_t peer_ip;
     uint32_t peer_port;
     uint32_t eof;
+    uint32_t gen;
 } Sock;
 
 typedef struct {
@@ -35,6 +37,7 @@ static Sock socks[NET_MAX];
 static Host hosts[MAX_HOSTS];
 static uint32_t host_count;
 static uint32_t net_seq;
+static uint32_t next_gen;
 static uint32_t next_port = 40000;
 static volatile uint32_t net_lock_word;
 
@@ -46,7 +49,7 @@ static void nunlock(void) { __atomic_store_n(&net_lock_word, 0, __ATOMIC_RELEASE
 static uint32_t bswap16(uint32_t v) { return ((v & 0xff) << 8) | ((v >> 8) & 0xff); }
 static uint32_t bswap32(uint32_t v) { return (v >> 24) | ((v >> 8) & 0xff00u) | ((v << 8) & 0xff0000u) | (v << 24); }
 
-static int is_net_fd(uint32_t fd) { return fd >= NET_FD_BASE && fd < NET_FD_BASE + NET_MAX && socks[fd - NET_FD_BASE].used; }
+static int is_net_fd(uint32_t fd) { return fd >= NET_FD_BASE && fd < NET_FD_BASE + NET_MAX && __atomic_load_n(&socks[fd - NET_FD_BASE].used, __ATOMIC_ACQUIRE) == U_OPEN; }
 
 int rt_net_is(uint32_t fd) { return is_net_fd(fd); }
 
@@ -148,6 +151,7 @@ static void open_remote(Sock *s, uint32_t idx) {
     char name[256];
     host_name(s->peer_ip, name);
     s->state = s->type == T_TCP ? S_CONNECTING : S_CONNECTED;
+    s->gen = __atomic_add_fetch(&next_gen, 1, __ATOMIC_RELAXED);
     js_net(1, idx, s->type, (uint32_t)(uintptr_t)name, s->peer_port, (uint32_t)(uintptr_t)s);
 }
 
@@ -156,10 +160,12 @@ H(socket) {
     if (domain != 2) { rt_set_errno(c, E_AFNOSUPPORT); RET32(0xffffffffu); return; }
     nlock();
     for (uint32_t i = 0; i < NET_MAX; i++) {
-        if (!socks[i].used) {
+        if (__atomic_load_n(&socks[i].used, __ATOMIC_ACQUIRE) == U_FREE) {
             Sock *s = &socks[i];
+            uint32_t ring = s->ring;
             rt_memset(s, 0, sizeof *s);
-            s->used = 1;
+            s->ring = ring;
+            s->used = U_OPEN;
             s->type = type == 2 ? T_UDP : T_TCP;
             s->state = S_NEW;
             s->nonblock = (A1 & 04000u) ? 1 : 0;
@@ -229,7 +235,7 @@ static int32_t sock_send(Cpu *c, Sock *s, uint32_t idx, uint32_t buf, uint32_t l
             uint32_t ip, port;
             read_sockaddr(to, &ip, &port);
             if (s->state != S_CONNECTED || ip != s->peer_ip || port != s->peer_port) {
-                if (s->state == S_CONNECTED) js_net(3, idx, 0, 0, 0, 0);
+                if (s->state == S_CONNECTED) js_net(3, idx, s->gen, 0, 0, 0);
                 s->peer_ip = ip;
                 s->peer_port = port;
                 if (!s->local_port) s->local_port = __atomic_fetch_add(&next_port, 1, __ATOMIC_RELAXED);
@@ -237,7 +243,7 @@ static int32_t sock_send(Cpu *c, Sock *s, uint32_t idx, uint32_t buf, uint32_t l
             }
         }
         if (s->state != S_CONNECTED) { rt_set_errno(c, E_NOTCONN); return -1; }
-        js_net(2, idx, buf, len, 0, 0);
+        js_net(2, idx, buf, len, s->gen, 0);
         return (int32_t)len;
     }
     if (s->state == S_CONNECTING) {
@@ -245,7 +251,7 @@ static int32_t sock_send(Cpu *c, Sock *s, uint32_t idx, uint32_t buf, uint32_t l
         wait_until(connected_or_failed, s, -1);
     }
     if (s->state != S_CONNECTED) { rt_set_errno(c, s->state == S_CLOSED ? 32 : (s->err ? s->err : E_NOTCONN)); return -1; }
-    js_net(2, idx, buf, len, 0, 0);
+    js_net(2, idx, buf, len, s->gen, 0);
     return (int32_t)len;
 }
 
@@ -308,10 +314,9 @@ int32_t rt_net_write(Cpu *c, uint32_t fd, uint32_t buf, uint32_t len) { return s
 
 void rt_net_close(uint32_t fd) {
     Sock *s = &socks[fd - NET_FD_BASE];
-    if (s->state == S_CONNECTING || s->state == S_CONNECTED) js_net(3, fd - NET_FD_BASE, 0, 0, 0, 0);
-    uint32_t ring = s->ring;
-    rt_memset(s, 0, sizeof *s);
-    s->ring = ring;
+    uint32_t gen = s->gen;
+    __atomic_store_n(&s->used, gen ? U_CLOSING : U_FREE, __ATOMIC_RELEASE);
+    if (gen) js_net(3, fd - NET_FD_BASE, gen, (uint32_t)(uintptr_t)s, 0, 0);
 }
 
 uint32_t rt_net_fcntl(uint32_t fd, uint32_t cmd, uint32_t arg) {

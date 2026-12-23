@@ -9,9 +9,14 @@ const OFF_TAIL = 28;
 const OFF_PEER_IP = 36;
 const OFF_PEER_PORT = 40;
 const OFF_EOF = 44;
+const OFF_GEN = 48;
 
 export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = globalThis.WebSocket, log = () => {} }) {
   const conns = new Map();
+  const early = new Map();
+  const closedEarly = new Map();
+  const opened = new Set();
+  const live = (conn) => conns.get(conn.gen) === conn;
   const i32 = () => new Int32Array(memory.buffer);
   const u8 = () => new Uint8Array(memory.buffer);
   const load = (addr) => Atomics.load(i32(), addr >> 2) >>> 0;
@@ -83,10 +88,23 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     bump();
   }
 
-  function open({ idx, type, host, port, sock }) {
-    close({ idx });
+  function release(sock) {
+    if (sock) store(sock, 0);
+  }
+
+  function open({ gen, type, host, port, sock }) {
+    opened.add(gen);
+    if (closedEarly.has(gen)) {
+      release(closedEarly.get(gen));
+      closedEarly.delete(gen);
+      early.delete(gen);
+      return;
+    }
     log(`net: ${type === 2 ? 'udp' : 'tcp'} ${host}:${port}`);
     const url = `${relayUrl}?t=${type === 2 ? 'udp' : 'tcp'}&h=${encodeURIComponent(host)}&p=${port}`;
+    const conn = { gen, ws: null, type, sock, inbox: [], pending: early.get(gen) ?? [], open: false, retry: null, closedAfter: false };
+    early.delete(gen);
+    conns.set(gen, conn);
     let ws;
     try {
       ws = new WebSocketImpl(url);
@@ -98,10 +116,9 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
       return;
     }
     ws.binaryType = 'arraybuffer';
-    const conn = { ws, type, sock, inbox: [], pending: [], open: false, retry: null, closedAfter: false };
-    conns.set(idx, conn);
+    conn.ws = ws;
     ws.onopen = () => {
-      if (conns.get(idx) !== conn) return;
+      if (!live(conn)) return;
       conn.open = true;
       for (const p of conn.pending) ws.send(p);
       conn.pending = [];
@@ -109,12 +126,12 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
       bump();
     };
     ws.onmessage = (ev) => {
-      if (conns.get(idx) !== conn) return;
+      if (!live(conn)) return;
       conn.inbox.push(new Uint8Array(ev.data));
       deliver(conn);
     };
     ws.onclose = (ev) => {
-      if (conns.get(idx) !== conn) return;
+      if (!live(conn)) return;
       if (!conn.open) {
         log(`net: ${host}:${port} refused (${ev.code})`);
         store(sock + OFF_ERR, 111);
@@ -124,27 +141,33 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
         conn.closedAfter = true;
         if (!conn.inbox.length) finish(conn);
       }
-      conns.delete(idx);
     };
     ws.onerror = () => {};
   }
 
-  function send({ idx, data }) {
-    const conn = conns.get(idx);
-    if (!conn) return;
-    if (conn.open) conn.ws.send(data);
-    else conn.pending.push(data);
+  function send({ gen, data }) {
+    const conn = conns.get(gen);
+    if (!conn) {
+      if (!opened.has(gen) && !closedEarly.has(gen)) early.set(gen, [...(early.get(gen) ?? []), data]);
+    } else if (conn.open) {
+      if (conn.ws.readyState === 1) conn.ws.send(data);
+    } else conn.pending.push(data);
   }
 
-  function close({ idx }) {
-    const conn = conns.get(idx);
-    if (!conn) return;
-    conns.delete(idx);
+  function close({ gen, sock }) {
+    const conn = conns.get(gen);
+    if (!conn) {
+      early.delete(gen);
+      closedEarly.set(gen, sock);
+      return;
+    }
+    conns.delete(gen);
     if (conn.retry) clearTimeout(conn.retry);
     try {
-      conn.ws.close();
+      conn.ws?.close();
     } catch {
     }
+    release(sock);
   }
 
   const channel = new BroadcastChannel('rbx18-net');
@@ -169,9 +192,9 @@ export function netClient(memory) {
   };
   return {
     js_net(op, idx, a, b, c, d) {
-      if (op === 1) channel.postMessage({ op: 'open', idx, type: a, host: cstr(b), port: c, sock: d });
-      else if (op === 2) channel.postMessage({ op: 'send', idx, data: new Uint8Array(new Uint8Array(memory.buffer, a, b)) });
-      else if (op === 3) channel.postMessage({ op: 'close', idx });
+      if (op === 1) channel.postMessage({ op: 'open', type: a, host: cstr(b), port: c, sock: d, gen: new Uint32Array(memory.buffer)[(d + OFF_GEN) >> 2] });
+      else if (op === 2) channel.postMessage({ op: 'send', gen: c, data: new Uint8Array(new Uint8Array(memory.buffer, a, b)) });
+      else if (op === 3) channel.postMessage({ op: 'close', gen: a, sock: b });
       return 0;
     },
     close() {
