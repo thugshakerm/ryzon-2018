@@ -136,10 +136,12 @@ export function createMessagePages({ db, messages, templates, page, json, html, 
     if (!csrfOk(req, res)) return true;
     const f = await form(req);
     if (act[1] === 'send-message') {
-      const previous = f.get('includepreviousmessage') === 'true' ? messages.get(me.id, Number(f.get('replymessageid')) || 0) : null;
+      const replied = messages.get(me.id, Number(f.get('replymessageid')) || 0);
+      const subject = replied && !/^re: /i.test(replied.subject) ? `RE: ${replied.subject}` : (replied?.subject ?? f.get('subject'));
+      const previous = f.get('includepreviousmessage') === 'true' ? replied : null;
       const quoted = previous ? `\n\n------------------------------\nOn ${stamp(previous.created)}, ${previous.sender} wrote:\n${previous.body}` : '';
       const text = String(f.get('body') ?? '').trim();
-      const error = text ? messages.send(me.id, { to: Number(f.get('recipientid')), subject: f.get('subject'), body: `${text}${quoted}`.slice(0, Math.max(text.length, 10000)), allowed: (id) => canMessage(me.id, id) }) : 'Your message is empty.';
+      const error = text ? messages.send(me.id, { to: Number(f.get('recipientid')), subject, body: `${text}${quoted}`.slice(0, Math.max(text.length, 10000)), allowed: (id) => canMessage(me.id, id) }) : 'Your message is empty.';
       json(res, 200, { success: !error, shortMessage: error ? 'Error' : 'Message sent.', message: error ?? 'Successfully sent message.' });
       return true;
     }

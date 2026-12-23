@@ -142,7 +142,7 @@ const APP_PAGES = {
   messages: {
     older: true,
     content: (s) => replaceOnce(
-      replaceOnce(s.replace('https://www.roblox.com/users/1/profile/', '@@robloxProfile@@'), /totalAnnouncements\s*:\s*"\d+"/, 'totalAnnouncements : "0"', 'announcements'),
+      replaceOnce(s.replace('https://www.roblox.com/users/1/profile/', '@@robloxProfile@@'), /totalAnnouncements\s*:\s*"\d+"/, 'totalAnnouncements : 0', 'announcements'),
       /robloxUserThumbnail:\s*"[^"]*"/, 'robloxUserThumbnail: "@@robloxThumbnail@@"', 'default sender picture'),
   },
   avatar: { older: true, content: (s) => replaceOnce(s, /(<img alt=\S+ src=)https:\/\/t\d\.rbxcdn\.com\/[0-9a-f]{32}/, '$1"@@avatarImage@@"', 'avatar picture') },
