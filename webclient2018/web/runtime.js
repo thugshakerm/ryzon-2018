@@ -20,12 +20,13 @@ export function loadFile(path) {
   return fetchSync(`content/${rel}`);
 }
 
-export async function startRuntime({ module, memory, config, tid, getCanvas, onFrame }) {
+export async function startRuntime({ module, memory, config, tid, netPort, getCanvas, onFrame }) {
   const lines = { 1: '', 2: '' };
   config.onExit = (message) => postMessage({ op: 'leave', message: message ?? '' });
   const host = createEnv({
     memory,
     config,
+    netPort,
     write(fd, text) {
       lines[fd] = (lines[fd] ?? '') + text;
       const parts = lines[fd].split('\n');

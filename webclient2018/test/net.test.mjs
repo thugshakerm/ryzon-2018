@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { startNet } from '../host/net-worker.mjs';
+import { netClient, startNet } from '../host/net-worker.mjs';
 
 const RING = 1024;
 const SEQ = 4;
@@ -29,7 +29,7 @@ function setup() {
     }
   }
   const channel = startNet({ memory, seqAddr: SEQ, ringSize: RING, relayUrl: 'ws://x', WebSocketImpl: FakeSocket });
-  const post = (data) => channel.onmessage({ data });
+  const post = (data) => channel.receive({ data });
   const field = (off) => words[(SOCK + off) >> 2];
   return { post, made, words, field, end: () => channel.close() };
 }
@@ -87,4 +87,30 @@ test('the end of the stream waits for unread data', async () => {
   assert.equal(n.field(28), RING + 10);
   assert.equal(n.field(44), 1);
   n.end();
+});
+
+test('a thread with its own line reaches the network worker and nobody else', async () => {
+  const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+  new Uint8Array(memory.buffer).set([104, 0], 256);
+  new Uint32Array(memory.buffer)[(SOCK + 48) >> 2] = 7;
+  const urls = [];
+  class FakeSocket {
+    constructor(url) {
+      urls.push(url);
+    }
+  }
+  const { port1, port2 } = new MessageChannel();
+  const late = new MessageChannel();
+  const eavesdropper = new BroadcastChannel('rbx18-net');
+  let heard = 0;
+  eavesdropper.onmessage = () => heard++;
+  const net = startNet({ memory, seqAddr: SEQ, ringSize: RING, relayUrl: 'ws://x', WebSocketImpl: FakeSocket, ports: [port2] });
+  netClient(memory, port1).js_net(1, 0, 1, 256, 80, SOCK);
+  net.attach(late.port2);
+  new Uint32Array(memory.buffer)[(SOCK + 48) >> 2] = 8;
+  netClient(memory, late.port1).js_net(1, 0, 1, 256, 81, SOCK);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(urls, ['ws://x?t=tcp&h=h&p=80', 'ws://x?t=tcp&h=h&p=81']);
+  assert.equal(heard, 0);
+  for (const p of [port1, late.port1, eavesdropper]) p.close();
 });

@@ -64,6 +64,8 @@ async function main() {
   const memory = new WebAssembly.Memory({ initial: 4096, maximum: 65536, shared: true });
   const audio = createAudioOut();
   const threads = new Map();
+  const waitingPorts = [];
+  let net = null;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvasEl.width = Math.round(innerWidth * dpr);
@@ -107,22 +109,32 @@ async function main() {
     else if (m.op === 'spawn') spawnThread(m.tid, m.stackTop);
     else if (m.op === 'exit') threads.delete(m.tid);
     else if (m.op === 'net') {
-      const net = new Worker(new URL('net.js', import.meta.url), { type: 'module' });
+      net = new Worker(new URL('net.js', import.meta.url), { type: 'module' });
       net.onmessage = onMessage;
-      net.postMessage({ memory, seqAddr: m.seqAddr, ringSize: m.ringSize, relayUrl: config.relayUrl });
+      const ports = waitingPorts.splice(0);
+      net.postMessage({ memory, seqAddr: m.seqAddr, ringSize: m.ringSize, relayUrl: config.relayUrl, ports }, ports);
     }
+  }
+
+  function netLine() {
+    const { port1, port2 } = new MessageChannel();
+    if (net) net.postMessage({ port: port2 }, [port2]);
+    else waitingPorts.push(port2);
+    return port1;
   }
 
   function spawnThread(tid, stackTop) {
     const w = new Worker(new URL('thread.js', import.meta.url), { type: 'module' });
     w.onmessage = onMessage;
-    w.postMessage({ module, memory, config, tid, stackTop });
+    const netPort = netLine();
+    w.postMessage({ module, memory, config, tid, stackTop, netPort }, [netPort]);
     threads.set(tid, w);
   }
 
   const engine = new Worker(new URL('engine.js', import.meta.url), { type: 'module' });
   engine.onmessage = onMessage;
-  engine.postMessage({ op: 'start', module, memory, config, layout, manifest });
+  const netPort = netLine();
+  engine.postMessage({ op: 'start', module, memory, config, layout, manifest, netPort }, [netPort]);
 
   const send = (m) => engine.postMessage({ op: 'input', ...m });
   const pos = (e) => {

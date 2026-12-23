@@ -11,10 +11,10 @@ let size = null;
 
 const status = (text) => postMessage({ op: 'status', text });
 
-async function start({ module, memory, config, layout, manifest }) {
+async function start({ module, memory, config, layout, manifest, netPort }) {
   size = new Int32Array(config.size);
   const surface = createSurface(config.size);
-  const { x, host: runtimeHost } = await startRuntime({ module, memory, config, tid: 1, getCanvas: surface.getCanvas, onFrame: surface.onFrame });
+  const { x, host: runtimeHost } = await startRuntime({ module, memory, config, tid: 1, netPort, getCanvas: surface.getCanvas, onFrame: surface.onFrame });
   const host = runtimeHost;
   javaHost = runtimeHost.java;
   status('Loading engine image');

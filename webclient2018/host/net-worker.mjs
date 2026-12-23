@@ -11,7 +11,7 @@ const OFF_PEER_PORT = 40;
 const OFF_EOF = 44;
 const OFF_GEN = 48;
 
-export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = globalThis.WebSocket, log = () => {} }) {
+export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = globalThis.WebSocket, ports = null, log = () => {} }) {
   const conns = new Map();
   const early = new Map();
   const closedEarly = new Map();
@@ -170,18 +170,23 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     release(sock);
   }
 
-  const channel = new BroadcastChannel('rbx18-net');
-  channel.onmessage = (ev) => {
+  const receive = (ev) => {
     const m = ev.data;
     if (m.op === 'open') open(m);
     else if (m.op === 'send') send(m);
     else if (m.op === 'close') close(m);
   };
-  return channel;
+  const channel = ports ? null : new BroadcastChannel('rbx18-net');
+  if (channel) channel.onmessage = receive;
+  const attach = (port) => {
+    port.onmessage = receive;
+  };
+  for (const port of ports ?? []) attach(port);
+  return { receive, attach, close: () => channel?.close() };
 }
 
-export function netClient(memory) {
-  const channel = new BroadcastChannel('rbx18-net');
+export function netClient(memory, port) {
+  const channel = port ?? new BroadcastChannel('rbx18-net');
   channel.unref?.();
   const decoder = new TextDecoder();
   const cstr = (p) => {
