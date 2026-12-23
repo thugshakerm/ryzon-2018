@@ -1,3 +1,4 @@
+import { createScreen } from './screen.js';
 import { createAudioBuffer } from '../host/audio-table.mjs';
 import { createAudioOut } from './audio-out.js';
 import { createField } from './field.js';
@@ -74,7 +75,7 @@ async function main() {
   const size = new Int32Array(config.size);
   size[0] = canvasEl.width;
   size[1] = canvasEl.height;
-  const screen = canvasEl.getContext('bitmaprenderer');
+  const screen = createScreen(canvasEl);
 
   let handleField = () => {};
   let left = false;
@@ -93,7 +94,7 @@ async function main() {
   function onMessage(ev) {
     const m = ev.data;
     if (m.op === 'frame') {
-      screen.transferFromImageBitmap(m.bitmap);
+      screen.show(m);
       setStatus('');
     } else if (m.op === 'leave') leave(m.message);
     else if (m.op === 'log') log(m.tid, m.fd, m.text);
@@ -165,9 +166,7 @@ async function main() {
   window.addEventListener('keyup', key(false));
   window.addEventListener('blur', releaseHeld);
   window.addEventListener('resize', () => {
-    canvasEl.width = Math.round(innerWidth * dpr);
-    canvasEl.height = Math.round(innerHeight * dpr);
-    send({ kind: 'resize', width: canvasEl.width, height: canvasEl.height });
+    send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
   });
   window.rbx18 = { logs, threads };
 }
