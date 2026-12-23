@@ -1,6 +1,10 @@
-export const TYPE_NAMES = { 2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory' };
+import { createEconomy } from './economy.js';
 
-export function createMarket({ db, now, wardrobe }) {
+export const TYPE_NAMES = { 2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory' };
+export const typeLabel = (item) => (item.type === 8 ? 'Accessory | Hat' : / Accessory$/.test(item.typeName ?? '') ? `Accessory | ${item.typeName.replace(' Accessory', '')}` : item.typeName);
+
+export function createMarket({ db, now, wardrobe, prices = {}, economy = createEconomy({ db, now }) }) {
+  const seeded = db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'inventory'").get() && !db.prepare("SELECT 1 FROM ledger WHERE kind = 'purchase' LIMIT 1").get();
   db.exec(`
     CREATE TABLE IF NOT EXISTS inventory (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -15,22 +19,38 @@ export function createMarket({ db, now, wardrobe }) {
     drop: db.prepare('DELETE FROM inventory WHERE user_id = ? AND kind = ? AND item_id = ?'),
     has: db.prepare('SELECT 1 FROM inventory WHERE user_id = ? AND kind = ? AND item_id = ?'),
     of: db.prepare('SELECT kind, item_id AS id, created_at AS at FROM inventory WHERE user_id = ? ORDER BY created_at DESC, item_id'),
+    old: db.prepare('SELECT user_id AS userId, kind, item_id AS id, created_at AS at FROM inventory ORDER BY created_at'),
+    log: db.prepare("INSERT INTO ledger (user_id, kind, amount, item_kind, item_id, item_name, created_at) VALUES (?, 'purchase', 0, ?, ?, ?, ?)"),
   };
   const items = new Map();
-  for (const a of wardrobe.assets) items.set(`asset:${a.id}`, { kind: 'asset', id: a.id, name: a.name, type: a.type, typeName: TYPE_NAMES[a.type] ?? 'Item' });
-  for (const b of wardrobe.bundles) items.set(`bundle:${b.id}`, { kind: 'bundle', id: b.id, name: b.name, type: b.kind, typeName: b.kind === 'AvatarAnimations' ? 'Animation Package' : 'Bundle', items: b.items });
-  const all = [...items.values()];
+  for (const a of wardrobe.assets) items.set(`asset:${a.id}`, { kind: 'asset', id: a.id, name: a.name, type: a.type, typeName: TYPE_NAMES[a.type] ?? 'Item', price: prices.assets?.[a.id] ?? 0 });
+  for (const b of wardrobe.bundles) items.set(`bundle:${b.id}`, { kind: 'bundle', id: b.id, name: b.name, type: b.kind, typeName: b.kind === 'AvatarAnimations' ? 'Animation Package' : 'Bundle', items: b.items, price: prices.bundles?.[b.id] ?? 0 });
+  const named = (i) => i && { ...i, typeName: TYPE_NAMES[i.type] ?? 'Item' };
+  const find = (kind, id) => (kind === 'asset' ? named(economy.item(id)) : null) ?? items.get(`${kind}:${id}`) ?? null;
+  if (seeded) for (const r of q.old.all()) if (items.has(`${r.kind}:${r.id}`)) q.log.run(r.userId, r.kind, r.id, items.get(`${r.kind}:${r.id}`).name, r.at);
+
+  function inventory(userId) {
+    const plain = q.of.all(userId).filter((r) => !(r.kind === 'asset' && economy.item(r.id))).map((r) => ({ at: r.at, item: items.get(`${r.kind}:${r.id}`) })).filter((r) => r.item);
+    const copies = economy.ownedAll(userId).map((a) => ({ at: a.created, item: { ...named(a.item), copyId: a.id, serial: a.serial, forSale: a.price } }));
+    return [...copies, ...plain].sort((a, b) => b.at - a.at).map((r) => r.item);
+  }
 
   return {
-    all({ keyword = '', filter = null }) {
+    economy,
+    all({ keyword = '', filter = null, collectible = false }) {
       const word = keyword.trim().toLowerCase();
-      return all.filter((i) => (filter === null || filter.includes(i.type)) && (!word || i.name.toLowerCase().includes(word)));
+      const limited = economy.limiteds().map(named);
+      const ids = new Set(limited.map((i) => i.id));
+      const list = collectible ? limited : [...[...items.values()].filter((i) => i.kind !== 'asset' || !ids.has(i.id)), ...limited];
+      return list.filter((i) => (filter === null || filter.includes(i.type)) && (!word || i.name.toLowerCase().includes(word)));
     },
-    find: (kind, id) => items.get(`${kind}:${id}`) ?? null,
+    find,
     add: (userId, item) => q.add.run(userId, item.kind, item.id, now()),
-    remove: (userId, item) => q.drop.run(userId, item.kind, item.id),
-    owns: (userId, item) => Boolean(q.has.get(userId, item.kind, item.id)),
-    purchases: (userId) => q.of.all(userId).map((r) => ({ at: r.at, item: items.get(`${r.kind}:${r.id}`) })).filter((r) => r.item),
-    inventory: (userId) => q.of.all(userId).map((r) => items.get(`${r.kind}:${r.id}`)).filter(Boolean),
+    remove: (userId, item) => (item.limited ? economy.discard(userId, item.id) : q.drop.run(userId, item.kind, item.id)),
+    owns: (userId, item) => (item.limited || (item.kind === 'asset' && economy.item(item.id)) ? economy.owned(userId, item.id).length > 0 : Boolean(q.has.get(userId, item.kind, item.id))),
+    copies: (userId, item) => (item.limited ? economy.owned(userId, item.id) : []),
+    buy: (userId, item, expected) => (item.limited ? economy.buyNew(userId, item, expected) : economy.buyPlain(userId, item, expected, () => q.add.run(userId, item.kind, item.id, now()))),
+    inventory,
+    distinct: (userId) => [...new Map(inventory(userId).map((i) => [`${i.kind}:${i.id}`, i])).values()],
   };
 }

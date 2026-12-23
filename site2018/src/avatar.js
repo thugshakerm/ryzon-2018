@@ -131,22 +131,27 @@ export function createAvatars({ db, info }) {
     }
   }
 
-  async function lookup(ids) {
+  let allowed = () => true;
+
+  async function lookup(userId, ids) {
     const found = await Promise.all(ids.map((id) => info.asset(id)));
-    return found.filter((a) => a && ASSET_TYPES[a.type]);
+    return found.filter((a) => a && ASSET_TYPES[a.type] && allowed(userId, a));
   }
 
   const avatars = {
     get,
+    restrict(check) {
+      allowed = check;
+    },
     async wear(userId, id) {
-      const items = await lookup([id]);
+      const items = await lookup(userId, [id]);
       if (!items.length) return false;
       update(userId, (a) => add(a, items));
       return true;
     },
     async wearBundle(userId, id) {
       const bundle = await info.bundle(id);
-      if (!bundle?.items.length) return false;
+      if (!bundle?.items.length || !allowed(userId, { kind: 'bundle', id })) return false;
       update(userId, (a) => add(a, bundle.items));
       return true;
     },
@@ -158,7 +163,7 @@ export function createAvatars({ db, info }) {
     },
     async setWearing(userId, ids) {
       if (!Array.isArray(ids) || ids.length > MAX_WORN || !ids.every((id) => Number.isSafeInteger(id) && id > 0)) return null;
-      const items = await lookup([...new Set(ids)]);
+      const items = await lookup(userId, [...new Set(ids)]);
       update(userId, (a) => {
         a.assets = [];
         add(a, items);
@@ -231,7 +236,8 @@ export function createAvatars({ db, info }) {
     wearOutfit(userId, id) {
       const row = outfitById.get(id);
       if (row?.user_id !== userId) return false;
-      save.run(userId, row.avatar);
+      const saved = JSON.parse(row.avatar);
+      save.run(userId, JSON.stringify({ ...saved, assets: (saved.assets ?? []).filter((a) => allowed(userId, a)) }));
       return true;
     },
     deleteOutfit: (userId, id) => dropOutfit.run(id, userId).changes > 0,

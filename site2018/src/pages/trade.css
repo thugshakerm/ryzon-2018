@@ -1,0 +1,15 @@
+.trade-window { margin: 0; padding: 0 8px; background: #fff; font-family: Arial, Helvetica, sans-serif; font-size: 12px; }
+.trade-window .TradeWindowContainer { position: relative; }
+.trade-window .Offer .OfferItems::after { content: ""; display: block; clear: both; }
+.trade-window .Offer { box-sizing: border-box; width: 275px; margin-left: 4px; padding-right: 3px; }
+.trade-window .Offer .OfferList { min-height: 150px; }
+.trade-window .Offer .SendTrade { margin: 15px auto 10px; }
+.trade-window .status-error { clear: left; float: left; width: 250px; margin: 8px 0 0 15px; }
+.trade-window .InventoryRowContainer.empty { text-align: center; padding-top: 80px; box-sizing: border-box; }
+.trade-window .SendTrade.sending { opacity: .5; pointer-events: none; }
+.trade-window .TradeHeader { padding: 8px 5px 8px 0; }
+.trade-window .InventoryContainer .InventoryHeaderWrapper { margin-bottom: 4px; }
+.trade-window .InventoryContainer .PagingContainerDivTop { padding: 6px 0 0; height: 24px; }
+.trade-window .TradeDivider { height: 8px; margin-top: 4px; }
+.trade-window .TradeHeader::after { content: ""; display: block; clear: both; }
+.trade-window .status-confirm { margin-top: 20px; }

@@ -23,7 +23,7 @@ export function createCollections({ products, db, info, market, games, avatars, 
     const out = new Map();
     for (const item of market.inventory(userId)) {
       if (item.kind === 'asset') {
-        out.set(item.id, { id: item.id, name: item.name, type: item.type });
+        out.set(item.copyId ? `copy:${item.copyId}` : item.id, item);
         continue;
       }
       if (item.type === 'BodyParts') out.set(PACKAGE_BASE + item.id, { id: PACKAGE_BASE + item.id, name: item.name, type: PACKAGE, bundle: item.id });
@@ -34,15 +34,17 @@ export function createCollections({ products, db, info, market, games, avatars, 
 
   const row = (item) => {
     const place = item.type === PLACE;
+    const limited = Boolean(item.limited);
+    const price = limited && !item.onSale ? item.best : item.price ?? 0;
     const url = item.placeId ? productUrl(www, item) : place ? `${www}/games/${item.id}/${slug(item.name)}` : item.bundle ? `${www}/bundles/${item.bundle}/${slug(item.name)}` : `${www}/catalog/${item.id}/${slug(item.name)}`;
     return {
       Item: { AssetId: item.id, UniverseId: place ? item.id : null, Name: item.name, AbsoluteUrl: url, AudioUrl: null, AssetType: item.type },
       Creator: { Id: item.creatorId ?? 1, Name: item.creatorName ?? 'ROBLOX', Type: 1, CreatorProfileLink: profileUrl(item.creatorId ?? 1) },
-      Product: place ? null : { Id: item.id, PriceInRobux: null, IsForSale: true, IsPublicDomain: false, IsResellable: false, IsLimited: false, IsLimitedUnique: false, SerialNumber: null, IsRental: false, BcRequirement: 0, NoPriceText: 'Free', IsFree: true },
+      Product: place ? null : { Id: item.id, PriceInRobux: price || null, IsForSale: !limited || item.onSale || item.best !== null, IsPublicDomain: false, IsResellable: limited, IsLimited: limited && !item.unique, IsLimitedUnique: limited && item.unique, SerialNumber: item.serial ?? null, IsRental: false, BcRequirement: 0, NoPriceText: price === null ? 'No Resellers' : price ? null : 'Free', IsFree: price === 0 },
       PrivateServer: null,
       Thumbnail: { Final: true, Url: item.bundle ? picture({ kind: 'bundle', id: item.bundle }, 150) : picture({ kind: 'asset', id: item.id }, 150), RetryUrl: null, IsApproved: true },
-      UserItem: { UserAsset: null, IsItemOwned: true, ItemOwnedCount: 1, IsRentalExpired: false },
-      AssetRestrictionIcon: null,
+      UserItem: { UserAsset: item.copyId ? { Id: item.copyId, SerialNumber: item.serial } : null, IsItemOwned: true, ItemOwnedCount: 1, IsRentalExpired: false },
+      AssetRestrictionIcon: limited ? { CssTag: item.unique ? 'limited-unique' : 'limited' } : null,
     };
   };
   const asPlace = (g) => ({ id: g.id, name: g.name, type: PLACE, creatorId: g.creatorId, creatorName: g.creatorName });

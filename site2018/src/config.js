@@ -34,6 +34,12 @@ export function loadConfig(env = process.env) {
     assetCacheDir: env.ASSET_CACHE_DIR ?? path.join(root, 'data', 'assets'),
     relayCert: env.RELAY_TLS_CERT ?? null,
     relayKey: env.RELAY_TLS_KEY ?? null,
+    economy: {
+      startingRobux: whole(env.STARTING_ROBUX, 0),
+      membership: Math.min(3, whole(env.DEFAULT_MEMBERSHIP, 1)),
+      pendingMinutes: whole(env.SALE_PENDING_MINUTES, 3),
+      stockScale: Number(env.LIMITED_STOCK_SCALE) > 0 ? Number(env.LIMITED_STOCK_SCALE) : 0.01,
+    },
     dbFile: env.DB_PATH ?? path.join(root, 'data', 'site2018.sqlite'),
     secret: env.SITE_SECRET ?? randomBytes(32).toString('hex'),
     securityKeys: list(env.SECURITY_KEYS ?? '2e427f51c4dab762fe9e3471c6cfa1650841723b'),
@@ -47,6 +53,11 @@ function defaultRelayRules({ domain, ports, gameAddress, gamePorts }) {
   const site = [...new Set(ports)].flatMap((p) => [`tcp:${domain}:${p}`, `tcp:*.${domain}:${p}`]);
   const roblox = [80, 443].flatMap((p) => [`tcp:roblox.com:${p}`, `tcp:*.roblox.com:${p}`]);
   return [...site, ...roblox, `udp:${gameAddress}:${gamePorts[0]}-${gamePorts[1] ?? gamePorts[0]}`].join(',');
+}
+
+function whole(value, fallback) {
+  const n = Number(value);
+  return value !== undefined && value !== '' && Number.isSafeInteger(n) && n >= 0 ? n : fallback;
 }
 
 function list(value) {

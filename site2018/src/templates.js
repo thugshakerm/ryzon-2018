@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
-const TOKEN = /@@(raw:)?([A-Za-z]+)@@/g;
+const TOKEN = /@@(raw:)?([A-Za-z0-9]+)@@/g;
 
 export function escapeHtml(value) {
   return String(value ?? '')
@@ -37,10 +37,11 @@ export function loadTemplates(vendorDir, rewrite) {
     signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Roblox</title>').replace(/<link rel="canonical"[^>]*>/, ''),
     shell: read('shell.html'),
     baseCss: read('base-css.html'),
+    itemMenu: read('item-menu.html'),
     landing: read('landing.html'),
     login,
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }

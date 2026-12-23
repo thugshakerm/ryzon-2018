@@ -613,5 +613,20 @@
     "url": "https://static.rbxcdn.com/images/Upgrades/Robux/graphic_discount.png",
     "source": "https://static.rbxcdn.com/images/Upgrades/Robux/graphic_discount.png",
     "sha256": "3a851a5b308a9ac9411f19c434880a98cdd2e0ae494c92451d2a921b4aa48be7"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/ROBUX.jpg",
+    "source": "https://static.rbxcdn.com/images/ROBUX.jpg",
+    "sha256": "22de16e75f8e387e39855043d41a559b76acb705bbf6b91642e6f3276b8bbfc0"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/img-alert.png",
+    "source": "https://static.rbxcdn.com/images/Icons/img-alert.png",
+    "sha256": "0d5dea9a579e5991b247986613c6ed356ca63b63914a2b257917698aa8f9875f"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/cssspecific/rbx2/head_bux.png",
+    "source": "https://images.rbxcdn.com/a65931a25b2dec839012a81e5d217494.png",
+    "sha256": "be6270026c8a56234443459408ec574e4f079748d05b22c24d49557318533ebb"
   }
 ]

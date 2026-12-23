@@ -42,7 +42,7 @@ test('getting an item adds it once and refuses a changed price', async () => {
 });
 
 test('catalog filters, searches and sorts by favorites', () => {
-  const { real } = setup();
+  const { real, market } = setup();
   const names = (p) => real.catalogItems(new Map(Object.entries(p))).Items.map((i) => i.Name);
   assert.deepEqual(names({ category: '5' }), ['Sword']);
   assert.deepEqual(names({ category: '1', keyword: 'cap' }), ['Red Cap', 'Blue Cap']);
@@ -51,6 +51,12 @@ test('catalog filters, searches and sorts by favorites', () => {
   assert.deepEqual(names({ category: '11', sorttype: '1' }), ['Blue Cap', 'Red Cap']);
   assert.equal(real.toggleFavorite(8, 12345), false);
   assert.deepEqual(real.recommendations(8, 10, 5).data.map((r) => r.Item.Name), ['Blue Cap']);
+  market.economy.add({ id: 90, name: 'Dominus', type: 8, unique: true, price: 40, stock: 3 });
+  assert.deepEqual(names({ category: '2' }), ['Dominus']);
+  assert.deepEqual(names({ category: '1', pxmin: '10' }), ['Dominus']);
+  assert.equal(names({ category: '1', sorttype: '5' })[0], 'Dominus');
+  market.economy.configure(90, { onSale: false });
+  assert.deepEqual(names({ category: '1', pxmin: '10' }), []);
 });
 
 test('catalog option ids are strings with a default category', async () => {

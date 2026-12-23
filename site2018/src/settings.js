@@ -13,7 +13,7 @@ const CHOICES = {
   'game-chat-privacy': ['GameChatPrivacy', ['AllUsers', 'Friends', 'NoOne'], 'AllUsers'],
   'private-server-invite-privacy': ['PrivateServerInvitePrivacy', [...PRIVACY, ...VISIBILITY], 'Friends'],
   'follow-me-privacy': ['FollowMePrivacy', PRIVACY, 'Friends'],
-  'trade-privacy': ['TradePrivacy', PRIVACY, 'NoOne'],
+  'trade-privacy': ['TradePrivacy', PRIVACY, 'All'],
   'trade-value': ['TradeValue', ['0', '1', '2', '3'], '0'],
 };
 
@@ -42,6 +42,7 @@ export function createSettings({ db, social, blocked }) {
     set: (userId, name, value) => save.run(userId, name, String(value)),
     choice: (userId, name) => get(userId, name, CHOICES[name][2]),
     canMessage: (from, to) => !blocked(from, to) && permits(get(to, 'private-message-privacy', 'All'), to, from),
+    canTrade: (from, to) => !blocked(from, to) && permits(get(to, 'trade-privacy', 'All'), to, from),
     canFollowIntoGame: (from, to) => !blocked(from, to) && permits(get(to, 'follow-me-privacy', 'Friends'), to, from),
   };
 }
@@ -75,7 +76,7 @@ export function createSettingsPages({ db, now, settings, templates, site, page, 
       Name: me.username, UserAbove13: ageOn(me.birthday, now()) >= 13, UserEmail: email.replace(/^(.).*(@.*)$/, '$1*******$2'), IsEmailOnFile: Boolean(email), IsEmailVerified: false, PreviousUserNames: '', RobuxRemainingForUsernameChange: Math.max(0, 1000 - me.robux),
       BcExpireDate: '/Date(-62135575200000)/', BcLevel: null, BcRenewalPeriod: null, IsAnyBC: false, IsBcRenewalMembership: false, IsAdmin: false,
       IsAccountPinEnabled: false, IsAccountRestrictionsFeatureEnabled: false, IsDisconnectXboxEnabled: false, IsDisconnectFbSocialSignOnEnabled: false, IsSetPasswordNotificationEnabled: false, IsPhoneFeatureEnabled: false,
-      IsAccountSettingsSocialNetworksV2Enabled: true, IsAppChatSettingEnabled: true, IsGameChatSettingEnabled: true, UseSuperSafePrivacyMode: false, UseSuperSafeChat: false, CanTrade: false, ReceiveNewsletter: false,
+      IsAccountSettingsSocialNetworksV2Enabled: true, IsAppChatSettingEnabled: true, IsGameChatSettingEnabled: true, UseSuperSafePrivacyMode: false, UseSuperSafeChat: false, CanTrade: true, ReceiveNewsletter: false,
       HasCurrencyOperationError: false, CurrencyOperationErrorMessage: null,
       BlockedUsersModel: { BlockedUserIds: blocked.map((b) => b.uid), BlockedUsers: blocked, MaxBlockedUsers: 100, Total: blocked.length, Page: 1 },
       AuthDomain: site.origin('auth'), ApiProxyDomain: site.origin('api'), NotificationSettingsDomain: site.origin('notifications'), AllowedNotificationSourceTypes: [], AllowedReceiverDestinationTypes: [], BlacklistedNotificationSourceTypesForMobilePush: [],

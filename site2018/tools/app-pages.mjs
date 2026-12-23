@@ -48,7 +48,7 @@ function profileContent(content, slots) {
   const set = {
     profileuserid: 'profileId', friendscount: 'friendCount', followerscount: 'followerCount', followingscount: 'followingCount', incomingfriendrequestid: 'requestId', arefriends: 'areFriends',
     incomingfriendrequestpending: 'requestIncoming', maysendfriendinvitation: 'mayInvite', friendrequestpending: 'requestSent', mayfollow: 'mayFollow', isfollowing: 'isFollowing',
-    canmessage: 'canMessage', canbefollowed: 'canJoin', isblockbuttonvisible: 'mayBlock', ismorebtnvisible: 'showMore', isvieweeblocked: 'isBlocked', mayupdatestatus: 'isOwn',
+    canmessage: 'canMessage', cantrade: 'canTrade', canbefollowed: 'canJoin', isblockbuttonvisible: 'mayBlock', ismorebtnvisible: 'showMore', isvieweeblocked: 'isBlocked', mayupdatestatus: 'isOwn',
     updatestatusurl: 'statusUrl', statustext: 'statusText',
   };
   for (const [name, token] of Object.entries(set)) s = replaceOnce(s, new RegExp(`(data-${name}=)("[^"]*"|\\S+)`), `$1"@@${token}@@"`, name);
@@ -103,7 +103,7 @@ function itemContent(content, slots) {
   for (const [name, token] of Object.entries(set)) s = replaceOnce(s, new RegExp(`(\\sdata-${name}=)"[^"]*"`), `$1"@@${token}@@"`, name);
   s = replaceOnce(s, /(data-imageurl =)"[^"]*"/, '$1"@@itemImage@@"', 'purchase picture');
   s = replaceOnce(s, /(<div class="border-bottom item-name-container">\s*<h2>)[^<]*/, '$1@@itemName@@', 'item heading');
-  s = replaceOnce(s, /(<div class="section-content top-section)(">)/, '$1@@menuShown@@$2@@raw:menu@@', 'item menu');
+  s = replaceOnce(s, /(<div id="item-container"\s+class="page-content[^"]*)"/, '$1@@menuShown@@"', 'item menu space');
   s = replaceOnce(s, /<a href='[^']*\/users\/1\/profile\/' class='text-name'>ROBLOX<\/a>/, '<a href="@@creatorUrl@@" class="text-name">@@creatorName@@</a>', 'creator link');
   s = replaceOnce(s, /data-url="\/thumbnail\/asset\?assetId=\d+&amp;/, 'data-url="@@thumbnailUrl@@&amp;', 'thumbnail address');
   s = s.replace(/data-3d-url="[^"]*"/g, 'data-3d-url="@@threeDeeUrl@@"').replace(/<img\s+class=''\s+src='[^']*'\s*\/>/g, '<img class="" src="@@itemImage@@"/>');
@@ -121,6 +121,10 @@ function itemContent(content, slots) {
     s = replaceOnce(s, /id="favorite-icon" class="icon-favorite "/, 'id="favorite-icon" class="icon-favorite @@favorited@@"', 'favorite state');
     s = replaceOnce(s, /initializeWithModelValues\(\d+, \d+, 7\)/, 'initializeWithModelValues(@@itemId@@, @@assetTypeId@@, 7)', 'recommendations');
   }
+  const top = s.indexOf('<div class="section-content top-section');
+  if (top < 0) throw new Error('pattern not found: item menu');
+  const bottom = elementEnd(s, top) - '</div>'.length;
+  s = `${s.slice(0, bottom)}@@raw:menu@@${s.slice(bottom)}`;
   const parts = s.indexOf('<div class="bundle-items">');
   if (parts >= 0) {
     slots.part = '<li class="list-item item-card"> <div class="item-card-container"> <a href="@@itemUrl@@" class="item-card-link"> <div class="item-card-thumb-container"> <img src="@@itemImage@@" alt="@@itemName@@" class="item-card-thumb"/> </div> <div class="text-overflow item-card-name">@@itemName@@</div> </a> <div class="text-overflow item-card-creator"> <span class="xsmall text-label">@@typeName@@</span> </div> </div> </li>';
@@ -130,7 +134,24 @@ function itemContent(content, slots) {
   return s;
 }
 
+function limitedContent(content, slots) {
+  let s = itemContent(content, slots);
+  s = replaceOnce(s, /(data-is-limited-unique=)"true"/, '$1"@@isUnique@@"', 'limited kind');
+  s = replaceOnce(s, /(data-lowest-private-sale-userasset-id=)"\d+"/, '$1"@@bestAssetId@@"', 'lowest sale');
+  s = replaceOnce(s, /(data-user-bc=)"0"/, '$1"@@membership@@"', 'membership');
+  s = replaceOnce(s, /(data-original-title=)"Serialized limited release, resellable\."/, '$1"@@restriction@@"', 'limited tooltip');
+  s = replaceOnce(s, /icon-limited-unique-label/, 'icon-@@restrictionTag@@-label', 'limited label');
+  const attributes = s.indexOf('<div class="text-label field-label">Attributes</div>');
+  const row = s.lastIndexOf('<div class="clearfix item-field-container">', attributes);
+  s = `${s.slice(0, row)}${s.slice(elementEnd(s, row))}`;
+  s = replaceOnce(s, /<a class="text-name item-genre" href="[^"]*">[^<]*<\/a>/, '<a class="text-name item-genre" href="https://www.roblox.com/all-catalog"> All </a>', 'genre');
+  const tabs = s.indexOf('<div class="rbx-tabs-horizontal resale-pricechart-tabs">');
+  if (tabs < 0) throw new Error('pattern not found: price chart');
+  return s;
+}
+
 const APP_PAGES = {
+  itemgear: { content: limitedContent },
   profile: { content: profileContent },
   item: { content: itemContent },
   bundle: { content: itemContent },

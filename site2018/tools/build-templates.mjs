@@ -276,6 +276,14 @@ async function gamesPage() {
   return { title: 'Games', pageName: 'Games', pageCss: css[0], pageScripts: scripts[0], pageEndpoints: '', content: s };
 }
 
+async function itemMenu() {
+  const bundle = await readFile(path.join(vendor, 'cdn', 'js.rbxcdn.com', '2484d1243d25e102f322f68b099faa5f.js.gzip'), 'utf8');
+  const start = bundle.indexOf('var Roblox', bundle.indexOf(';// Item/ContextMenu.js'));
+  const end = bundle.indexOf('\n;// ', start);
+  if (start < 0 || end < start) throw new Error('the item menu script was not found');
+  return `<script>${bundle.slice(start, end).trim()}</script>`;
+}
+
 async function main() {
   await mkdir(path.join(out, 'pages'), { recursive: true });
   const { bundles, templates, angular, strings, pageBundles } = await pageTemplateBundles();
@@ -361,6 +369,7 @@ async function main() {
 
   await writeFile(path.join(out, 'shell.html'), shellOut);
   await writeFile(path.join(out, 'base-css.html'), baseCss);
+  await writeFile(path.join(out, 'item-menu.html'), await itemMenu());
   delete homeSlots.returnUrl;
   await writeFile(path.join(out, 'pages', 'home.json'), JSON.stringify({ ...homeSlots, content: homeOut }, null, 2));
   for (const [id, page] of Object.entries(others)) await writeFile(path.join(out, 'pages', `${id}.json`), JSON.stringify(page, null, 2));

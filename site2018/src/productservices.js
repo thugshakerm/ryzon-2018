@@ -12,7 +12,7 @@ export function createProductServices({ products, shop, places, json, text, deni
   const info = (o) => ({
     TargetId: o.id, ProductType: 'User Product', AssetId: o.id, ProductId: o.productId ?? 0, Name: o.name, Description: o.description ?? '', AssetTypeId: o.type,
     Creator: { Id: o.creatorId, Name: o.creatorName, CreatorType: 'User', CreatorTargetId: o.creatorId }, IconImageAssetId: o.icon ?? 0, Created: o.created ?? CREATED, Updated: o.updated ?? CREATED,
-    PriceInRobux: o.free ? 0 : null, PriceInTickets: null, Sales: o.sales ?? 0, IsNew: false, IsForSale: Boolean(o.free), IsPublicDomain: Boolean(o.free), IsLimited: false, IsLimitedUnique: false, Remaining: null, MinimumMembershipLevel: 0, ContentRatingTypeId: 0,
+    PriceInRobux: o.free ? o.price ?? 0 : null, PriceInTickets: null, Sales: o.sales ?? 0, IsNew: false, IsForSale: Boolean(o.free), IsPublicDomain: Boolean(o.free && !o.price), IsLimited: Boolean(o.limited && !o.unique), IsLimitedUnique: Boolean(o.limited && o.unique), Remaining: o.limited && o.free ? o.remaining : null, MinimumMembershipLevel: 0, ContentRatingTypeId: 0,
   });
   const ofProduct = (p) => info({
     ...p, productId: p.kind === 'pass' ? p.id : 0, icon: products.picture(p.id) ? p.id : 0, created: stamp(p.created), updated: stamp(p.updated), sales: products.stats(p.id).total, free: p.kind === 'pass' && p.active,
@@ -24,7 +24,7 @@ export function createProductServices({ products, shop, places, json, text, deni
     const place = placeInfo(places, id);
     if (place) return info({ id, name: place.name, description: place.description, type: 9, creatorId: place.creatorId, creatorName: place.creatorName });
     const item = await shop.find(id);
-    return item ? info({ id, productId: id, name: item.name, description: item.description, type: item.type, creatorId: 1, creatorName: 'ROBLOX', icon: 0, free: !item.offSale }) : null;
+    return item ? info({ id, productId: id, name: item.name, description: item.description, type: item.type, creatorId: 1, creatorName: 'ROBLOX', icon: 0, free: !item.offSale && (!item.limited || item.onSale), price: item.price, limited: item.limited, unique: item.unique, remaining: item.remaining, sales: item.sold }) : null;
   }
 
   function badge(b) {
@@ -53,11 +53,14 @@ export function createProductServices({ products, shop, places, json, text, deni
     const price = Number(fields.get('purchaseprice') ?? param(url, 'purchasePrice') ?? 0);
     const product = products.find(id, 'pass');
     const item = product ? null : await shop.find(id);
-    if (!(product ? product.active : item && !item.offSale)) return json(res, 200, { success: false, status: 'NotForSale' });
-    if (price !== 0) return json(res, 200, { success: false, status: 'PriceMismatch' });
+    if (!(product ? product.active : item && !item.offSale && (!item.limited || item.onSale))) return json(res, 200, { success: false, status: 'NotForSale' });
+    if (price !== (item?.price ?? 0)) return json(res, 200, { success: false, status: 'PriceMismatch' });
     if (owns(user.id, id)) return json(res, 200, { success: false, status: 'AlreadyOwned' });
     if (product) products.give(user.id, id);
-    else shop.give(user.id, id);
+    else {
+      const answer = shop.buy(user.id, item, price);
+      if (answer.error) return json(res, 200, { success: false, status: answer.shortfall ? 'InsufficientFunds' : 'Error' });
+    }
     return json(res, 200, { success: true, status: 'Bought', receipt: '' });
   }
 

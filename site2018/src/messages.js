@@ -46,6 +46,7 @@ export function createMessages({ db, now }) {
     unread: (userId) => q.unread.get(userId).n,
     mark: (userId, ids, on) => each(ids, (id) => q.read.run(on ? 1 : 0, id, userId)),
     archive: (userId, ids, on) => each(ids, (id) => q.archive.run(on ? 1 : 0, id, userId)),
+    notify: (from, to, subject, body) => q.send.run(from, to, subject, body, now()),
     send(userId, { to, subject, body, allowed = () => true }) {
       const title = String(subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 256);
       const text = String(body ?? '').trim();

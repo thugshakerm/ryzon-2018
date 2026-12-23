@@ -64,12 +64,30 @@ Every icon sprite referenced by the April 2018 base stylesheet (`leanbase___44d3
 | `src/groups.js`, `grouppages.js` | groups, ranks, wall, join requests |
 | `src/products.js`, `productpages.js`, `productservices.js` | badges and game passes: storage, pages, in-game calls |
 | `src/creator.js` | Develop, places and uploads |
-| `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings, money and documents |
+| `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings and documents |
+| `src/economy.js`, `market.js`, `trading.js` | Robux, limiteds, resales, trades, the catalog and the Money and trade endpoints |
 | `src/reports.js` | abuse reports from the site and from inside games |
 
-Everything in the catalog, every badge and every pass is free: accounts have no Robux and no real money is handled.
+Badges and passes are free. Catalog items cost Robux, which can only be earned on the site: no real money is handled.
 
 `npm run reports` prints the latest abuse reports (`npm run reports -- 200` for more). In-game ones include the chat log the RCC sends.
+
+## Economy and trading
+
+- `reference/limiteds.json` (`tools/limiteds.mjs`) lists 1,779 real limiteds made before 2019, and `reference/prices.json` (`tools/prices.mjs`) the prices of the other catalog items. A limited whose original price Roblox no longer publishes sells at its recent average price.
+- A limited is sold until its stock runs out, then only by resellers. Resales pay the seller 70% after a hold, and move the recent average price by a tenth of the difference.
+- Trades take up to 4 items a side, plus Robux worth at most half of the items offered with it. Robux in a trade lose 30%. Offers expire after 4 days, and both players need Builders Club. The items are checked again when a trade is accepted.
+- An item that costs Robux or is limited can only be worn by someone who owns it.
+- The Money page, the Trade Request dialog, the item page and its scripts are Roblox's. The trade window (`src/pages/trade.*`) was never captured: its stylesheet, button art and item cards are Roblox's, the markup and script are rebuilt from them.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `STARTING_ROBUX` | 0 | Robux given to a new account |
+| `DEFAULT_MEMBERSHIP` | 1 | 0 none, 1 Builders Club, 2 Turbo, 3 Outrageous |
+| `LIMITED_STOCK_SCALE` | 0.01 | share of Roblox's real stock, at least 3 copies |
+| `SALE_PENDING_MINUTES` | 3 | how long a sale is held |
+
+The stock scale is only read when a limited is first added to the database. `node tools/economy.mjs` gives Robux and memberships, changes a limited's price and stock, and releases new ones.
 
 ## Pictures and 3D
 

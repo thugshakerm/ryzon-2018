@@ -7,6 +7,7 @@ export function openDb(file) {
   const db = new DatabaseSync(file);
   db.exec(`
     PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 5000;
     CREATE TABLE IF NOT EXISTS users (
       id            INTEGER PRIMARY KEY,
       username      TEXT    NOT NULL UNIQUE COLLATE NOCASE,

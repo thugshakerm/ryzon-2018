@@ -2,7 +2,9 @@ import path from 'node:path';
 import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
+import { createEconomy } from './economy.js';
 import { createMarket } from './market.js';
+import { createTrading } from './trading.js';
 import { createProductPages, productUrl } from './productpages.js';
 import { createRealPages } from './realpages.js';
 import { createImageLists } from './imagelists.js';
@@ -31,7 +33,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token, info, groups, sendFile }) {
+export function createPages({ reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -244,18 +246,25 @@ export function createPages({ reports, products, db, now, templates, site, confi
 
   const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
   const common = { page: extraPage, json, html, csrfOk, form, version };
-  const market = createMarket({ db, now, wardrobe });
   const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b) });
+  const economy = createEconomy({ db, now, limiteds, ...config.economy, trading: { allowed: settings.canTrade, quality: (id) => settings.choice(id, 'trade-value') } });
+  const market = createMarket({ db, now, wardrobe, prices, economy });
+  avatars.restrict((userId, item) => {
+    const known = market.find(item.kind ?? 'asset', item.id);
+    if (!known || (!known.limited && !known.price) || market.owns(userId, known)) return true;
+    return known.kind === 'asset' && market.inventory(userId).some((i) => i.items?.includes(known.id));
+  });
   const groupPages = createGroupPages({ ...common, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
-  const real = createRealPages({ ...common, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
+  const real = createRealPages({ ...common, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
   const shop = {
     find: (id) => real.lookup('asset', id),
     owns: (userId, id) => market.owns(userId, { kind: 'asset', id }),
-    give: (userId, id) => market.add(userId, { kind: 'asset', id }),
+    buy: (userId, item, price) => market.buy(userId, item, price),
   };
   const productPages = createProductPages({ ...common, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
-  const infoPages = createInfoPages({ ...common, market, templates, redirect, www, config });
+  const infoPages = createInfoPages({ ...common, templates, redirect, config });
+  const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, image, templates, user: (id) => q.user.get(id) });
   const subject = (kind, id) => {
     if (kind === 'userprofile' || kind === 'user') {
       const u = q.user.get(id);
@@ -272,6 +281,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
     return item && { name: item.name, url: products.find(id) ? productUrl(www, item) : `${www}/catalog/${id}` };
   };
   const extras = [
+    trading.handle,
     groupPages.handle,
     infoPages,
     createReportPages({ ...common, reports, subject }),
@@ -300,7 +310,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
       },
     },
   });
-  const MEMBER_PATHS = /^\/(abusereport\/|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
@@ -448,5 +458,5 @@ export function createPages({ reports, products, db, now, templates, site, confi
     return false;
   }
 
-  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop };
+  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy };
 }

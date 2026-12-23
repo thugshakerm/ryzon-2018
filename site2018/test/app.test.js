@@ -75,7 +75,16 @@ test('signs up, reaches home, logs in and connects to realtime', { skip: !ready 
     assert.match(home.body, /leanbase___49aad29dafc0d6c6966d24e041dc3b82_m\.css/);
 
     const nav = JSON.parse((await request(port, `www.${DOMAIN}`, '/navigation/userData', { headers: { Cookie: session } })).body);
-    assert.equal(nav.CurrencyBalancesDisplay.RobuxText, '0');
+    assert.equal(nav.CurrencyBalancesDisplay.RobuxText, '115');
+
+    const me = JSON.parse(signup.body).userId;
+    const pages = ['/home', '/games', '/games/1/x', `/users/${me}/profile`, `/users/${me}/friends`, `/users/${me}/inventory`, `/users/${me}/favorites`, '/my/avatar', '/my/messages', '/my/account', '/my/money.aspx', '/my/groups', '/catalog', '/catalog/1028720', '/develop', '/upgrades/robux', '/premium/membership', '/info/roblox-badges', '/search/users', '/search/groups', '/info/terms', '/info/privacy'];
+    for (const address of pages) {
+      const seen = await request(port, `www.${DOMAIN}`, address, { headers: { Cookie: session } });
+      assert.ok(seen.status < 500, `${address} answered ${seen.status}`);
+      assert.doesNotMatch(seen.body, /@@(raw:)?\w+@@/, address);
+    }
+    assert.match((await request(port, `www.${DOMAIN}`, '/my/money.aspx', { headers: { Cookie: session } })).body, new RegExp(`UserID="${me}"`));
 
     const bad = await withCsrf(port, `auth.${DOMAIN}`, '/v1/login', {
       method: 'POST',

@@ -48,7 +48,7 @@ test('game servers award badges and read ownership, prices and places', async ()
   const out = (res, status, body) => ({ status, body });
   const services = createProductServices({
     products, places: dir, json: out, text: out, denied: () => ({ status: 403 }), csrfOk: () => true, session: () => ({ user }), fromServer: (req) => Boolean(req.server), readBody: async (req) => req.form ?? '',
-    shop: { find: async (id) => (id === 10 ? { id, name: 'Cap', type: 8 } : id === 11 ? { id, name: 'Old Cap', type: 8, offSale: true } : null), owns: (u, id) => held.has(`${u}:${id}`), give: (u, id) => held.add(`${u}:${id}`) },
+    shop: { find: async (id) => (id === 10 ? { id, name: 'Cap', type: 8 } : id === 11 ? { id, name: 'Old Cap', type: 8, offSale: true } : null), owns: (u, id) => held.has(`${u}:${id}`), buy: (u, item) => (held.add(`${u}:${item.id}`), { price: 0 }) },
     param: (url, name) => new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v])).get(name.toLowerCase()) ?? null,
     integer: (v, or) => (v === null || v === '' || !Number.isSafeInteger(Number(v)) ? or : Number(v)),
     userById: { get: (id) => (id === 7 || id === 8 ? { id, username: `user_${id}` } : undefined) },

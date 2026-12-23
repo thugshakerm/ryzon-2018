@@ -1,3 +1,4 @@
+import { MEMBERSHIPS } from './economy.js';
 import { createJoinKeys } from './joinkeys.js';
 import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
@@ -30,7 +31,10 @@ const JQUERY_FALLBACKS = {
 };
 const SESSION_COOKIE = '.ROBLOSECURITY';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
+const reference = (name) => JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', `${name}.json`), 'utf8'));
+const WARDROBE = reference('wardrobe');
+const LIMITEDS = reference('limiteds');
+const PRICES = reference('prices');
 const TOOLTIP = (body) => `<div class="tooltip {{placement}}" ng-class="{ in: isOpen(), fade: animation() }"><div class="tooltip-arrow"></div><div class="tooltip-inner" ${body}></div></div>`;
 const VIEW_TEMPLATES = {
   '/viewapp/common/template/tooltip/tooltip-popup.html': TOOLTIP('ng-bind="content"'),
@@ -38,7 +42,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'nav.css', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'nav.css', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -287,7 +291,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         RobuxText: robuxText(user.robux),
         RobuxMessage: `${Number(user.robux).toLocaleString('en-US')} ROBUX`,
       },
-      TradeUserDataModel: countModel('/My/Money.aspx#/#TradeItems_tab', 0),
+      TradeUserDataModel: countModel('/My/Money.aspx#/#TradeItems_tab', pages.economy.inbound(user.id)),
     };
   }
 
@@ -509,9 +513,14 @@ export function createApp({ db, config, now = () => Date.now() }) {
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
       return redirect(res, `/webclient/web/play.html?placeId=${placeId}`);
     }
-    if (user) games.touch(user.id);
+    if (user) {
+      games.touch(user.id);
+      pages.economy.visit(user.id);
+      user.robux = pages.economy.balance(user.id);
+    }
     if (await pages.handle(req, res, url, user)) return;
     if (req.method === 'GET' || req.method === 'HEAD') {
+      if (p.startsWith('/images/')) return cdnHost(req, res, 'static', p);
       const lib = JQUERY_FALLBACKS[p];
       if (lib) return sendFile(res, path.join(config.vendorDir, 'cdn', 'ajax.aspnetcdn.com', ...lib.split('/')), { type: TYPES['.js'], maxAge: 31536000 });
       if (p === '/') {
@@ -844,7 +853,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         VideoInfo: '',
         CreatorId: 1,
         CreatorTypeEnum: 'User',
-        MembershipType: 'None',
+        MembershipType: MEMBERSHIPS[pages.economy.membershipOf(user.id)].name,
         AccountAge: 365,
         CookieStoreFirstTimePlayKey: 'rbx_evt_ftp',
         CookieStoreFiveMinutePlayKey: 'rbx_evt_fmp',
@@ -897,12 +906,13 @@ export function createApp({ db, config, now = () => Date.now() }) {
     isPlace: (id) => Boolean(placeInfo(places, id)),
     userExists: (id) => Boolean(userExists.get(id)),
   });
-  const gameServices = createGameServices({ products, shop: { find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), give: (userId, id) => pages.shop.give(userId, id) }, db, site, config, now, readBody: body, json, session, csrfOk });
+  const gameServices = createGameServices({ products, shop: { find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk });
   const messages = createMessages({ db, now });
   const groups = createGroups({ db, now, dir: config.emblemDir });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
-  const pages = createPages({ reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
+  const pages = createPages({ reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, token: (req) => session(req).token, info: catalogInfo });
+  setInterval(() => pages.economy.settle(), 10000).unref();
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {
