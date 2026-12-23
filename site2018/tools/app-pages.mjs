@@ -3,12 +3,12 @@ import { groupContent } from './group-page.mjs';
 import { badgesContent, documentContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
-const AD_BLOCK = /<div id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right))"?[ >]/;
+const AD_BLOCK = /<div (?:class="?[\w -]*"? )?id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right)|GamePageAdDiv)"?[ >]/;
 const RECAPTCHA = /<script\b[^>]*recaptcha[^>]*>\s*<\/script>/g;
 const BUNDLE = /<script\b[^>]*src=["']?https:\/\/js\.rbxcdn\.com\/([0-9a-f]{32})\.js(\.gzip)?["']?[^>]*>\s*<\/script>/g;
 const PAGE_CSS = /https:\/\/static\.rbxcdn\.com\/css\/(?:page|MainCSS)___[0-9a-f]{32}_m\.css\/fetch/g;
 
-function withoutAds(html) {
+export function withoutAds(html) {
   let s = html;
   for (let m = AD_BLOCK.exec(s); m; m = AD_BLOCK.exec(s)) s = s.slice(0, m.index) + s.slice(elementEnd(s, m.index));
   return s;

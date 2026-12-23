@@ -1,0 +1,13 @@
+.rbx-left-col { background-color: #fff; }
+.rbx-left-col li { line-height: 1.42857; }
+.rbx-left-col li a:not(.btn-secondary-md), .rbx-left-col li a:not(.btn-secondary-md):hover { color: #191919; text-decoration: none; }
+@media (min-width: 1145px) {
+  .rbx-header .rbx-nav-collapse { display: none; }
+  .rbx-header .rbx-navbar-header { max-width: 120px; }
+  .rbx-header .icon-logo { display: block; }
+  .rbx-header .icon-logo-r { display: none; }
+  .rbx-left-col, .rbx-left-col .rbx-scrollbar { width: 175px; }
+}
+@media (min-width: 1145px) and (max-width: 1687px) {
+  .container-main, .container-footer { padding-left: 187px; }
+}

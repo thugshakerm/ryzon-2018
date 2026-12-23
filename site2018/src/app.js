@@ -36,7 +36,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'nav.css', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -386,7 +386,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       pageName: page.pageName,
       canonical: page.canonical,
       baseCss: page.pageCss.includes('/MainCSS___') ? '<style>.container-main{padding-top:52px}</style>' : templates.baseCss,
-      pageCss: page.pageCss,
+      pageCss: `${page.pageCss}<link rel=stylesheet href=/pages/nav.css?v=${PAGE_VERSION}>`,
       pageEndpoints: page.pageEndpoints,
       pageTemplates: page.pageTemplates,
       pageScripts: page.pageScripts,

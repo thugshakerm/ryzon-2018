@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cdnFile } from './fetch.mjs';
-import { APP_PAGE_IDS, appPages } from './app-pages.mjs';
+import { APP_PAGE_IDS, appPages, withoutAds } from './app-pages.mjs';
 import { contentRange, firstDifference, replaceOnce } from './html.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -273,7 +273,7 @@ async function gamesPage() {
   const css = html.match(/<link\b[^>]*href=https:\/\/static\.rbxcdn\.com\/css\/page___[0-9a-f]{32}_m\.css\/fetch>/g);
   const scripts = html.match(/<script\b[^>]*src=https:\/\/js\.rbxcdn\.com\/b2f3eb65c6[0-9a-f]{22}\.js\.gzip><\/script>/g);
   if (css?.length !== 1 || scripts?.length !== 1) throw new Error('games page bundles not found');
-  return { title: 'Games', pageName: 'Games', pageCss: css[0], pageScripts: scripts[0], pageTemplates: '', pageEndpoints: '', content: s };
+  return { title: 'Games', pageName: 'Games', pageCss: css[0], pageScripts: scripts[0], pageEndpoints: '', content: s };
 }
 
 async function main() {
@@ -309,7 +309,8 @@ async function main() {
   const leanbaseLinks = shell.match(new RegExp(SHELL_LEANBASE.from, 'g')) ?? [];
   if (leanbaseLinks.length !== 1) throw new Error(`expected one leanbase stylesheet in the shell, found ${leanbaseLinks.length}`);
   let baseCss = '';
-  const shellOut = tokenizeUser(replaceOnce(shell, /<link rel=stylesheet href=[^>]*leanbase___[0-9a-f]{32}_m\.css[^>]*>/, (link) => {
+  const undated = replaceOnce(shell, /<li class="font-bold small">Events(?:<li class=rbx-nav-sponsor[^>]*>\s*<a [^>]*>\s*<img [^>]*>\s*<\/a>)+/, '', 'sidebar events');
+  const shellOut = tokenizeUser(replaceOnce(undated, /<link rel=stylesheet href=[^>]*leanbase___[0-9a-f]{32}_m\.css[^>]*>/, (link) => {
     baseCss = link.replace(SHELL_LEANBASE.from, SHELL_LEANBASE.to);
     return '@@raw:baseCss@@';
   }, 'base stylesheet'), user);
@@ -317,7 +318,7 @@ async function main() {
 
   const home = pages.home;
   const homeSlots = { ...home.slots };
-  const homeOut = tokenizeUser(homeContent(home.content, homeSlots), user);
+  const homeOut = withoutAds(tokenizeUser(homeContent(home.content, homeSlots), user));
   homeSlots.friendItem = tokenizeUser(homeSlots.friendItem, user);
   for (const [k, v] of Object.entries(homeSlots)) {
     for (const p of personalDataLeft(String(v), user)) problems.push(`home ${k}: ${p}`);
@@ -329,6 +330,7 @@ async function main() {
     friends: { ...pages.friends.slots, headMeta: '', headAppLinks: '', canonical: '', returnUrl: '', content: tokenizeUser(friendsContent(pages.friends.content), user) },
     games: await gamesPage(),
   };
+  for (const page of Object.values(others)) page.content = withoutAds(page.content);
   for (const [id, page] of Object.entries(others)) {
     page.pageEndpoints = tokenizeUser(page.pageEndpoints, user);
     for (const [k, v] of Object.entries(page)) {
