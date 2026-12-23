@@ -1,6 +1,7 @@
 import bisect
 import json
 import os
+import re
 import struct
 import sys
 from collections import Counter
@@ -27,7 +28,7 @@ class Unsupported(Exception):
 
 
 class Op:
-    __slots__ = ('kind', 'reg', 'imm', 'base', 'index', 'disp', 'lshift', 'sub', 'stype', 'sval', 'sreg', 'vidx', 'fp')
+    __slots__ = ('kind', 'reg', 'imm', 'base', 'index', 'disp', 'lshift', 'sub', 'stype', 'sval', 'sreg', 'vidx', 'fp', 'wide')
 
     def __init__(self, ins, o):
         self.kind = None
@@ -39,12 +40,15 @@ class Op:
         self.sreg = ins.reg_name(o.shift.value) if o.shift.type in SHIFT_REG else None
         self.vidx = o.vector_index
         self.fp = None
+        self.wide = 0
         if o.type == A.ARM_OP_REG:
             self.kind = 'r'
             self.reg = ins.reg_name(o.reg)
         elif o.type == A.ARM_OP_IMM:
             self.kind = 'i'
             self.imm = o.imm & 0xffffffff
+            wide = re.search(r'#(0x[0-9a-f]+)$', ins.op_str)
+            self.wide = int(wide.group(1), 16) if wide else o.imm & 0xffffffffffffffff
         elif o.type == A.ARM_OP_MEM:
             self.kind = 'm'
             self.base = ins.reg_name(o.mem.base) if o.mem.base else None

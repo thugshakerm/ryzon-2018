@@ -67,11 +67,20 @@ int main(int argc, char **argv) {
         if (fread(c.r, 4, 16, stdin) != 16) return 1;
         if (fread(c.x.b, 1, 256, stdin) != 256) return 1;
         if (fread(rt_membase + region, 1, rlen, stdin) != rlen) return 1;
+#ifdef RBX18_FLAGS
+        c.n = hdr[3] >> 3 & 1;
+        c.z = hdr[3] >> 2 & 1;
+        c.c = hdr[3] >> 1 & 1;
+        c.v = hdr[3] & 1;
+#endif
         GuestFn f = 0;
         for (uint32_t i = 0; i < test_count; i++) if (test_fns[i].addr == fn) f = test_fns[i].fn;
         trapped = 0;
         if (f) f(&c); else trapped = 9;
         uint32_t st = (uint32_t)trapped;
+#ifdef RBX18_FLAGS
+        st |= (c.n & 1) << 11 | (c.z & 1) << 10 | (c.c & 1) << 9 | (c.v & 1) << 8 | c.fpscr >> 28 << 12;
+#endif
         fwrite(&st, 4, 1, stdout);
         fwrite(c.r, 4, 16, stdout);
         fwrite(c.x.b, 1, 256, stdout);

@@ -81,6 +81,10 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 `/webclient/web/config` gives the page the place, the player, the base and API URLs, the relay URL and a game session cookie for the engine. Content files are read on demand with synchronous requests from the workers (`out/content.json` lists them).
 
+## Checking the recompiler
+
+`python3 test/insntest.py ['<mnemonic regex>'] [encodings per shape] [cases]` finds every distinct instruction shape in the engine, translates each one alone and compares registers, flags, vector registers and memory with the Unicorn emulator. The remaining differences are data decoded as code (`vmul.p8`, `vld4` with wrapped registers, unpredictable `ldrd`) and `adr`, whose result depends on where the test puts it.
+
 ## Status
 
 - Working against the 2018 RCC: joining, movement, camera, jump, chat with bubbles, the game menu, several players in one server, and the touch controls.

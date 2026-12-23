@@ -35,7 +35,75 @@ static int64_t sat(int64_t v, int es, int sgn) {
     return v > mx ? mx : v < 0 ? 0 : v;
 }
 
-static float rsqrt_est(float x) { return 1.0f / __builtin_sqrtf(x); }
+static int64_t umax(int es) { return es == 8 ? -1 : (int64_t)((1ull << (es * 8)) - 1); }
+
+static int64_t smax(int es) { return (int64_t)(~0ull >> (65 - es * 8)); }
+
+static int64_t satu(uint64_t v, int es) { return v > (uint64_t)umax(es) ? umax(es) : (int64_t)v; }
+
+static int64_t shr(int64_t x, int k, int sgn, int rnd) {
+    if (k <= 0) return x;
+    if (k >= 64) {
+        if (sgn) return rnd ? 0 : x < 0 ? -1 : 0;
+        return rnd && k == 64 ? (int64_t)((uint64_t)x >> 63) : 0;
+    }
+    int64_t r = sgn ? x >> k : (int64_t)((uint64_t)x >> k);
+    if (rnd) r = (int64_t)((uint64_t)r + (((uint64_t)x >> (k - 1)) & 1));
+    return r;
+}
+
+static int64_t qshl(int64_t x, int s, int es, int sgn) {
+    int bits = es * 8;
+    if (x == 0) return 0;
+    if (!sgn) {
+        if (s >= bits || (s && (uint64_t)x >> (bits - s))) return umax(es);
+        return (int64_t)((uint64_t)x << s);
+    }
+    int64_t mx = smax(es);
+    if (s >= bits || (x > 0 ? x > mx >> s : x < (-mx - 1) >> s)) return x > 0 ? mx : -mx - 1;
+    return (int64_t)((uint64_t)x << s);
+}
+
+static int64_t qaddsub(int64_t x, int64_t y, int es, int sgn, int sub) {
+    if (es < 8) return sat(sub ? x - y : x + y, es, sgn);
+    if (sgn) {
+        int64_t r;
+        if (sub ? __builtin_sub_overflow(x, y, &r) : __builtin_add_overflow(x, y, &r)) return x < 0 ? -smax(8) - 1 : smax(8);
+        return r;
+    }
+    uint64_t a = (uint64_t)x, b = (uint64_t)y;
+    if (sub) return a < b ? 0 : (int64_t)(a - b);
+    return a + b < a ? -1 : (int64_t)(a + b);
+}
+
+static uint32_t recip_step(double a) {
+    double r = 512.0 / ((double)(int)(a * 512.0) + 0.5);
+    return (uint32_t)(256.0 * r + 0.5);
+}
+
+static uint32_t rsqrt_step(double a) {
+    double q = a < 0.5 ? ((double)(int)(a * 512.0) + 0.5) / 512.0 : ((double)(int)(a * 256.0) + 0.5) / 256.0;
+    return (uint32_t)(256.0 / __builtin_sqrt(q) + 0.5);
+}
+
+static uint32_t recpe32(uint32_t x) {
+    uint32_t sign = x & 0x80000000u, exp = (x >> 23) & 0xff, man = x & 0x7fffff;
+    if (exp == 255) return man ? 0x7fc00000u : sign;
+    if (exp == 0) return sign | 0x7f800000u;
+    if (exp >= 253) return sign;
+    uint32_t s = recip_step((double)(0x800000u | man) / 16777216.0);
+    return sign | (253 - exp) << 23 | (s & 0xff) << 15;
+}
+
+static uint32_t rsqrte32(uint32_t x) {
+    uint32_t exp = (x >> 23) & 0xff, man = x & 0x7fffff;
+    if (exp == 255 && man) return 0x7fc00000u;
+    if (exp == 0) return (x & 0x80000000u) | 0x7f800000u;
+    if (x >> 31) return 0x7fc00000u;
+    if (exp == 255) return 0;
+    uint32_t s = rsqrt_step((double)(0x800000u | man) / (exp & 1 ? 33554432.0 : 16777216.0));
+    return ((380 - exp) / 2) << 23 | (s & 0xff) << 15;
+}
 
 void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int scalar, int nbytes) {
     uint8_t a[16], b[16], dst[16], out[32];
@@ -156,8 +224,8 @@ void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int sc
                 case NV_RHADD: r = (x + y + 1) >> 1; break;
                 case NV_HADD: r = (x + y) >> 1; break;
                 case NV_HSUB: r = (x - y) >> 1; break;
-                case NV_QADD: r = sat(x + y, es, sgn); break;
-                case NV_QSUB: r = sat(x - y, es, sgn); break;
+                case NV_QADD: r = qaddsub(x, y, es, sgn, 0); break;
+                case NV_QSUB: r = qaddsub(x, y, es, sgn, 1); break;
                 case NV_ABD: r = x > y ? x - y : y - x; break;
                 case NV_ABA: r = z + (x > y ? x - y : y - x); break;
                 case NV_SHLR:
@@ -165,13 +233,11 @@ void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int sc
                 case NV_QSHLR:
                 case NV_QRSHLR: {
                     int s = (int)(int8_t)get(b + i * es, es, 0);
-                    if (s >= 0) r = s >= 64 ? 0 : x << s;
-                    else {
-                        int k = -s;
-                        int64_t add = (op == NV_RSHLR || op == NV_QRSHLR) && k <= 64 ? ((int64_t)1 << (k - 1)) : 0;
-                        r = k >= 64 ? (sgn && x < 0 ? -1 : 0) : (x + add) >> k;
-                    }
-                    if (op == NV_QSHLR || op == NV_QRSHLR) r = sat(r, es, sgn);
+                    int rnd = op == NV_RSHLR || op == NV_QRSHLR;
+                    int q = op == NV_QSHLR || op == NV_QRSHLR;
+                    if (s < 0) r = shr(x, -s, sgn, rnd);
+                    else if (q) r = qshl(x, s, es, sgn);
+                    else r = s >= 64 ? 0 : (int64_t)((uint64_t)x << s);
                     break;
                 }
                 default: rt_fatal("nv3 int op %d\n", op);
@@ -202,10 +268,10 @@ void nv2(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) 
     case NV_MOVN:
     case NV_QMOVN:
     case NV_QMOVUN: {
-        int ne = es;
+        int ne = es / 2;
         for (int i = 0; i < dbytes / ne; i++) {
-            int64_t v = get(a + i * ne * 2, ne * 2, sgn || op == NV_QMOVUN);
-            if (op == NV_QMOVN) v = sat(v, ne, sgn);
+            int64_t v = get(a + i * es, es, sgn || op == NV_QMOVUN);
+            if (op == NV_QMOVN) v = sgn ? sat(v, ne, 1) : satu((uint64_t)v, ne);
             if (op == NV_QMOVUN) v = sat(v, ne, 0);
             put(out + i * ne, ne, v);
         }
@@ -267,8 +333,8 @@ void nv2(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) 
                 switch (op) {
                 case NV_ABS: r = __builtin_fabsf(x); break;
                 case NV_NEG: r = -x; break;
-                case NV_RECPE: r = 1.0f / x; break;
-                case NV_RSQRTE: r = rsqrt_est(x); break;
+                case NV_RECPE: put(out + i * 4, 4, recpe32((uint32_t)get(a + i * 4, 4, 0))); continue;
+                case NV_RSQRTE: put(out + i * 4, 4, rsqrte32((uint32_t)get(a + i * 4, 4, 0))); continue;
                 default: rt_fatal("nv2 float op %d\n", op);
                 }
                 putf(out + i * 4, r);
@@ -281,7 +347,8 @@ void nv2(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) 
                 case NV_QNEG: r = sat(-x, es, 1); break;
                 case NV_CNT: { uint64_t u = (uint64_t)get(a + i * es, es, 0); r = __builtin_popcountll(u); break; }
                 case NV_CLZ: { uint64_t u = (uint64_t)get(a + i * es, es, 0); r = u ? __builtin_clzll(u) - (64 - es * 8) : es * 8; break; }
-                case NV_RECPE: r = 0xffffffff; break;
+                case NV_RECPE: { uint32_t u = (uint32_t)x; r = u >> 31 ? (int64_t)recip_step((double)u / 4294967296.0) << 23 : 0xffffffff; break; }
+                case NV_RSQRTE: { uint32_t u = (uint32_t)x; r = u >> 30 ? (int64_t)rsqrt_step((double)u / 4294967296.0) << 23 : 0xffffffff; break; }
                 default: rt_fatal("nv2 int op %d\n", op);
                 }
                 put(out + i * es, es, r);
@@ -304,14 +371,14 @@ void nvs(Cpu *c, int op, char et, int es, int d, int m, int imm, int dbytes, int
         return;
     }
     if (op == NV_SHRN || op == NV_RSHRN || op == NV_QSHRN || op == NV_QSHRUN || op == NV_QRSHRN || op == NV_QRSHRUN) {
-        int ws = es * 2;
+        int ne = es / 2;
         int rnd = op == NV_RSHRN || op == NV_QRSHRN || op == NV_QRSHRUN;
-        for (int i = 0; i < dbytes / es; i++) {
-            int64_t v = get(a + i * ws, ws, sgn || op == NV_QSHRUN || op == NV_QRSHRUN);
-            v = (v + (rnd ? ((int64_t)1 << (imm - 1)) : 0)) >> imm;
-            if (op == NV_QSHRN || op == NV_QRSHRN) v = sat(v, es, sgn);
-            if (op == NV_QSHRUN || op == NV_QRSHRUN) v = sat(v, es, 0);
-            put(out + i * es, es, v);
+        int un = op == NV_QSHRUN || op == NV_QRSHRUN;
+        for (int i = 0; i < dbytes / ne; i++) {
+            int64_t v = shr(get(a + i * es, es, sgn || un), imm, sgn || un, rnd);
+            if (op == NV_QSHRN || op == NV_QRSHRN) v = sgn ? sat(v, ne, 1) : satu((uint64_t)v, ne);
+            if (un) v = sat(v, ne, 0);
+            put(out + i * ne, ne, v);
         }
         __builtin_memcpy(R8(c, d), out, (size_t)dbytes);
         return;
@@ -321,13 +388,13 @@ void nvs(Cpu *c, int op, char et, int es, int d, int m, int imm, int dbytes, int
         uint64_t ux = (uint64_t)get(a + i * es, es, 0), uz = (uint64_t)get(dd + i * es, es, 0);
         uint64_t mask = bits == 64 ? ~0ull : ((1ull << bits) - 1);
         switch (op) {
-        case NV_SHR: r = imm >= bits ? (sgn && x < 0 ? -1 : 0) : x >> imm; break;
-        case NV_RSHR: r = imm >= 64 ? 0 : (x + ((int64_t)1 << (imm - 1))) >> imm; break;
-        case NV_SRA: r = z + (imm >= bits ? (sgn && x < 0 ? -1 : 0) : x >> imm); break;
-        case NV_RSRA: r = z + ((x + ((int64_t)1 << (imm - 1))) >> imm); break;
+        case NV_SHR: r = shr(x, imm, sgn, 0); break;
+        case NV_RSHR: r = shr(x, imm, sgn, 1); break;
+        case NV_SRA: r = z + shr(x, imm, sgn, 0); break;
+        case NV_RSRA: r = z + shr(x, imm, sgn, 1); break;
         case NV_SHL: r = imm >= 64 ? 0 : (int64_t)(ux << imm); break;
-        case NV_QSHL: r = sat(x << imm, es, sgn); break;
-        case NV_QSHLU: r = sat(x << imm, es, 0); break;
+        case NV_QSHL: r = qshl(x, imm, es, sgn); break;
+        case NV_QSHLU: r = x < 0 ? 0 : qshl(x, imm, es, 0); break;
         case NV_SLI: { uint64_t mk = (mask << imm) & mask; r = (int64_t)((uz & ~mk) | ((ux << imm) & mk)); break; }
         case NV_SRI: { uint64_t mk = imm >= bits ? 0 : (mask >> imm); r = (int64_t)((uz & ~mk) | ((ux >> imm) & mk)); break; }
         default: rt_fatal("nvs op %d\n", op);

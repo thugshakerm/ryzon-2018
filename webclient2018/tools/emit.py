@@ -811,8 +811,7 @@ class FnEmitter:
             es = esize(self.ins) or 4
             v = o[1].imm
             if es == 8:
-                if 'i64' in dt:
-                    v = int(''.join('ff' if (o[1].imm >> i) & 1 else '00' for i in range(7, -1, -1)), 16) if o[1].imm < 256 else o[1].imm
+                v = o[1].wide
                 return [f'nv_dup_r64(c,{voff(o[0].reg)},{vbytes(o[0].reg)},0x{v:x}ull);']
             return [f'nv_dup_r(c,{voff(o[0].reg)},{vbytes(o[0].reg)},{es},{h(v)});']
         if sig == 'dr' and o[0].vidx >= 0:
