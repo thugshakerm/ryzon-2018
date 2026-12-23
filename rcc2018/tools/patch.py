@@ -15,6 +15,28 @@ CODE = (
     (bytes.fromhex('83ec14803d848e4201007412b001'), bytes.fromhex('83ec14803d848e4201009090b001')),
 )
 
+SCRIPTS = os.path.join(ROOT, 'vendor', 'RCCService', 'internalscripts', 'thumbnails')
+CLICK = 'return game:GetService("ThumbnailGenerator"):Click('
+CAMERAS = {
+    'Closeup.lua': '''if player.Character and player.Character:FindFirstChild("ThumbnailCamera") then
+	workspace.CurrentCamera = player.Character.ThumbnailCamera
+end
+''',
+    'Avatar_R15_Action.lua': '''if character then
+	local size = character:GetExtentsSize()
+	local center = character:GetModelCFrame().p
+	local camera = Instance.new("Camera", character)
+	camera.Name = "ThumbnailCamera"
+	camera.CameraType = Enum.CameraType.Scriptable
+	camera.FieldOfView = 30
+	local facing = (character.HumanoidRootPart.CFrame * CFrame.Angles(0, math.rad(-25), 0)).lookVector
+	local distance = math.max(size.x, size.y, size.z) * 0.62 / math.tan(math.rad(15)) + size.z / 2
+	camera.CoordinateFrame = CFrame.new(center + (facing + Vector3.new(0, 0.2, 0)).unit * distance, center)
+	workspace.CurrentCamera = camera
+end
+''',
+}
+
 
 def public_numbers(pem_path):
     out = subprocess.run(['openssl', 'pkey', '-in', pem_path, '-noout', '-text'], capture_output=True, text=True, check=True).stdout
@@ -45,6 +67,19 @@ def replace_code(data, old, new):
     data[at:at + len(old)] = new
 
 
+def set_cameras():
+    for name, camera in CAMERAS.items():
+        path = os.path.join(SCRIPTS, name)
+        with open(path, encoding='latin1', newline='') as f:
+            text = f.read()
+        if camera in text:
+            continue
+        if text.count(CLICK) != 1:
+            raise SystemExit(f'expected one render call in {name}')
+        with open(path, 'w', encoding='latin1', newline='') as f:
+            f.write(text.replace(CLICK, camera + CLICK))
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit('usage: patch.py <keys dir> <site domain>')
@@ -72,6 +107,7 @@ def main():
     for old, new in CODE:
         replace_code(data, old, new)
     open(EXE, 'wb').write(data)
+    set_cameras()
     print(f'RCCService.exe: {count} keys replaced, {domain.decode()} trusted')
 
 

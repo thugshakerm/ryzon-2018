@@ -22,6 +22,7 @@ export function loadFile(path) {
 
 export async function startRuntime({ module, memory, config, tid, getCanvas, onFrame }) {
   const lines = { 1: '', 2: '' };
+  config.onExit = (message) => postMessage({ op: 'leave', message: message ?? '' });
   const host = createEnv({
     memory,
     config,

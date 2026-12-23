@@ -10,6 +10,7 @@ import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken,
 import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
 import { loadRelayTls } from './relaytls.js';
+import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
@@ -618,14 +619,6 @@ export function createApp({ db, config, now = () => Date.now() }) {
     realtime.upgrade(req, socket, session(req).user, url);
   }
 
-  const THUMBNAIL_ROUTES = {
-    '/asset-thumbnail/json': '/images/webclient/placeholder.png',
-    '/avatar-thumbnail/json': '/images/webclient/placeholder.png',
-    '/thumbs/asset.ashx': '/images/webclient/placeholder.png',
-    '/thumbs/avatar.ashx': '/images/webclient/placeholder.png',
-    '/thumbs/gameicon.ashx': '/images/webclient/placeholder.png',
-  };
-
   const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
 
   function gameRoute(req, res, url, sub) {
@@ -654,16 +647,6 @@ export function createApp({ db, config, now = () => Date.now() }) {
         res.end(data);
         return true;
       });
-    }
-    const thumb = THUMBNAIL_ROUTES[lp];
-    if (thumb && lp.endsWith('.ashx')) {
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'public, max-age=3600' });
-      res.end(PLACEHOLDER_PNG);
-      return true;
-    }
-    if (thumb) {
-      json(res, 200, { Url: `${site.origin('www')}${thumb}`, Final: true, SubstitutionType: 0 });
-      return true;
     }
     if (lp === '/game/luawebservice/handlesocialrequest.ashx') {
       const method = String(url.searchParams.get('method') ?? '').toLowerCase();
@@ -799,6 +782,25 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const avatars = createAvatars({ db, info: catalogInfo });
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
   const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
+  const places = path.join(config.gameDir, 'places');
+  const thumbnails = createThumbnails({
+    dir: config.thumbnailDir,
+    rcc: config.thumbnailRccUrl ? createRcc(config.thumbnailRccUrl, { timeoutMs: 60000 }) : null,
+    avatars,
+    domain: config.domain,
+    apiOrigin: site.origin('api'),
+    wwwOrigin: site.origin('www'),
+    placesDir: places,
+    log: (text) => console.error(text),
+  });
+  const thumbnailRoutes = createThumbnailRoutes({
+    thumbnails,
+    origin: site.origin,
+    placeholder: PLACEHOLDER_PNG,
+    json,
+    isPlace: (id) => Boolean(placeInfo(places, id)),
+    userExists: (id) => Boolean(userExists.get(id)),
+  });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
 
   async function route(req, res) {
@@ -831,6 +833,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
       return res.end();
     }
+    if (['www', 'assetgame', 'api', 'avatar'].includes(sub) && (await thumbnailRoutes(req, res, url))) return;
     if (sub === 'avatar' && (await avatarRoutes(req, res, url)) !== false) return;
     if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
     if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;

@@ -1,0 +1,157 @@
+import { createHash, randomUUID } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+const MAX_WAITING = 200;
+const MAX_IMAGE = 8 * 1024 * 1024;
+const AVATAR_SIZES = [48, 60, 75, 100, 110, 150, 180, 250, 352, 420];
+const ASSET_SIZES = [[30, 30], [42, 42], [50, 50], [75, 75], [110, 110], [150, 150], [250, 250], [420, 420], [700, 700]];
+
+export function nearest(sizes, wanted) {
+  return sizes.find((s) => s >= wanted) ?? sizes.at(-1);
+}
+
+export function thumbnailJob({ type, placeId = 0, userId = 0, domain, args }) {
+  return JSON.stringify({
+    Mode: 'Thumbnail',
+    Settings: { Type: type, PlaceId: placeId, UserId: userId, BaseUrl: domain, MatchmakingContextId: 1, Arguments: args },
+    Arguments: { MachineAddress: '127.0.0.1' },
+  });
+}
+
+export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, log = () => {} }) {
+  const inflight = new Map();
+  let tail = Promise.resolve();
+  let waiting = 0;
+
+  function queued(work) {
+    if (waiting >= MAX_WAITING) return Promise.resolve(null);
+    waiting++;
+    const result = tail.then(work).finally(() => waiting--);
+    tail = result.catch(() => null);
+    return result;
+  }
+
+  async function cached(name, make) {
+    const file = path.join(dir, name);
+    try {
+      return fs.readFileSync(file);
+    } catch {
+      if (inflight.has(name)) return inflight.get(name);
+    }
+    const work = (async () => {
+      const image = await make();
+      if (!image || image.length > MAX_IMAGE || !image.subarray(0, 4).equals(PNG)) return null;
+      fs.mkdirSync(dir, { recursive: true });
+      const tmp = `${file}.${process.pid}.tmp`;
+      fs.writeFileSync(tmp, image);
+      fs.renameSync(tmp, file);
+      return image;
+    })()
+      .catch((err) => {
+        log(`thumbnail ${name}: ${err.message}`);
+        return null;
+      })
+      .finally(() => inflight.delete(name));
+    inflight.set(name, work);
+    return work;
+  }
+
+  async function render(type, args, userId) {
+    const id = `thumbnail-${randomUUID()}`;
+    try {
+      const xml = await rcc.openJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, domain, args }) });
+      const value = /<ns1:value>([A-Za-z0-9+/=\s]{100,})<\/ns1:value>/.exec(xml)?.[1];
+      return value ? Buffer.from(value, 'base64') : null;
+    } finally {
+      await rcc.closeJob(id).catch(() => {});
+    }
+  }
+
+  function look(userId) {
+    return createHash('sha256').update(JSON.stringify(avatars.forGame(userId))).digest('hex').slice(0, 24);
+  }
+
+  return {
+    look,
+    avatar(userId, width, headshot = false) {
+      if (!rcc) return Promise.resolve(null);
+      const size = nearest(AVATAR_SIZES, width);
+      const kind = headshot ? 'head' : 'body';
+      return cached(`${kind}-${look(userId)}-${size}.png`, () =>
+        queued(() => {
+          const url = `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`;
+          return headshot
+            ? render('Closeup', [`${wwwOrigin}/`, url, 'PNG', size, size, true, 30, 100, 0, 0], userId)
+            : render('Avatar_R15_Action', [`${wwwOrigin}/`, url, 'PNG', size, size], userId);
+        }),
+      );
+    },
+    place(id) {
+      try {
+        return fs.readFileSync(path.join(placesDir, `${id}.png`));
+      } catch {
+        return null;
+      }
+    },
+    asset(id, width) {
+      const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);
+      return cached(`asset-${id}-${w}.png`, async () => {
+        const r = await fetchImpl(`https://thumbnails.roblox.com/v1/assets?assetIds=${id}&size=${w}x${h}&format=Png`, { signal: AbortSignal.timeout(10000) });
+        if (!r.ok) {
+          await r.body?.cancel();
+          return null;
+        }
+        const found = (await r.json()).data?.[0];
+        const address = found?.state === 'Completed' ? new URL(found.imageUrl) : null;
+        if (!address || address.protocol !== 'https:' || !address.hostname.endsWith('.rbxcdn.com')) return null;
+        const image = await fetchImpl(address, { signal: AbortSignal.timeout(10000) });
+        if (!image.ok) {
+          await image.body?.cancel();
+          return null;
+        }
+        return Buffer.from(await image.arrayBuffer());
+      });
+    },
+  };
+}
+
+const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumbs\/(avatar)\.ashx|thumbnail\/(avatar-headshots?|user-avatar))$/;
+const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
+
+export function createThumbnailRoutes({ thumbnails, origin, placeholder, json, isPlace, userExists }) {
+  const send = (res, image) => {
+    const body = image ?? placeholder;
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': body.length, 'Cache-Control': image ? 'public, max-age=3600' : 'no-store' });
+    res.end(body);
+  };
+
+  return async function handle(req, res, url) {
+    if (req.method !== 'GET') return false;
+    const p = url.pathname.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1').toLowerCase();
+    const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+    const width = Math.min(1000, Math.max(1, Number(query.get('width') ?? query.get('x')) || 150));
+    const avatar = AVATAR_ROUTE.exec(p);
+    if (avatar) {
+      const userId = Number(query.get('userid'));
+      const known = Number.isSafeInteger(userId) && userExists(userId);
+      const head = avatar[1] === 'headshot' || avatar[1] === 'bust' || Boolean(avatar[4]?.startsWith('avatar-headshot'));
+      if (avatar[2] === 'json' || avatar[4]) {
+        const address = known ? `${origin('www')}/${head ? 'headshot' : 'avatar'}-thumbnail/image?userId=${userId}&width=${width}&height=${width}&format=png&v=${thumbnails.look(userId)}` : `${origin('www')}/images/webclient/placeholder.png`;
+        json(res, 200, { Url: address, Final: true, SubstitutionType: 0 });
+      } else send(res, known ? await thumbnails.avatar(userId, width, head) : null);
+      return true;
+    }
+    const asset = ASSET_ROUTE.exec(p);
+    if (!asset) return false;
+    const id = Number(query.get('assetid') ?? query.get('aid') ?? query.get('id'));
+    if (asset[1] === 'json') {
+      json(res, 200, { Url: `${origin('www')}/asset-thumbnail/image?assetId=${Number.isSafeInteger(id) ? id : 0}&width=${width}&height=${Number(query.get('height')) || width}&format=png`, Final: true, SubstitutionType: 0 });
+      return true;
+    }
+    if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
+    else send(res, isPlace(id) ? thumbnails.place(id) : await thumbnails.asset(id, width));
+    return true;
+  };
+}

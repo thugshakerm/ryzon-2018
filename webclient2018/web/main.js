@@ -75,12 +75,26 @@ async function main() {
   const screen = canvasEl.getContext('bitmaprenderer');
 
   let handleField = () => {};
+  let left = false;
+  function leave(message) {
+    if (left) return;
+    left = true;
+    if (message) {
+      setStatus(message);
+      return;
+    }
+    engine.terminate();
+    for (const w of threads.values()) w.terminate();
+    location.assign(config.leaveUrl ?? '/home');
+  }
+
   function onMessage(ev) {
     const m = ev.data;
     if (m.op === 'frame') {
       screen.transferFromImageBitmap(m.bitmap);
       setStatus('');
-    } else if (m.op === 'log') log(m.tid, m.fd, m.text);
+    } else if (m.op === 'leave') leave(m.message);
+    else if (m.op === 'log') log(m.tid, m.fd, m.text);
     else if (m.op === 'status') setStatus(m.text);
     else if (m.op === 'fatal') {
       log('engine', 2, m.text);

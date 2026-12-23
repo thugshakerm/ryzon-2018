@@ -62,7 +62,7 @@ export function createJava(getExports, config, log) {
       onLuaTextBoxChangedCallback: () => keyboard?.postMessage({ op: 'move' }),
       exitGame: () => config.onExit?.(),
       exitGameWithError: (_, msg) => config.onExit?.(readString(msg)),
-      gameDidLeave: () => 0,
+      gameDidLeave: () => config.onExit?.(),
       onLeaveGameFinished: () => 0,
       gameLoadedCallback: () => config.onGameLoaded?.(),
     },
