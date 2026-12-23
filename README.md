@@ -1,1 +1,11 @@
 # ryzon-2018
+
+A recreation of 2018 Roblox: the website, a browser client and the setup for the official game server.
+
+| Folder | What it is |
+| --- | --- |
+| [`site2018`](site2018/README.md) | The website, its APIs, the economy and trading |
+| [`webclient2018`](webclient2018/README.md) | The 2018 Android client recompiled to WebAssembly, for playing in the browser |
+| [`rcc2018`](rcc2018/README.md) | Setup and patches for the 2018 RCCService |
+
+Roblox's own files are not in this repository. Each folder's README says how to fetch or supply them and build.
