@@ -226,7 +226,7 @@ function cutBetween(s, from, to, value, what) {
 function gameDetailContent(content) {
   let s = content.replace(AD_FRAME, '');
   s = cutBetween(s, '<div class="item active">', '<a class="left carousel-control"', '@@raw:carouselItems@@</div>', 'carousel');
-  s = cutBetween(s, '<div id=rbx-vip-servers', '<div id=my-recommended-games', '', 'about tab servers');
+  s = cutBetween(s, '<div id=rbx-vip-servers', '<div id=my-recommended-games', '@@raw:gameBadges@@', 'about tab servers');
   s = cutBetween(s, '<ul class="hlist game-cards game-cards-sm">', '</ul>', '<ul class="hlist game-cards game-cards-sm">@@raw:recommendedItems@@', 'recommended games');
   s = cutBetween(s, '<li id=tab-leaderboards', '<li id=tab-game-instances', '', 'leaderboards tab');
   s = cutBetween(s, '<div class=tab-pane id=leaderboards>', '<div class="tab-pane game-instances"', '', 'leaderboards');

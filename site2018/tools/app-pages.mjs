@@ -1,5 +1,6 @@
 import { developContent } from './develop-page.mjs';
 import { groupContent } from './group-page.mjs';
+import { productContent } from './product-page.mjs';
 import { badgesContent, documentContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
@@ -133,6 +134,8 @@ const APP_PAGES = {
   profile: { content: profileContent },
   item: { content: itemContent },
   bundle: { content: itemContent },
+  badge: { content: productContent },
+  gamepass: { content: productContent },
   catalog: { content: (s) => replaceOnce(s, /init\('False', 'True'\)/, "init('@@splash@@', 'True')", 'catalog init') },
   inventory: { older: true, content: assetsExplorer },
   favorites: { older: true, content: assetsExplorer },

@@ -2,6 +2,7 @@ import { escapeHtml, render } from './templates.js';
 import { ASSET_TYPES, PACKAGE_BASE as BUNDLE_PRODUCT } from './avatar.js';
 import { slug } from './games.js';
 import { TYPE_NAMES } from './market.js';
+import { productUrl } from './productpages.js';
 
 const PER_PAGE = 8;
 const RESULTS = 42;
@@ -35,7 +36,7 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ groupPages, db, now, templates, site, games, social, avatars, market, settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ products, groupPages, db, now, templates, site, games, social, avatars, market, settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, blocked_id)) WITHOUT ROWID;
@@ -55,7 +56,7 @@ export function createRealPages({ groupPages, db, now, templates, site, games, s
   };
   const www = site.origin('www');
   const picture = (i, size) => `${www}/${i.kind === 'bundle' ? 'bundle-thumbnail/image?bundleId' : 'asset-thumbnail/image?assetId'}=${i.id}&width=${size}&height=${size}&format=png`;
-  const link = (i) => `${www}/${i.kind === 'bundle' ? 'bundles' : 'catalog'}/${i.id}/${slug(i.name)}`;
+  const link = (i) => i.type === 21 && i.placeId ? productUrl(www, i) : `${www}/${i.kind === 'bundle' ? 'bundles' : 'catalog'}/${i.id}/${slug(i.name)}`;
   const productId = (i) => (i.kind === 'bundle' ? BUNDLE_PRODUCT + i.id : i.id);
   const byProduct = (id) => (id > BUNDLE_PRODUCT ? market.find('bundle', id - BUNDLE_PRODUCT) : market.find('asset', id));
   const profileUrl = (id) => `${www}/users/${id}/profile`;
@@ -240,7 +241,7 @@ export function createRealPages({ groupPages, db, now, templates, site, games, s
       '/users/profile/playerassets-json': () => {
         const type = Number(params.get('assettypeid'));
         const id = Number(params.get('userid'));
-        const list = market.inventory(id).filter((i) => i.type === type);
+        const list = type === 21 ? products.owned(id, 'badge') : market.inventory(id).filter((i) => i.type === type);
         return { Title: { 10: 'Models', 11: 'Clothing', 21: 'Player Badges' }[type] ?? 'Items', Assets: list.slice(0, 6).map(card), AssetTypeInventoryUrl: `${www}/users/${id}/inventory`, IsSeeAllHeaderButtonVisible: list.length > 6 };
       },
       '/users/profile/playergroups-json': () => groupPages.ofProfile(Number(params.get('userid'))),
@@ -295,6 +296,7 @@ export function createRealPages({ groupPages, db, now, templates, site, games, s
   return {
     get,
     post,
+    lookup,
     blockedEither,
     catalogItems,
     favoritesOf: (userId) => q.favoritesOf.all(userId).map((r) => r.id),

@@ -3,6 +3,7 @@ import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
 import { createMarket } from './market.js';
+import { createProductPages } from './productpages.js';
 import { createRealPages } from './realpages.js';
 import { createImageLists } from './imagelists.js';
 import { createInfoPages } from './infopages.js';
@@ -29,7 +30,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token, info, groups, sendFile }) {
+export function createPages({ products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -142,6 +143,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
       updated: day(g.updated),
       maxPlayers: config.maxPlayers ?? 30,
       balance: user.robux,
+      gameBadges: productPages.badgeRows(g.id),
       returnUrl: gameUrl(g),
     };
     return shell(req, user, { ...page, title: g.name, description: g.description.slice(0, 200), canonical: gameUrl(g), pageEndpoints: '' }, render(page.content, values));
@@ -244,14 +246,20 @@ export function createPages({ db, now, templates, site, config, games, gameServe
   const market = createMarket({ db, now, wardrobe });
   const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b) });
   const groupPages = createGroupPages({ ...common, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
-  const real = createRealPages({ ...common, groupPages, settings, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
-  const collections = createCollections({ ...common, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
+  const real = createRealPages({ ...common, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
+  const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
+  const shop = {
+    find: (id) => real.lookup('asset', id),
+    owns: (userId, id) => market.owns(userId, { kind: 'asset', id }),
+    give: (userId, id) => market.add(userId, { kind: 'asset', id }),
+  };
+  const productPages = createProductPages({ ...common, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
   const extras = [
     groupPages.handle,
     createInfoPages({ ...common, market, templates, redirect, www, config }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
-    createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage }),
+    createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
   ];
   const imageLists = createImageLists({
     json,
@@ -274,7 +282,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
       },
     },
   });
-  const MEMBER_PATHS = /^\/(develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|places|games\/shutdown|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
@@ -285,6 +293,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
         toLogin(res, url);
         return true;
       }
+      if (await productPages.handle(req, res, lower, user, params)) return true;
       if (await collections.handle(req, res, lower, user, params)) return true;
       if (req.method === 'POST' ? await real.post(req, res, url, lower, params, user) : await real.get(req, res, url, lower, params, user)) return true;
       for (const extra of extras) if (await extra(req, res, lower, user, params)) return true;
@@ -420,5 +429,5 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     return false;
   }
 
-  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent };
+  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop };
 }

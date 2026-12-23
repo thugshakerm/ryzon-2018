@@ -43,7 +43,7 @@
       return send(data.upload, file, 'application/octet-stream').then(function () {
         return data;
       }, function (error) {
-        throw new Error('Your place was created with a baseplate, but the file was not used: ' + error.message);
+        throw new Error('It was created, but the file was not used: ' + error.message);
       });
     });
     work.then(function (data) {

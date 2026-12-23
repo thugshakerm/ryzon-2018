@@ -1,5 +1,6 @@
 import { ASSET_TYPES, PACKAGE_BASE } from './avatar.js';
 import { slug } from './games.js';
+import { productUrl } from './productpages.js';
 import { render } from './templates.js';
 
 const RESULTS = 30;
@@ -13,7 +14,9 @@ const GROUPS = {
   AvatarAnimations: [48, 50, 51, 52, 53, 54, 55],
 };
 
-export function createCollections({ db, info, market, games, avatars, thumbnails, templates, page, json, html, www, itemFavorites, picture, profileUrl }) {
+const PRODUCTS = { 21: 'badge', 34: 'pass' };
+
+export function createCollections({ products, db, info, market, games, avatars, thumbnails, templates, page, json, html, www, itemFavorites, picture, profileUrl }) {
   const q = { user: db.prepare('SELECT id, username FROM users WHERE id = ?') };
 
   async function owned(userId) {
@@ -31,7 +34,7 @@ export function createCollections({ db, info, market, games, avatars, thumbnails
 
   const row = (item) => {
     const place = item.type === PLACE;
-    const url = place ? `${www}/games/${item.id}/${slug(item.name)}` : item.bundle ? `${www}/bundles/${item.bundle}/${slug(item.name)}` : `${www}/catalog/${item.id}/${slug(item.name)}`;
+    const url = item.placeId ? productUrl(www, item) : place ? `${www}/games/${item.id}/${slug(item.name)}` : item.bundle ? `${www}/bundles/${item.bundle}/${slug(item.name)}` : `${www}/catalog/${item.id}/${slug(item.name)}`;
     return {
       Item: { AssetId: item.id, UniverseId: place ? item.id : null, Name: item.name, AbsoluteUrl: url, AudioUrl: null, AssetType: item.type },
       Creator: { Id: item.creatorId ?? 1, Name: item.creatorName ?? 'ROBLOX', Type: 1, CreatorProfileLink: profileUrl(item.creatorId ?? 1) },
@@ -51,7 +54,7 @@ export function createCollections({ db, info, market, games, avatars, thumbnails
     const size = Math.min(100, Math.max(1, Math.floor(Number(params.get('itemsperpage')) || RESULTS)));
     const current = Math.max(1, Math.floor(Number(params.get('cursor')) || Number(params.get('pagenumber')) || 1));
     const tab = String(params.get('placetab') ?? '');
-    const list = type === PLACE ? (['', 'Created', 'MyGames'].includes(tab) ? games.createdBy(target.id).map(asPlace) : []) : (await owned(target.id)).filter((i) => i.type === type);
+    const list = type === PLACE ? (['', 'Created', 'MyGames'].includes(tab) ? games.createdBy(target.id).map(asPlace) : []) : PRODUCTS[type] ? products.owned(target.id, PRODUCTS[type]) : (await owned(target.id)).filter((i) => i.type === type);
     const more = current * size < list.length;
     return {
       isValid: true, IsValid: true,

@@ -11,3 +11,4 @@
 #configure-place .verticaltab a { display: block; }
 #configure-place .back-to-develop { margin-top: 15px; }
 .configure-content { float: left; width: 740px; margin-left: 25px; }
+.product-picture { width: 150px; height: 150px; }

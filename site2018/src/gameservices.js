@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createProductServices } from './productservices.js';
 
 const MAX_VALUE = 260000;
 const MAX_FORM = MAX_VALUE * 6 + 4096;
@@ -218,7 +219,7 @@ const integer = (value, fallback) => {
   return Number.isSafeInteger(n) ? n : fallback;
 };
 
-export function createGameServices({ db, site, config, now, readBody, json, session, csrfOk }) {
+export function createGameServices({ products, shop, db, site, config, now, readBody, json, session, csrfOk }) {
   const stores = createDataStores(db);
   const social = createSocial(db, now);
   const filter = createChatFilter(path.join(config.gameDir, 'chatfilter.txt'));
@@ -314,34 +315,9 @@ export function createGameServices({ db, site, config, now, readBody, json, sess
     return text(res, 200, '');
   }
 
-  function productInfo(res, url) {
-    const place = placeInfo(places, integer(param(url, 'assetId'), 0));
-    if (!place) return json(res, 400, { errors: [{ code: 0, message: 'BadRequest' }] });
-    return json(res, 200, {
-      TargetId: place.id,
-      ProductType: 'User Product',
-      AssetId: place.id,
-      ProductId: 0,
-      Name: place.name,
-      Description: place.description,
-      AssetTypeId: 9,
-      Creator: { Id: place.creatorId, Name: place.creatorName, CreatorType: 'User', CreatorTargetId: place.creatorId },
-      IconImageAssetId: 0,
-      Created: '2018-12-01T00:00:00Z',
-      Updated: '2018-12-01T00:00:00Z',
-      PriceInRobux: null,
-      PriceInTickets: null,
-      Sales: 0,
-      IsNew: false,
-      IsForSale: false,
-      IsPublicDomain: false,
-      IsLimited: false,
-      IsLimitedUnique: false,
-      Remaining: null,
-      MinimumMembershipLevel: 0,
-      ContentRatingTypeId: 0,
-    });
-  }
+  const services = createProductServices({
+    products, shop, places, json, text, denied, param, integer, session, csrfOk, fromServer, readBody, userById,
+  });
 
   const actions = {
     '/user/request-friendship': ['recipientUserId', social.request],
@@ -385,8 +361,6 @@ export function createGameServices({ db, site, config, now, readBody, json, sess
     if (post) return false;
     if (lp === '/universes/validate-place-join') return text(res, 200, placeInfo(places, integer(param(url, 'destinationPlaceId'), 0)) ? 'true' : 'false');
     if (lp === '/gametransactions/getpendingtransactions') return json(res, 200, []);
-    if (lp === '/marketplace/productinfo') return productInfo(res, url);
-    if (lp === '/ownership/hasasset') return text(res, 200, 'false');
     if (lp === '/user/following-exists') return json(res, 200, { success: true, isFollowing: social.isFollowing(integer(param(url, 'followerUserId'), 0), integer(param(url, 'userId'), 0)) });
     if (lp === '/user/get-friendship-count') {
       const id = integer(param(url, 'userId'), session(req).user?.id ?? 0);
@@ -433,6 +407,9 @@ export function createGameServices({ db, site, config, now, readBody, json, sess
       const method = /^\/(?:persistence\/)?([a-z0-9]+)$/.exec(lp);
       return method ? persistence(req, res, url, method[1]) : false;
     }
+    if (service === 'badges') return services.badges(req, res, lp);
+    if (service === 'inventory' && lp.includes('/items/')) return services.inventory(req, res, lp);
+    if (lp.startsWith('/game/badge/') || lp.startsWith('/game/gamepass/')) return services.legacy(req, res, url, lp);
     if (service === 'data' && /^\/persistence\/(getbloburl|getblob|setblob)\.ashx$/.test(lp)) return blob(req, res, url, lp);
     if (service === 'textfilter' && req.method === 'POST' && lp === '/moderation/v2/filtertext') {
       if (!fromServer(req)) return denied(res);
@@ -440,7 +417,9 @@ export function createGameServices({ db, site, config, now, readBody, json, sess
       const filtered = filter(String(body.text ?? ''));
       return json(res, 200, { success: true, data: { AgeUnder13: filtered, Age13OrOver: filtered } });
     }
-    return sub === 'api' ? api(req, res, url, lp) : false;
+    if (sub !== 'api') return false;
+    const answered = await services.api(req, res, url, lp);
+    return answered === false ? api(req, res, url, lp) : answered;
   }
 
   return { handle, social, stores, fromServer };

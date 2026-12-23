@@ -95,7 +95,7 @@ export function createPlaces({ dir, games }) {
 
 const VIEWS = [['View=9', 'Places'], ['Page=universes', 'Games'], ['View=10', 'Models'], ['View=13', 'Decals'], ['View=21', 'Badges'], ['View=34', 'Game Passes'], ['View=3', 'Audio'], ['View=24', 'Animations'], ['View=40', 'Meshes'], ['View=11', 'Shirts'], ['View=2', 'T-Shirts'], ['View=12', 'Pants'], ['View=38', 'Plugins']];
 
-export function createCreatorPages({ places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage }) {
+export function createCreatorPages({ places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
   const t = templates.pages.develop;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC' });
   const types = { PlayerChoice: 'Player Choice', MorphToR6: 'R6', MorphToR15: 'R15' };
@@ -113,10 +113,11 @@ export function createCreatorPages({ places, games, gameServers, templates, page
     const isPlaces = selected === 'View=9' || selected === 'Page=universes';
     const list = isPlaces ? games.createdBy(user.id).sort((a, b) => b.updated - a.updated) : [];
     const rows = list.map((g) => render(t.placeRow, { placeId: g.id, rowType: selected === 'View=9' ? 'game' : 'universes', gameUrl: `/games/${g.id}/${g.slug}`, picture: placeImage(g.id, 69, 69), placeName: g.name, updated: day(g.updated), visits: count(g.visits), playing: count(g.players) })).join('');
+    const made = creations(user, Number(selected.slice(5)));
     send(req, res, user, { title: 'Develop', path: '/develop' }, render(t.content, {
-      heading, rows: rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.</p>`,
+      heading, rows: rows || made?.rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.</p>`,
       menu: VIEWS.map(([v, label]) => `<a href="/develop?${v}" class="tab-item${v === selected ? ' tab-item-selected' : ''}">${label}</a>`).join(''),
-      createButton: isPlaces ? '<a href=/places/create id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>' : '',
+      createButton: isPlaces ? '<a href=/places/create id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>' : made?.button ?? '',
     }));
   }
 

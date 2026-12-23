@@ -15,6 +15,7 @@ import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken,
 import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
 import { loadRelayTls } from './relaytls.js';
+import { createProducts } from './products.js';
 import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
@@ -689,7 +690,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
         res.end(place);
         return true;
       }
-      return assets.get(id).then((data) => {
+      const found = products.picture(id);
+      return (found ? Promise.resolve(found) : assets.get(id)).then((data) => {
         if (!data) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           res.end('');
@@ -880,7 +882,11 @@ export function createApp({ db, config, now = () => Date.now() }) {
     placesDir: places,
     log: (text) => console.error(text),
   });
+  const wardrobeIds = new Set(WARDROBE.assets.map((a) => a.id));
+  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) });
   const thumbnailRoutes = createThumbnailRoutes({
+    picture: (id) => products.picture(id),
+    productPlace: (id) => products.find(id)?.placeId ?? 0,
     thumbnails,
     origin: site.origin,
     placeholder: PLACEHOLDER_PNG,
@@ -888,10 +894,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     isPlace: (id) => Boolean(placeInfo(places, id)),
     userExists: (id) => Boolean(userExists.get(id)),
   });
-  const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
+  const gameServices = createGameServices({ products, shop: { find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), give: (userId, id) => pages.shop.give(userId, id) }, db, site, config, now, readBody: body, json, session, csrfOk });
   const messages = createMessages({ db, now });
   const groups = createGroups({ db, now, dir: config.emblemDir });
-  const pages = createPages({ groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
+  const pages = createPages({ products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {

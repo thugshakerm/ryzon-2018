@@ -35,7 +35,7 @@ export function loadTemplates(vendorDir, rewrite) {
     landing: read('landing.html'),
     login: read('login.html'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }
