@@ -1,6 +1,8 @@
 import { createJoinKeys } from './joinkeys.js';
 import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
+import { createGames } from './games.js';
+import { createPages } from './pages.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -25,7 +27,7 @@ const JQUERY_FALLBACKS = {
 const SESSION_COOKIE = '.ROBLOSECURITY';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
-const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'play.js', 'profile.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -128,7 +130,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return token;
   };
   const assets = createAssetCache({ dir: path.join(config.assetCacheDir, '2018') });
+  const games = createGames({ db, now, dir: path.join(config.gameDir, 'places') });
   const gameServers = createGameServers({
+    players: (id) => games.playersIn(id).length,
+    onClosed: games.closeJob,
     rcc: createRcc(config.rccUrl),
     baseUrl: config.domain,
     address: config.gameAddress,
@@ -257,13 +262,13 @@ export function createApp({ db, config, now = () => Date.now() }) {
     res.end(PIXEL);
   }
 
-  function friendsModel() {
-    return countModel('/users/friends#!/friend-requests', 0);
+  function friendsModel(user) {
+    return countModel('/users/friends#!/friend-requests', gameServices.social.requests(user.id).length);
   }
 
   function navigationData(user) {
     return {
-      FriendUserDataModel: friendsModel(),
+      FriendUserDataModel: friendsModel(user),
       MessageUserDataModel: countModel('/my/messages/#!/inbox', 0),
       CurrencyBalancesDisplay: {
         HasError: false,
@@ -355,6 +360,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     const origin = cdnOriginHost(sub);
     const segments = p.split('/').slice(1);
     if (!origin || !segments.length || segments.some((x) => !/^[A-Za-z0-9_.-]+$/.test(x) || x === '.' || x === '..')) return notFound(res);
+    if (segments.at(-1) === 'games_11272017.svg') segments[segments.length - 1] = 'games_08302018.svg';
     const file = path.join(config.vendorDir, 'cdn', origin, ...segments);
     const type = cdnType(file);
     const text = Boolean(type && (type.startsWith('text/css') || type.startsWith('application/javascript')));
@@ -419,9 +425,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       newsItems: newsItems(),
       newsUrl: news()[0]?.url ?? '/home',
       status: user.status,
-      friendCount: 0,
-      friendItems: '',
-      friendActivityItems: '',
+      ...pages.homeValues(user),
       feedItems: '',
     });
     return render(templates.shell, { ...shellValues(req, user, page), content });
@@ -503,6 +507,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
       return redirect(res, `/webclient/web/play.html?placeId=${placeId}`);
     }
+    if (user) games.touch(user.id);
+    if (await pages.handle(req, res, url, user)) return;
     if (req.method === 'GET' || req.method === 'HEAD') {
       const lib = JQUERY_FALLBACKS[p];
       if (lib) return sendFile(res, path.join(config.vendorDir, 'cdn', 'ajax.aspnetcdn.com', ...lib.split('/')), { type: TYPES['.js'], maxAge: 31536000 });
@@ -534,11 +540,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
       if (lower.startsWith('/user-sponsorship/')) return html(res, 200, '<!DOCTYPE html><html><head></head><body></body></html>');
       if (!user) return notFound(res);
       if (lower === '/navigation/userdata') return json(res, 200, navigationData(user));
-      if (lower === '/navigation/friendrequestdata') return json(res, 200, friendsModel());
+      if (lower === '/navigation/friendrequestdata') return json(res, 200, friendsModel(user));
       if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user));
-      if (lower === '/home/recently-visited-places' || lower === '/user/favorites/places') {
-        return json(res, 200, { Data: { GameDisplayModels: [], ShowSmallGameIcon: false } });
-      }
       return notFound(res);
     }
     if (req.method === 'POST' && p.toLowerCase() === '/authentication/logout') {
@@ -575,10 +578,15 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return notFound(res);
   }
 
-  function presenceHost(req, res, p) {
+  async function presenceHost(req, res, p) {
     if (req.method === 'POST' && p === '/v1/presence/users') {
       if (!csrfOk(req, res)) return;
-      return json(res, 200, { userPresences: [] });
+      const ids = (await body(req))?.userIds;
+      const list = (Array.isArray(ids) ? ids : []).slice(0, 200).map(Number).filter(Number.isSafeInteger);
+      return json(res, 200, { userPresences: list.map((id) => {
+        const at = games.presence(id);
+        return { userPresenceType: at.placeId ? 2 : at.online ? 1 : 0, lastLocation: at.placeId ? at.name : at.online ? 'Website' : 'Offline', placeId: at.placeId, rootPlaceId: at.placeId, gameId: at.jobId, universeId: at.placeId, userId: id };
+      }) });
     }
     return notFound(res);
   }
@@ -659,7 +667,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
 
   const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
 
-  function gameRoute(req, res, url, sub) {
+  async function gameRoute(req, res, url, sub) {
     const lp = url.pathname.toLowerCase();
     if (lp === '/images/webclient/placeholder.png') {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'public, max-age=86400' });
@@ -695,6 +703,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
       else res.end('');
       return true;
     }
+    if (lp === '/game/clientpresence.ashx' && gameServices.fromServer(req)) {
+      const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      if (query.get('action') === 'disconnect') games.leave(Number(query.get('userid')), Number(query.get('placeid')));
+    }
     if (lp === '/game/joinrate.ashx' || lp === '/game/clientpresence.ashx') {
       res.writeHead(200, { 'Content-Type': 'text/plain' });
       res.end('');
@@ -721,6 +733,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
       return true;
     }
     if (sub === 'api' && lp.startsWith('/presence/')) {
+      if (gameServices.fromServer(req)) {
+        const userId = Number(url.searchParams.get('visitorId'));
+        const job = gameServers.find(url.searchParams.get('gameId') ?? '');
+        if (lp === '/presence/register-game-presence' && job) games.enter(userId, job.placeId, job.id);
+        if (lp === '/presence/register-absence') games.leave(userId);
+      }
       json(res, 200, {});
       return true;
     }
@@ -747,6 +765,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         json(res, 200, { jobId: null, status: 4, joinScriptUrl: null, authenticationUrl: null, authenticationTicket: null, message: 'This place is not available.' });
         return true;
       }
+      await gameServers.verify();
       const { status, job } = gameServers.request(placeId);
       const joinScriptUrl = job && status === 2 ? `${site.origin('assetgame')}/Game/Join.ashx?placeId=${placeId}&jobId=${job.id}` : null;
       json(res, 200, {
@@ -846,6 +865,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
     userExists: (id) => Boolean(userExists.get(id)),
   });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
+  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk });
+  setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
@@ -880,7 +901,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (['www', 'assetgame', 'api', 'avatar'].includes(sub) && (await thumbnailRoutes(req, res, url))) return;
     if (sub === 'avatar' && (await avatarRoutes(req, res, url)) !== false) return;
     if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
-    if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;
+    if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && (await gameRoute(req, res, url, sub))) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
     if (sub === 'api') return apiHost(req, res, p);
     if (sub === 'auth') return authHost(req, res, p);

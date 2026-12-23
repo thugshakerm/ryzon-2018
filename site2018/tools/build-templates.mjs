@@ -179,6 +179,8 @@ function homeContent(content, slots) {
     .replace(/\/users\/\d+\/profile ng-non-bindable>[^<]*/, '/users/@@creatorId@@/profile ng-non-bindable>@@creatorName@@');
   s = s.replace(activity[0], `${activity[1]}@@raw:friendActivityItems@@${activity[3]}`);
 
+  s = replaceOnce(s, /<div id=friend-activity class="?([^">]*)"?>/, '<div id=friend-activity class="$1 @@friendActivityHidden@@">', 'friend activity section');
+
   const feed = /(<ul class="vlist feeds">)([\s\S]*?)(<\/ul>)/.exec(s);
   if (!feed) throw new Error('feed not found');
   const post = feed[2].split(/(?=<li class=list-item>)/).find((x) => x.includes('/My/Groups.aspx?gid='));
@@ -197,6 +199,73 @@ function homeContent(content, slots) {
   s = replaceOnce(s, /(id=txtStatusMessage maxlength=254 placeholder="What are you up to\?" value=")[^"]*/, '$1@@status@@', 'status');
   s = replaceOnce(s, /(class="avatar avatar-headshot-lg"> <img alt=avatar src=)https:\/\/t\d\.rbxcdn\.com\/[0-9a-f]{32}/, '$1@@headshot@@', 'headshot');
   return s;
+}
+
+const AD_FRAME = /<iframe\b[^>]*user-sponsorship[^>]*><\/iframe>/g;
+
+function replaceAll(s, pattern, value, what) {
+  if (!s.includes(pattern)) throw new Error(`${what} not found`);
+  return s.split(pattern).join(value);
+}
+
+function cutBetween(s, from, to, value, what) {
+  const start = s.indexOf(from);
+  const end = s.indexOf(to, start + from.length);
+  if (start < 0 || end < 0) throw new Error(`${what} not found`);
+  return s.slice(0, start) + value + s.slice(end);
+}
+
+function gameDetailContent(content) {
+  let s = content.replace(AD_FRAME, '');
+  s = cutBetween(s, '<div class="item active">', '<a class="left carousel-control"', '@@raw:carouselItems@@</div>', 'carousel');
+  s = cutBetween(s, '<div id=rbx-vip-servers', '<div id=my-recommended-games', '', 'about tab servers');
+  s = cutBetween(s, '<ul class="hlist game-cards game-cards-sm">', '</ul>', '<ul class="hlist game-cards game-cards-sm">@@raw:recommendedItems@@', 'recommended games');
+  s = cutBetween(s, '<li id=tab-leaderboards', '<li id=tab-game-instances', '', 'leaderboards tab');
+  s = cutBetween(s, '<div class=tab-pane id=leaderboards>', '<div class="tab-pane game-instances"', '', 'leaderboards');
+  s = cutBetween(s, '<div id=rbx-vip-servers', '<div id=rbx-friends-running-games', '', 'servers tab private servers');
+  s = replaceOnce(s, /(<div class=game-creator><span class=text-label>By<\/span>\s*<a class=text-name href=)"[^"]*">[^<]*/, '$1"https://web.roblox.com/users/@@creatorId@@/profile">@@creatorName@@', 'creator');
+  s = replaceOnce(s, /<span title=[\d,]+ class="text-favorite favoriteCount [\d,]+" id=result>[^<]*/, '<span title=@@favorites@@ class="text-favorite favoriteCount @@favorites@@" id=result>@@favoritesText@@', 'favorites');
+  s = replaceOnce(s, /id=favorite-icon class=icon-favorite>/, 'id=favorite-icon class="icon-favorite @@favorited@@">', 'favorite icon');
+  s = replaceOnce(s, /data-original-title="Add to Favorites"/, 'data-original-title="@@favoriteLabel@@"', 'favorite label');
+  s = replaceOnce(s, /(<pre class="game-description linkify">)[\s\S]*?(<\/pre>)/, '$1@@gameDescription@@$2', 'description');
+  const stat = (label, value) => {
+    s = replaceOnce(s, new RegExp(`(<p class=text-label>${label}<p class=text-lead)(?: title=[\\d,]+)?>[^<]*`), `$1${value}`, label);
+  };
+  stat('Playing', '>@@playing@@');
+  stat('Visits', ' title=@@visits@@>@@visitsText@@');
+  stat('Created', '>@@created@@');
+  stat('Updated', '>@@updated@@');
+  stat('Max Players', '>@@maxPlayers@@');
+  s = replaceOnce(s, /<a class=text-name href="https:\/\/web\.roblox\.com\/games\?GenreFilter=13">Adventure<\/a>/, 'All', 'genre');
+  s = replaceOnce(s, /(<input name=__RequestVerificationToken type=hidden value=)[^>]*/, '$1""', 'token');
+  s = replaceOnce(s, /data-user-balance-robux=\d+/, 'data-user-balance-robux=@@balance@@', 'balance');
+  s = replaceOnce(s, /data-imageurl=https:\/\/t\d\.rbxcdn\.com\/[0-9a-f]{32}/, 'data-imageurl="@@gameThumbnail@@"', 'purchase image');
+  s = replaceAll(s, '1438054158', '@@placeId@@', 'place id');
+  s = replaceAll(s, 'One-Piece-Bizarre-Adventures', '@@gameSlug@@', 'slug');
+  s = replaceAll(s, 'One Piece Bizarre Adventures', '@@gameName@@', 'name');
+  return s;
+}
+
+function friendsContent(content) {
+  let s = content.replace(/<script\b[^>]*recaptcha[^>]*><\/script>/g, '');
+  s = replaceOnce(s, /data-userid=\d+ data-loggedinuserid=\d+/, 'data-userid=@@profileId@@ data-loggedinuserid=@@userId@@', 'friends ids');
+  s = replaceOnce(s, /(data-unfriendurl=\S+ data-username=)[A-Za-z0-9_]+/, '$1@@profileName@@', 'friends name');
+  const captcha = s.indexOf('<script>var Roblox=Roblox||{};$(function(){var captcha=Roblox.Captcha;');
+  if (captcha < 0) throw new Error('captcha setup not found');
+  return s.slice(0, captcha) + s.slice(s.indexOf('</script>', captcha) + 9);
+}
+
+async function gamesPage() {
+  const html = sanitize(await readFile(path.join(vendor, 'captures', 'games.html'), 'utf8'));
+  const r = contentRange(html);
+  let s = html.slice(r.innerStart, r.innerEnd).replace(AD_FRAME, '');
+  s = replaceOnce(s, /data-isuserloggedin=false/, 'data-isuserloggedin=true', 'games login state');
+  s = replaceOnce(s, /GamesPageContainerBehavior\.IsUserLoggedIn=false/, 'GamesPageContainerBehavior.IsUserLoggedIn=true', 'games script login state');
+  s = replaceOnce(s, /data-incomingsearchquery=""/, 'data-incomingsearchquery="@@keyword@@"', 'games search');
+  const css = html.match(/<link\b[^>]*href=https:\/\/static\.rbxcdn\.com\/css\/page___[0-9a-f]{32}_m\.css\/fetch>/g);
+  const scripts = html.match(/<script\b[^>]*src=https:\/\/js\.rbxcdn\.com\/b2f3eb65c6[0-9a-f]{22}\.js\.gzip><\/script>/g);
+  if (css?.length !== 1 || scripts?.length !== 1) throw new Error('games page bundles not found');
+  return { title: 'Games', pageName: 'Games', pageCss: css[0], pageScripts: scripts[0], pageTemplates: '', pageEndpoints: '', content: s };
 }
 
 async function main() {
@@ -243,6 +312,18 @@ async function main() {
   }
   for (const p of personalDataLeft(homeOut, user)) problems.push(`home content: ${p}`);
 
+  const others = {
+    gamedetail: { ...pages.gamedetail.slots, title: '', description: '', headMeta: '', headAppLinks: '', canonical: '', returnUrl: '', content: tokenizeUser(gameDetailContent(pages.gamedetail.content), user) },
+    friends: { ...pages.friends.slots, headMeta: '', headAppLinks: '', canonical: '', returnUrl: '', content: tokenizeUser(friendsContent(pages.friends.content), user) },
+    games: await gamesPage(),
+  };
+  for (const [id, page] of Object.entries(others)) {
+    page.pageEndpoints = tokenizeUser(page.pageEndpoints, user);
+    for (const [k, v] of Object.entries(page)) {
+      for (const p of personalDataLeft(String(v), user)) problems.push(`${id} ${k}: ${p}`);
+    }
+  }
+
   const standalone = {};
   for (const id of STANDALONE) {
     const html = sanitize(await readFile(path.join(vendor, 'captures', `${id}.html`), 'utf8'));
@@ -258,8 +339,9 @@ async function main() {
   await writeFile(path.join(out, 'shell.html'), shellOut);
   delete homeSlots.returnUrl;
   await writeFile(path.join(out, 'pages', 'home.json'), JSON.stringify({ ...homeSlots, content: homeOut }, null, 2));
+  for (const [id, page] of Object.entries(others)) await writeFile(path.join(out, 'pages', `${id}.json`), JSON.stringify(page, null, 2));
   for (const [id, html] of Object.entries(standalone)) await writeFile(path.join(out, `${id}.html`), html);
-  console.log(`templates written to ${path.relative(root, out)}: shell.html, pages/home.json, ${STANDALONE.map((s) => `${s}.html`).join(', ')}`);
+  console.log(`templates written to ${path.relative(root, out)}: shell.html, ${['home', ...Object.keys(others)].map((p) => `pages/${p}.json`).join(', ')}, ${STANDALONE.map((s) => `${s}.html`).join(', ')}`);
 }
 
 main().catch((err) => {

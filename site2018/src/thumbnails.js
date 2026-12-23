@@ -7,6 +7,7 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_WAITING = 200;
 const MAX_IMAGE = 8 * 1024 * 1024;
 const AVATAR_SIZES = [48, 60, 75, 100, 110, 150, 180, 250, 352, 420];
+const PLACE_SIZES = [[256, 256], [768, 432]];
 const ASSET_SIZES = [[30, 30], [42, 42], [50, 50], [75, 75], [110, 110], [150, 150], [250, 250], [420, 420], [700, 700]];
 
 export function nearest(sizes, wanted) {
@@ -59,10 +60,10 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
     return work;
   }
 
-  async function render(type, args, userId) {
+  async function render(type, args, userId, placeId = 0) {
     const id = `thumbnail-${randomUUID()}`;
     try {
-      const xml = await rcc.openJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, domain, args }) });
+      const xml = await rcc.openJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, placeId, domain, args }) });
       const value = /<ns1:value>([A-Za-z0-9+/=\s]{100,})<\/ns1:value>/.exec(xml)?.[1];
       return value ? Buffer.from(value, 'base64') : null;
     } finally {
@@ -97,12 +98,15 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
         }),
       );
     },
-    place(id) {
+    async place(id, width = 256, height = width) {
       try {
         return fs.readFileSync(path.join(placesDir, `${id}.png`));
-      } catch {
-        return null;
-      }
+      } catch {}
+      const file = ['rbxlx', 'rbxl'].map((ext) => path.join(placesDir, `${id}.${ext}`)).find((f) => fs.existsSync(f));
+      if (!rcc || !file) return null;
+      const { mtimeMs } = fs.statSync(file);
+      const [w, h] = width > height * 1.2 ? PLACE_SIZES[1] : PLACE_SIZES[0];
+      return cached(`place-${id}-${Math.floor(mtimeMs)}-${w}.png`, () => queued(() => render('Place', [`${apiOrigin.replace('//api.', '//assetgame.')}/asset/?id=${id}`, 'PNG', w, h, `${wwwOrigin}/`, id], 0, id)));
     },
     asset(id, width, bundle = false) {
       const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);
@@ -171,7 +175,7 @@ export function createThumbnailRoutes({ thumbnails, origin, placeholder, json, i
       return true;
     }
     if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
-    else send(res, isPlace(id) ? thumbnails.place(id) : await thumbnails.asset(id, width));
+    else send(res, isPlace(id) ? await thumbnails.place(id, width, Number(query.get('height') ?? query.get('y')) || width) : await thumbnails.asset(id, width));
     return true;
   };
 }

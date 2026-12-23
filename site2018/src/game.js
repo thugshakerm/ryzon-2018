@@ -33,7 +33,7 @@ export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, max
   });
 }
 
-export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {} }) {
+export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {}, players = () => null, onClosed = () => {}, idleMs = 5 * 60 * 1000, checkMs = 5000 }) {
   const jobs = new Map();
   const used = new Set();
   const cleared = Promise.resolve(rcc.closeAllJobs?.())
@@ -61,8 +61,49 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
       });
     return job;
   }
+  let checked = 0;
+  let checking = null;
+  function close(job, reason) {
+    if (jobs.get(job.placeId) === job) jobs.delete(job.placeId);
+    used.delete(job.port);
+    onClosed(job.id);
+    log(`game job ${job.id} place ${job.placeId} ${reason}`);
+  }
+  async function check() {
+    const running = [...jobs.values()].filter((j) => j.state === 'running');
+    if (!running.length || !rcc.jobIds) return;
+    let alive;
+    try {
+      alive = new Set(await rcc.jobIds());
+    } catch (e) {
+      if (/timed out/.test(e.message)) return;
+      alive = new Set();
+    }
+    for (const job of running) {
+      if (!alive.has(job.id)) {
+        close(job, 'is gone');
+        continue;
+      }
+      const count = players(job.id);
+      if (count === null || count > 0) job.busy = Date.now();
+      else if (Date.now() - Math.max(job.busy ?? 0, job.started) > idleMs) {
+        close(job, 'closed: empty');
+        rcc.closeJob(job.id).catch(() => {});
+      }
+    }
+  }
+  function verify() {
+    if (checking) return checking;
+    if (Date.now() - checked < checkMs) return Promise.resolve();
+    checking = check().finally(() => {
+      checked = Date.now();
+      checking = null;
+    });
+    return checking;
+  }
   return {
     jobs,
+    verify,
     request(placeId) {
       let job = jobs.get(placeId);
       if (!job || job.state === 'failed') job = start(placeId);

@@ -36,6 +36,10 @@ export function loadTemplates(vendorDir, rewrite) {
     shell: read('shell.html'),
     landing: read('landing.html'),
     login: read('login.html'),
-    pages: { home: page('home'), avatar: readFileSync(path.join(PAGES, 'avatar.html'), 'utf8') },
+    profileCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___d83ba42f51ed57bb1dc7314bbad6982e_m.css/fetch>'),
+    pages: {
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['avatar', 'profile'].map((id) => [id, readFileSync(path.join(PAGES, `${id}.html`), 'utf8')])),
+    },
   };
 }
