@@ -1,3 +1,4 @@
+import { createAudioBuffer } from '../host/audio-table.mjs';
 import { createAudioOut } from './audio-out.js';
 import { createField } from './field.js';
 import { createTouch } from './touch.js';
@@ -68,6 +69,7 @@ async function main() {
   canvasEl.height = Math.round(innerHeight * dpr);
   config.dpiScale = dpr;
   config.touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
+  config.audioTable = createAudioBuffer();
   config.size = new SharedArrayBuffer(8);
   const size = new Int32Array(config.size);
   size[0] = canvasEl.width;

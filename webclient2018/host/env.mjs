@@ -15,7 +15,7 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
   let x;
   const java = createJava(() => x, config, log);
   const glHost = createGL({ memory, getExports: () => x, getCanvas, log, onFrame });
-  const audio = createAudio({ memory, getExports: () => x, log, sink: audioSink });
+  const audio = createAudio({ memory, getExports: () => x, log, sink: audioSink, buffer: config.audioTable });
   const net = netClient(memory);
   const env = {
     memory,

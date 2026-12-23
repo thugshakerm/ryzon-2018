@@ -2,6 +2,9 @@
 
 WASM_IMPORT(js_fmod) uint32_t js_fmod(uint32_t id, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t sp);
 
+#define FMOD_LOADED 0x100u
+#define FMOD_CALLBACK 0x101u
+
 void H__ZN4FMOD3DSP9setBypassEb(Cpu *c) { c->r[0] = js_fmod(0u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H__ZN4FMOD3DSP17getParameterFloatEiPfPci(Cpu *c) { c->r[0] = js_fmod(1u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H__ZN4FMOD3DSP17setParameterFloatEif(Cpu *c) { c->r[0] = js_fmod(2u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
@@ -31,7 +34,16 @@ void H__ZN4FMOD6System17getSoftwareFormatEPiP16FMOD_SPEAKERMODES1_(Cpu *c) { c->
 void H__ZN4FMOD5Sound7releaseEv(Cpu *c) { c->r[0] = js_fmod(26u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H_FMOD_Memory_GetStats(Cpu *c) { c->r[0] = js_fmod(27u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H__ZN4FMOD6System23set3DListenerAttributesEiPK11FMOD_VECTORS3_S3_S3_(Cpu *c) { c->r[0] = js_fmod(28u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
-void H__ZN4FMOD6System6updateEv(Cpu *c) { c->r[0] = js_fmod(29u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
+void H__ZN4FMOD6System6updateEv(Cpu *c) {
+    uint32_t sound, callback;
+    uint32_t system = c->r[0];
+    while ((sound = js_fmod(FMOD_LOADED, 0, 0, 0, 0, c->r[13])) != 0) {
+        callback = js_fmod(FMOD_CALLBACK, sound, 0, 0, 0, c->r[13]);
+        if (callback) rt_guest_call(c, callback, 2, sound, 0u);
+    }
+    c->r[0] = system;
+    c->r[0] = js_fmod(29u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]);
+}
 void H__ZN4FMOD14ChannelControl9getVolumeEPf(Cpu *c) { c->r[0] = js_fmod(30u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H__ZN4FMOD14ChannelControl7setMuteEb(Cpu *c) { c->r[0] = js_fmod(31u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
 void H__ZN4FMOD6System11getCPUUsageEPfS1_S1_S1_S1_(Cpu *c) { c->r[0] = js_fmod(32u, c->r[0], c->r[1], c->r[2], c->r[3], c->r[13]); }
