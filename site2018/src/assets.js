@@ -1,22 +1,70 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { toEra } from './assetcompat.js';
 
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
+const MAX_VERSION_PROBES = 24;
 
-export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.com/v1/asset/?id=', fetchImpl = fetch }) {
+export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.com/v1/asset/?id=', fetchImpl = fetch, cutoff = Date.parse('2019-01-01T00:00:00Z') }) {
   const inflight = new Map();
 
   function file(id) {
     return path.join(dir, `${id}`);
   }
 
-  async function download(id) {
-    const r = await fetchImpl(`${source}${id}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' } });
-    if (!r.ok) return null;
+  async function request(id, version) {
+    const r = await fetchImpl(`${source}${id}${version ? `&version=${version}` : ''}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' } });
+    if (!r.ok) {
+      await r.body?.cancel();
+      return null;
+    }
+    return { r, date: Date.parse(r.headers.get('last-modified') ?? '') };
+  }
+
+  async function read({ r }) {
     const len = Number(r.headers.get('content-length') ?? 0);
-    if (len > MAX_ASSET_BYTES) return null;
+    if (len > MAX_ASSET_BYTES) {
+      await r.body?.cancel();
+      return null;
+    }
     const body = Buffer.from(await r.arrayBuffer());
-    if (body.length > MAX_ASSET_BYTES) return null;
+    return body.length > MAX_ASSET_BYTES ? null : body;
+  }
+
+  async function eraVersion(id) {
+    let low = 0;
+    let high = 0;
+    let best = null;
+    for (let i = 0, step = 1; i < MAX_VERSION_PROBES && !(high && high - low <= 1); i++) {
+      const version = high ? (low + high) >> 1 : low + step;
+      const found = await request(id, version);
+      if (found && found.date < cutoff) {
+        await best?.r.body?.cancel();
+        best = found;
+        low = version;
+        step *= 2;
+      } else {
+        await found?.r.body?.cancel();
+        high = version;
+      }
+    }
+    return best;
+  }
+
+  async function download(id) {
+    const latest = await request(id);
+    if (!latest) return null;
+    let chosen = latest;
+    if (latest.date >= cutoff) {
+      const older = await eraVersion(id);
+      if (older) {
+        await latest.r.body?.cancel();
+        chosen = older;
+      }
+    }
+    const raw = await read(chosen);
+    if (!raw) return null;
+    const body = toEra(raw);
     fs.mkdirSync(dir, { recursive: true });
     const tmp = `${file(id)}.${process.pid}.tmp`;
     fs.writeFileSync(tmp, body);

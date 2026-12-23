@@ -1,6 +1,6 @@
 import { createJoinKeys } from './joinkeys.js';
 import { clientTicket, createGameServers, loadPlace } from './game.js';
-import { createGameServices } from './gameservices.js';
+import { createGameServices, placeInfo } from './gameservices.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -12,6 +12,7 @@ import { createSockRelay, parseAllow } from './sockrelay.js';
 import { loadRelayTls } from './relaytls.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
+import { createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { loadTemplates, render } from './templates.js';
 
@@ -120,7 +121,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     stmt.insertSession.run(hashToken(token), userId, now() + GAME_SESSION_MS);
     return token;
   };
-  const assets = createAssetCache({ dir: config.assetCacheDir });
+  const assets = createAssetCache({ dir: path.join(config.assetCacheDir, '2018') });
   const gameServers = createGameServers({
     rcc: createRcc(config.rccUrl),
     baseUrl: config.domain,
@@ -635,7 +636,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
       return true;
     }
     if (lp === '/asset/' || lp === '/asset' || lp === '/v1/asset/' || lp === '/v1/asset') {
-      const id = Number(url.searchParams.get('id') ?? url.searchParams.get('ID'));
+      const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      const id = Number(query.get('id') ?? query.get('assetversionid'));
       const place = loadPlace(path.join(config.gameDir, 'places'), id);
       if (place) {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
@@ -678,15 +680,16 @@ export function createApp({ db, config, now = () => Date.now() }) {
       return true;
     }
     if (sub === 'api' && (lp === '/v1.1/game-start-info/' || lp === '/v1.1/game-start-info')) {
+      const asked = placeInfo(path.join(config.gameDir, 'places'), Number(url.searchParams.get('placeId') ?? url.searchParams.get('universeId')));
       json(res, 200, {
-        gameAvatarType: 'MorphToR6',
+        gameAvatarType: asked?.avatarType ?? 'PlayerChoice',
         allowCustomAnimations: 'True',
         universeAvatarCollisionType: 'OuterBox',
         universeAvatarBodyType: 'Standard',
         jointPositioningType: 'ArtistIntent',
         message: '',
-        universeAvatarMinScales: { height: 0.9, width: 0.7, head: 0.95, depth: 0, proportion: 0, bodyType: 0 },
-        universeAvatarMaxScales: { height: 1.05, width: 1, head: 1, depth: 0, proportion: 0, bodyType: 0 },
+        universeAvatarMinScales: { height: 0.9, width: 0.7, head: 0.95, depth: 0.85, proportion: 0, bodyType: 0 },
+        universeAvatarMaxScales: { height: 1.05, width: 1, head: 1, depth: 1, proportion: 1, bodyType: 1 },
         universeAvatarAssetOverrides: [],
         moderationStatus: null,
       });
@@ -701,15 +704,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
       return true;
     }
     if ((sub === 'api' && lp === '/v1.1/avatar-fetch/') || (sub === 'avatar' && /^\/v1\/avatar-fetch(-deprecated)?\/?$/.test(lp))) {
-      json(res, 200, {
-        resolvedAvatarType: 'R6',
-        accessoryVersionIds: [],
-        equippedGearVersionIds: [],
-        backpackGearVersionIds: [],
-        bodyColors: { HeadColor: 24, LeftArmColor: 24, LeftLegColor: 119, RightArmColor: 24, RightLegColor: 119, TorsoColor: 23 },
-        animations: {},
-        scales: { Height: 1, Width: 1, Head: 1, Depth: 1, Proportion: 0, BodyType: 0 },
-      });
+      const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      const place = placeInfo(path.join(config.gameDir, 'places'), Number(query.get('placeid')));
+      json(res, 200, avatars.forGame(Number(query.get('userid')) || 0, place?.avatarType));
       return true;
     }
     if (lp === '/game/placelauncher.ashx') {
@@ -798,6 +795,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return false;
   }
 
+  const catalogInfo = createCatalogInfo({ db });
+  const avatars = createAvatars({ db, info: catalogInfo });
+  const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
+  const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
 
   async function route(req, res) {
@@ -830,6 +831,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
       return res.end();
     }
+    if (sub === 'avatar' && (await avatarRoutes(req, res, url)) !== false) return;
     if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
     if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && gameRoute(req, res, url, sub)) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
@@ -858,7 +860,29 @@ export function createApp({ db, config, now = () => Date.now() }) {
 }
 
 const CLIENT_SETTINGS_DEFAULTS = {
-  rccservicerccservice: { DFFlagCLI120342: 'True' },
+  rccservicerccservice: {
+    DFFlagCLI120342: 'True',
+    FFlagAvatarJointPositionsEnabled: 'True',
+    DFFlagAvatarJointPositionsEnabled: 'True',
+    FFlagAvatarPartScaleTypeFix: 'True',
+    DFFlagAvatarPartScaleTypeFix: 'True',
+    FFlagUseAdvancedCharacterScales3: 'True',
+    DFFlagUseAdvancedCharacterScales3: 'True',
+    FFlagScaleAllAccessories2: 'True',
+    DFFlagScaleAllAccessories2: 'True',
+    FFlagAlternateScalingForNativePartsV3: 'True',
+    DFFlagAlternateScalingForNativePartsV3: 'True',
+    FFlagAlternateScalingForAccessories: 'True',
+    DFFlagAlternateScalingForAccessories: 'True',
+    FFlagEnableReplaceBodyPartR15: 'True',
+    DFFlagEnableReplaceBodyPartR15: 'True',
+    FFlagAllowCustomAnimations: 'True',
+    DFFlagAllowCustomAnimations: 'True',
+    FFlagFixHeadScales: 'True',
+    DFFlagFixHeadScales: 'True',
+    FFlagEnableAutomaticScalingEnabled: 'True',
+    DFFlagEnableAutomaticScalingEnabled: 'True',
+  },
 };
 
 const DUMMY_HASH = await hashPassword(newToken());

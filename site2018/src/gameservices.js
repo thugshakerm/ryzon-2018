@@ -23,6 +23,7 @@ export function placeInfo(dir, id) {
     description: String(meta.description ?? ''),
     creatorId: Number(meta.creatorId ?? 1),
     creatorName: String(meta.creatorName ?? 'ROBLOX'),
+    avatarType: ['MorphToR6', 'MorphToR15'].includes(meta.avatarType) ? meta.avatarType : 'PlayerChoice',
   };
 }
 
