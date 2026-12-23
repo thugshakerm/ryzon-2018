@@ -87,6 +87,17 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 ## Status
 
-- Working against the 2018 RCC: joining, movement, camera, jump, chat with bubbles, the game menu, several players in one server, and the touch controls.
-- Not checked yet: sound, meshes, decals, terrain and tools from full games.
-- Not possible: voice chat, which the 2018 engine doesn't have.
+Working against the 2018 RCC, checked in a browser:
+
+- joining, movement, camera, jumping, swimming and climbing, on keyboard and mouse and with the touch controls
+- chat with bubbles, the game menu, the player list and in-game reports
+- several players in one server, seeing each other move and talk
+- R6 and R15 bodies, bundles, animation packs, accessories, tools, meshes, decals and terrain
+- sounds, badge awards, and the purchase prompt for game passes and catalog items
+
+Limits:
+
+- Sound effects such as reverb and echo, and `PlaybackLoudness`, have no effect.
+- Most old user-uploaded audio can't be downloaded from Roblox any more, so it stays silent.
+- The core interface scripts are compiled into the engine, so replacing the CoreScripts files has no effect. The engine shows its desktop interface when there is a keyboard and mouse.
+- No voice chat: the 2018 engine doesn't have any.

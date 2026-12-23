@@ -10,7 +10,7 @@ npm run build
 npm start
 ```
 
-Then open `http://www.ryzon18.test:8080`. Node 22.13 or later is needed (`node:sqlite`). `.test` names don't resolve by themselves: point `ryzon18.test` and its `www`, `api`, `auth`, `assetgame`, `clientsettings.api`, `realtime`, `notifications`, `presence` and `abtesting` names at 127.0.0.1 in `/etc/hosts`.
+Then open `http://www.ryzon18.test:8080`. Node 22.13 or later is needed (`node:sqlite`). `.test` names don't resolve by themselves: point `ryzon18.test` and its subdomains at 127.0.0.1 in `/etc/hosts` (`www`, `api`, `auth`, `assetgame`, `avatar`, `inventory`, `badges`, `friends`, `groups`, `games`, `catalog`, `realtime`, `notifications`, `presence`, `clientsettings.api`, and `static`, `js`, `images`, `ajax`, `t0` to `t7` under `cdn`). A real domain needs a wildcard DNS record for `*.<domain>`, `*.cdn.<domain>`, `*.api.<domain>` and `*.api.<domain>.<domain>`.
 
 - `npm run fetch` downloads everything listed in `reference/` and checks each file against its pinned sha256. Nothing it downloads is committed: `vendor/` holds the captures, which contain other people's 2018 data.
 - `npm run build` turns the captures into `vendor/templates`. It fails if the shared shell no longer reproduces each capture exactly, or if a username, user id, profile link or thumbnail from a capture is left in a template.
@@ -18,15 +18,18 @@ Then open `http://www.ryzon18.test:8080`. Node 22.13 or later is needed (`node:s
 
 ## Sources
 
-`reference/captures.json` lists the captured pages:
+`reference/captures.json` lists the captured pages. A 2018 capture is used wherever one exists; the rest are from 2017.
 
-| Page | Captured | Source |
+| Pages | Captured | Source |
 |---|---|---|
 | Home, Friends, Game detail | April 2018 | miikart archive, 2018 export |
-| Robux | December 2018 | miikart archive, 2018 export |
-| Landing (RollerCoaster) | 9 December 2018 | Common Crawl CC-MAIN-2018-51 |
-| Games | 15 November 2018 | Common Crawl CC-MAIN-2018-47 |
-| Login | 17 August 2018 | Common Crawl CC-MAIN-2018-34 |
+| Robux (app view) | December 2018 | miikart archive, 2018 export |
+| Landing, Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Group, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
+| Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, My Groups, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
+
+`tools/add-captures.py` pins a new capture and the bundles it loads.
+
+These were not in any archive, so they are ours, in the style of the pages around them: Send New Message, Report Abuse, Create Group and the group Join button, Create New Place, Configure Place, and creating or configuring badges and game passes. `src/pages/nav.css` is also ours: Roblox's December 2018 stylesheet opens the left navigation only from 1688 pixels wide, and this opens it from 1145.
 
 - `reference/bundles.json` lists the 2018 JS and CSS bundles those pages load (all still on Roblox's CDN), each with the source files its header names.
 - `reference/libs.json` lists jQuery and jQuery Migrate from ajax.aspnetcdn.com.
@@ -52,11 +55,45 @@ The header, left navigation, footer and the scripts every signed-in page loads a
 
 Every icon sprite referenced by the April 2018 base stylesheet (`leanbase___44d3ec…`) is gone from the CDN. The shell therefore links the English December 2018 base stylesheet from the Robux capture (`leanbase___49aad2…`). Its class names are the April ones, and its sprites are still served. The swap is `SHELL_LEANBASE` in `tools/build-templates.mjs`.
 
+## Modules
+
+| File | What it does |
+|---|---|
+| `src/pages.js`, `realpages.js`, `collection.js` | routes and data for the captured pages |
+| `src/avatar.js`, `thumbnails.js`, `models.js` | avatar editor API, pictures and 3D models |
+| `src/groups.js`, `grouppages.js` | groups, ranks, wall, join requests |
+| `src/products.js`, `productpages.js`, `productservices.js` | badges and game passes: storage, pages, in-game calls |
+| `src/creator.js` | Develop, places and uploads |
+| `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings, money and documents |
+| `src/reports.js` | abuse reports from the site and from inside games |
+
+Everything in the catalog, every badge and every pass is free: accounts have no Robux and no real money is handled.
+
+`npm run reports` prints the latest abuse reports (`npm run reports -- 200` for more). In-game ones include the chat log the RCC sends.
+
+## Pictures and 3D
+
+`THUMBNAIL_RCC_URL` points at a second RCCService that only renders avatars and places; without it they show a placeholder. Results are kept in `THUMBNAIL_DIR` until the avatar or place changes. The 3D button gets its model from the same RCC (`OBJ` output), split into parts named by their MD5 and served from `t0` to `t7.<CDN_DOMAIN>`, where Roblox's viewer looks for them. Catalog pictures come from Roblox's thumbnail service.
+
+## Site content and settings
+
+| Setting | Default | Holds |
+|---|---|---|
+| `NEWS_FILE` | `data/news.json` | `[{"title", "url"}]` for Blog News on Home; `terms.txt` and `privacy.txt` beside it are the Terms of Use and Privacy Policy (`# ` starts a heading) |
+| `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, `chatfilter.txt` |
+| `EMBLEM_DIR` | `data/emblems` | group emblems |
+| `ASSET_CACHE_DIR` | `data/assets` | assets fetched from Roblox, in the version that was current at the end of 2018 |
+| `DB_PATH` | `data/site2018.sqlite` | accounts and everything else |
+| `SITE_SECRET` | random at each start | set it, or CSRF tokens change on every restart |
+| `RELAY_TLS_CERT`, `RELAY_TLS_KEY` | made in `KEYS_DIR` | the certificate the game client is given for https calls |
+
+The public address must have no port (`PUBLIC_PORT=80` or `443`, with a proxy in front): the 2018 engine only loads assets and thumbnails from addresses without one.
+
 ## Hosts and endpoints
 
 | Host | Paths |
 |---|---|
-| www | `/`, `/home`, `/newlogin`, `/login`, `/authentication/logout`, `/UserCheck/*`, `/navigation/userData`, `/navigation/friendRequestData`, `/notification-stream/notification-stream-data`, `/home/recently-visited-places`, `/user/favorites/places`, `/regex/email` |
+| www | the pages, `/`, `/home`, `/newlogin`, `/login`, `/authentication/logout`, `/UserCheck/*`, `/navigation/userData`, `/navigation/friendRequestData`, `/notification-stream/notification-stream-data`, `/home/recently-visited-places`, `/user/favorites/places`, `/regex/email` |
 | api | `/signup/v1` |
 | auth | `/v1/login` |
 | notifications | `/v2/stream-notifications/*` |
