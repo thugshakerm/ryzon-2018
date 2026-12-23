@@ -34,9 +34,8 @@ export function loadTemplates(vendorDir, rewrite) {
     baseCss: read('base-css.html'),
     landing: read('landing.html'),
     login: read('login.html'),
-    developCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___c991c67a63a12c667b570e6ed1df5c9d_m.css/fetch>'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'catalog', 'usersearch', 'groupsearch', 'groups', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }

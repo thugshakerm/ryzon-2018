@@ -14,7 +14,7 @@ export function createMarket({ db, now, wardrobe }) {
     add: db.prepare('INSERT OR IGNORE INTO inventory (user_id, kind, item_id, created_at) VALUES (?, ?, ?, ?)'),
     drop: db.prepare('DELETE FROM inventory WHERE user_id = ? AND kind = ? AND item_id = ?'),
     has: db.prepare('SELECT 1 FROM inventory WHERE user_id = ? AND kind = ? AND item_id = ?'),
-    of: db.prepare('SELECT kind, item_id AS id FROM inventory WHERE user_id = ? ORDER BY created_at DESC, item_id'),
+    of: db.prepare('SELECT kind, item_id AS id, created_at AS at FROM inventory WHERE user_id = ? ORDER BY created_at DESC, item_id'),
   };
   const items = new Map();
   for (const a of wardrobe.assets) items.set(`asset:${a.id}`, { kind: 'asset', id: a.id, name: a.name, type: a.type, typeName: TYPE_NAMES[a.type] ?? 'Item' });
@@ -30,6 +30,7 @@ export function createMarket({ db, now, wardrobe }) {
     add: (userId, item) => q.add.run(userId, item.kind, item.id, now()),
     remove: (userId, item) => q.drop.run(userId, item.kind, item.id),
     owns: (userId, item) => Boolean(q.has.get(userId, item.kind, item.id)),
+    purchases: (userId) => q.of.all(userId).map((r) => ({ at: r.at, item: items.get(`${r.kind}:${r.id}`) })).filter((r) => r.item),
     inventory: (userId) => q.of.all(userId).map((r) => items.get(`${r.kind}:${r.id}`)).filter(Boolean),
   };
 }

@@ -22,7 +22,9 @@
   function say(form, text, ok) {
     var out = form.querySelector('.form-message');
     out.textContent = text;
-    out.classList.toggle('text-success', Boolean(ok));
+    out.style.display = text ? '' : 'none';
+    out.classList.toggle('status-confirm', Boolean(ok));
+    out.classList.toggle('status-error', !ok);
   }
 
   document.addEventListener('submit', function (event) {
@@ -60,27 +62,25 @@
     });
   });
 
-  document.addEventListener('click', function (event) {
-    var button = event.target.closest('[data-item-action]');
-    if (!button) return;
-    var box = button.parentNode;
-    var action = button.getAttribute('data-item-action');
-    var bundle = box.getAttribute('data-item-kind') === 'bundle';
-    var id = box.getAttribute('data-item-id');
-    var url = action === 'wear' ? box.getAttribute('data-avatar') + '/v1/avatar/' + (bundle ? 'bundles/' : 'assets/') + id + '/wear' : '/' + (bundle ? 'bundles/' : 'catalog/') + id + '/' + action;
-    button.disabled = true;
-    say(box, '', true);
-    send(url, '').then(function () {
-      if (action === 'wear') say(box, 'You are now wearing this item.', true);
-      else {
-        box.querySelector('[data-item-action=get]').hidden = action === 'get';
-        box.querySelector('[data-item-action=wear]').hidden = action !== 'get';
-        box.querySelector('[data-item-action=delete]').hidden = action !== 'get';
-      }
-    }).catch(function (error) {
-      say(box, error.message, false);
-    }).then(function () {
-      button.disabled = false;
+  function open(id) {
+    var chosen = document.querySelector('.configure-pane[data-pane="' + id + '"]');
+    if (!chosen) return;
+    document.querySelectorAll('.configure-pane').forEach(function (pane) {
+      pane.style.display = pane === chosen ? '' : 'none';
     });
-  });
+    document.querySelectorAll('.verticaltab').forEach(function (tab) {
+      tab.classList.toggle('selected', tab.getAttribute('data-pane') === id);
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    var tab = event.target.closest('.verticaltab[data-pane]');
+    if (tab) open(tab.getAttribute('data-pane'));
+    if (event.target.closest('#LibraryTabLink')) {
+      event.stopPropagation();
+      location.href = '/develop/library';
+    }
+  }, true);
+
+  if (/^#nav-\w+$/.test(location.hash)) open(location.hash.slice(5));
 })();

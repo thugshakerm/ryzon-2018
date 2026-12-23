@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { escapeHtml } from './templates.js';
+import { escapeHtml, render } from './templates.js';
 
 const PLACE_LIMIT = 200;
 const PLACE_MAX = 64 * 1024 * 1024;
@@ -93,52 +93,67 @@ export function createPlaces({ dir, games }) {
   };
 }
 
-export function createCreatorPages({ places, games, gameServers, page, json, html, csrfOk, form, version, css, placeImage }) {
+const VIEWS = [['View=9', 'Places'], ['Page=universes', 'Games'], ['View=10', 'Models'], ['View=13', 'Decals'], ['View=21', 'Badges'], ['View=34', 'Game Passes'], ['View=3', 'Audio'], ['View=24', 'Animations'], ['View=40', 'Meshes'], ['View=11', 'Shirts'], ['View=2', 'T-Shirts'], ['View=12', 'Pants'], ['View=38', 'Plugins']];
+
+export function createCreatorPages({ places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage }) {
+  const t = templates.pages.develop;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC' });
-  const count = (n) => Number(n).toLocaleString('en-US');
   const types = { PlayerChoice: 'Player Choice', MorphToR6: 'R6', MorphToR15: 'R15' };
-  const script = `<script src=/pages/forms.js?v=${version} defer></script>`;
-  const fields = (g) => `<div class=form-group><label class=text-label for=place-name>Name</label><input id=place-name name=name class="form-control input-field" maxlength=50 required value="${escapeHtml(g.name ?? '')}"></div>
-<div class=form-group><label class=text-label for=place-description>Description</label><textarea id=place-description name=description class="form-control input-field" rows=6 maxlength=1000>${escapeHtml(g.description ?? '')}</textarea></div>
-<div class=form-group><label class=text-label for=place-avatar>Avatar Type</label><select id=place-avatar name=avatarType class="form-control input-field">${Object.entries(types).map(([v, t]) => `<option value=${v}${g.avatarType === v ? ' selected' : ''}>${t}</option>`).join('')}</select></div>`;
+  const tail = `<script src=/pages/forms.js?v=${version}></script>`;
+  const style = `<link rel=stylesheet href=/pages/extra.css?v=${version}>`;
+  const send = (req, res, user, info, content) => html(res, 200, page(req, user, { ...t, ...info }, `${style}${content}${tail}`));
+  const message = '<div class="status-error form-message" role=alert style=display:none></div>';
+  const submit = (label) => `${message}<button type=submit class="btn-medium btn-primary">${label}</button>`;
+  const field = (id, label, control) => `<div class=place-field><label class=form-label for=${id}>${label}</label>${control}</div>`;
+  const fields = (g) => `${field('place-name', 'Name:', `<input id=place-name name=name class="text-box text-box-medium" maxlength=50 required value="${escapeHtml(g.name ?? '')}">`)}${field('place-description', 'Description:', `<textarea id=place-description name=description class=text-box rows=8 maxlength=1000>${escapeHtml(g.description ?? '')}</textarea>`)}${field('place-avatar', 'Avatar Type:', `<select id=place-avatar name=avatarType class=form-select>${Object.entries(types).map(([v, label]) => `<option value=${v}${g.avatarType === v ? ' selected' : ''}>${label}</option>`).join('')}</select>`)}`;
 
-  function develop(req, user) {
-    const list = games.createdBy(user.id).sort((a, b) => b.updated - a.updated);
-    const rows = list.map((g) => `<table class=item-table data-item-id=${g.id} data-type=game><tr><td class=image-col><a href="/games/${g.id}/${g.slug}" class=game-image><img alt="${escapeHtml(g.name)}" src="${escapeHtml(placeImage(g.id, 69, 69))}"></a></td>
-<td class=name-col><a class=title href="/games/${g.id}/${g.slug}">${escapeHtml(g.name)}</a><table class=details-table><tr><td class=item-date><span>Updated:</span> ${day(g.updated)}</td></tr></table></td>
-<td class=stats-col-games><div class=totals-label>Total Visitors: <span>${count(g.visits)}</span></div><div class=totals-label>Playing: <span>${count(g.players)}</span></div></td>
-<td class=edit-col><a class="btn-control btn-control-large" href="/places/${g.id}/update">Edit</a></td></tr></table><div class=separator></div>`).join('');
-    const content = `<link rel=stylesheet href=/pages/extra.css?v=${version}><div class=creator-page><h1>Develop</h1><div id=MyCreationsTab class=tab-active><div class=BuildPageContent><table id=build-page><tr><td class="menu-area divider-right"><a href=/develop class="tab-item tab-item-selected">Places</a><a href=/catalog class=tab-item>Catalog</a></td>
-<td class=content-area><table class=section-header><tr><td class=content-title><h2 class=header-text>Places</h2></td><td class=header-action><a class="btn-primary-md" href=/places/create>Create New Place</a></td></tr></table><div class="items-container games-container">${rows || '<p class=empty-note>You have not created any places yet.</p>'}</div></td></tr></table></div></div></div>`;
-    return page(req, user, { title: 'Develop', pageName: 'Develop', path: '/develop', pageCss: css }, content);
+  function develop(req, res, user, params) {
+    const view = params.get('page') ? `Page=${params.get('page').toLowerCase()}` : `View=${Number(params.get('view')) || 9}`;
+    const [selected, heading] = VIEWS.find(([v]) => v === view) ?? VIEWS[0];
+    const isPlaces = selected === 'View=9' || selected === 'Page=universes';
+    const list = isPlaces ? games.createdBy(user.id).sort((a, b) => b.updated - a.updated) : [];
+    const rows = list.map((g) => render(t.placeRow, { placeId: g.id, rowType: selected === 'View=9' ? 'game' : 'universes', gameUrl: `/games/${g.id}/${g.slug}`, picture: placeImage(g.id, 69, 69), placeName: g.name, updated: day(g.updated), visits: count(g.visits), playing: count(g.players) })).join('');
+    send(req, res, user, { title: 'Develop', path: '/develop' }, render(t.content, {
+      heading, rows: rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.</p>`,
+      menu: VIEWS.map(([v, label]) => `<a href="/develop?${v}" class="tab-item${v === selected ? ' tab-item-selected' : ''}">${label}</a>`).join(''),
+      createButton: isPlaces ? '<a href=/places/create id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>' : '',
+    }));
   }
 
-  function create(req, user) {
-    return page(req, user, { title: 'Create a Place', pageName: 'Develop', path: '/places/create' }, `<link rel=stylesheet href=/pages/extra.css?v=${version}><div class="row page-content narrow-page"><h1>Create a Place</h1><form class="section-content" data-post=/places/create>
-${fields({ name: `${user.username}'s Place` })}
-<div class=form-group><label class=text-label for=place-file>Place file</label><input id=place-file type=file accept=.rbxl,.rbxlx data-upload=file><p class=text-footer>Leave this empty to start with a baseplate.</p></div>
-<p class="text-error form-message" role=alert></p><button type=submit class=btn-primary-md>Create Place</button> <a class=btn-control-md href=/develop>Cancel</a></form></div>${script}`);
+  function create(req, res, user) {
+    send(req, res, user, { title: 'Create New Place', path: '/places/create' }, `<div id=Body class=body-width><h1>Create New Place</h1><form class=place-form data-post=/places/create>${fields({ name: `${user.username}'s Place` })}${field('place-file', 'Place File:', '<input id=place-file type=file accept=.rbxl,.rbxlx data-upload=file><div class=footnote>Leave this empty to start with a Baseplate.</div>')}${submit('Create Place')} <a class="btn-medium btn-negative" href=/develop>Cancel</a></form></div>`);
   }
 
-  function update(req, user, g) {
-    return page(req, user, { title: `Configure ${g.name}`, pageName: 'Develop', path: `/places/${g.id}/update` }, `<link rel=stylesheet href=/pages/extra.css?v=${version}><div class="row page-content narrow-page"><h1>Configure Place</h1><p><a class=text-link href="/games/${g.id}/${g.slug}">Back to ${escapeHtml(g.name)}</a></p>
-<form class="section-content" data-post=/places/${g.id}/update><h3>Basic Settings</h3>${fields(g)}<p class="text-error form-message" role=alert></p><button type=submit class=btn-primary-md>Save</button></form>
-<form class="section-content" data-upload-to=/places/${g.id}/file><h3>Place File</h3><div class=form-group><input type=file accept=.rbxl,.rbxlx required aria-label="Place file"></div><p class=text-footer>Servers that are already running keep the old version until they close.</p><p class="text-error form-message" role=alert></p><button type=submit class=btn-primary-md>Upload</button></form>
-<form class="section-content" data-upload-to=/places/${g.id}/picture><h3>Picture</h3><img class=place-picture alt="" src="${escapeHtml(placeImage(g.id, 576, 324))}"><div class=form-group><input type=file accept=image/png required aria-label="Picture"></div><p class="text-error form-message" role=alert></p><button type=submit class=btn-primary-md>Upload Picture</button></form>
-<form class="section-content" data-post=/places/${g.id}/shutdown><h3>Servers</h3><p>${count(g.players)} playing now.</p><p class="text-error form-message" role=alert></p><button type=submit class=btn-alert-md>Shut Down All Servers</button></form></div>${script}`);
+  function update(req, res, user, g) {
+    const picture = (w, h) => escapeHtml(placeImage(g.id, w, h));
+    const tabs = [
+      ['basic', 'Basic Settings', `<form class=place-form data-post=/places/${g.id}/update><h2>Basic Settings</h2>${fields(g)}${submit('Save')}</form>`],
+      ['file', 'Place File', `<form class=place-form data-upload-to=/places/${g.id}/file><h2>Place File</h2>${field('new-file', 'Upload a new version:', '<input id=new-file type=file accept=.rbxl,.rbxlx required>')}<div class=footnote>Servers that are already running keep the old version until they are shut down.</div>${submit('Upload')}</form>`],
+      ['picture', 'Thumbnail', `<form class=place-form data-upload-to=/places/${g.id}/picture><h2>Thumbnail</h2><img class=place-picture alt="${escapeHtml(g.name)}" src="${picture(576, 324)}">${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form>`],
+      ['servers', 'Servers', `<form class=place-form data-post=/places/${g.id}/shutdown><h2>Servers</h2><p>${count(g.players)} playing now.</p>${submit('Shut Down All Servers')}</form>`],
+    ];
+    send(req, res, user, { title: `Configure ${g.name}`, path: `/places/${g.id}/update` }, `<div id=Body class=body-width><h1>Configure Place</h1><p><a href="/games/${g.id}/${g.slug}">${escapeHtml(g.name)}</a></p><div id=configure-place><div class="divider-right menu-area">${tabs.map(([id, label], i) => `<div class="verticaltab${i ? '' : ' selected'}" data-pane=${id}><a href=#nav-${id}>${label}</a></div>`).join('')}<div class=back-to-develop><a class="btn-control btn-control-medium" href=/develop>Back To Develop</a></div></div><div class=configure-content>${tabs.map(([id, , content], i) => `<div class=configure-pane data-pane=${id}${i ? ' style=display:none' : ''}>${content}</div>`).join('')}</div><div style=clear:both></div></div></div>`);
   }
 
-  return async function handle(req, res, lower, user) {
+  return async function handle(req, res, lower, user, params) {
     const place = /^\/places\/(\d+)\/(update|file|picture|shutdown)$/.exec(lower);
     if (req.method === 'GET' || req.method === 'HEAD') {
-      if (lower === '/develop') return html(res, 200, develop(req, user)), true;
-      if (lower === '/places/create') return html(res, 200, create(req, user)), true;
+      if (lower === '/develop') return develop(req, res, user, params), true;
+      if (lower === '/places/create') return create(req, res, user), true;
       const g = place?.[2] === 'update' && places.owned(user.id, Number(place[1]));
-      if (g) return html(res, 200, update(req, user, g)), true;
+      if (g) return update(req, res, user, g), true;
       return false;
     }
-    if (req.method !== 'POST' || !(place || lower === '/places/create')) return false;
+    const shutdown = lower === '/games/shutdown-all-instances' || lower === '/universes/shutdown-all-games';
+    if (req.method !== 'POST' || !(place || shutdown || lower === '/places/create')) return false;
     if (!csrfOk(req, res)) return true;
+    if (shutdown) {
+      const f = await form(req);
+      const owned = places.owned(user.id, Number(f.get('placeid') ?? f.get('universeid')));
+      if (owned) await gameServers.shutdown(owned.id);
+      json(res, owned ? 200 : 403, { success: Boolean(owned) });
+      return true;
+    }
     if (lower === '/places/create') {
       const f = await form(req);
       const made = places.create(user, { name: f.get('name'), description: f.get('description'), avatarType: f.get('avatartype') });

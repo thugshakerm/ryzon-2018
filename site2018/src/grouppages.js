@@ -7,7 +7,6 @@ const MEMBERS = 12;
 const ADMIN_MEMBERS = 10;
 const POSTS = 10;
 const RESULTS = 10;
-const OFFSET = '<style>.container-main{padding-top:52px;}</style>';
 const WALL = 'ctl00$cphRoblox$GroupWallPane$GroupWallPager';
 const ROLES = 'ctl00$cphRoblox$rbxGroupRoleSetMembersPane';
 
@@ -82,10 +81,10 @@ export function createGroupPages({ groups, templates, page, json, html, sendFile
       wallPager: pager(WALL, 'wall', wallPage, wallPages),
       controls: render(t.controls, { controlItems: controls(g, user, role, mine) }),
     });
-    html(res, 200, page(req, user, { ...t, title: g.name, path: `/groups/${g.id}/${slug(g.name)}` }, `${OFFSET}<form id=aspnetForm class=groups-form data-group-id=${g.id}>${content}</form>${script}`));
+    html(res, 200, page(req, user, { ...t, title: g.name, path: `/groups/${g.id}/${slug(g.name)}` }, `<form id=aspnetForm class=groups-form data-group-id=${g.id}>${content}</form>${script}`));
   }
 
-  const frame = (heading, body) => `${OFFSET}<style>#Body{padding:10px;width:970px;}</style><div id="Body" class="body-width">${heading}${body}</div>${script}`;
+  const frame = (heading, body) => `<style>#Body{padding:10px;width:970px;}</style><div id="Body" class="body-width">${heading}${body}</div>${script}`;
 
   function createPage(req, res, user) {
     const field = (label, control) => `<div style="margin-bottom:15px"><div class="form-label">${label}</div>${control}</div>`;

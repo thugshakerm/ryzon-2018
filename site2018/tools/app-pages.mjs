@@ -1,4 +1,6 @@
+import { developContent } from './develop-page.mjs';
 import { groupContent } from './group-page.mjs';
+import { badgesContent, documentContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
 const AD_BLOCK = /<div id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right))"?[ >]/;
@@ -147,20 +149,25 @@ const APP_PAGES = {
       .replace('data-is-new-account-country-setting-enabled="true"', 'data-is-new-account-country-setting-enabled="false"'),
   },
   groups: { older: true, root: '<div id="Body"', content: groupContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___97752159f1f172672c0c59de45cda89c'] },
+  develop: { older: true, root: '<div id=Body', content: developContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___1e859b9dae24c5746abf8d028ea42a65'] },
+  money: { older: true, root: '<div id="Body"', content: moneyContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___98fa5ae5259022e09d023eb90253ac78'] },
+  robux2017: { older: true, content: robuxContent },
+  membership: { older: true, signedOut: true, root: '<div id=Body class', content: membershipContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___8f2916e7f643ac364bd6a08bff1f2551'] },
+  robloxbadges: { older: true, signedOut: true, content: badgesContent },
+  terms: { older: true, signedOut: true, content: documentContent },
+  privacy: { older: true, signedOut: true, content: documentContent },
   usersearch: { content: (s) => s },
   groupsearch: { content: (s) => s },
 };
 
 export const APP_PAGE_IDS = Object.keys(APP_PAGES);
 
-export function appPages(captures, templateBundles, angularBundles, languageStrings) {
+export function appPages(captures, templateBundles, angularBundles, languageStrings, pageBundles) {
   const scripts = Object.fromEntries(Object.entries(captures).map(([id, html]) => [id, [...html.matchAll(BUNDLE)].map((m) => m[1])]));
-  const older = Object.keys(captures).filter((id) => APP_PAGES[id].older).map((id) => scripts[id]);
-  const shared = new Set(older[0].filter((h) => older.every((l) => l.includes(h))));
   const ext = new Map(Object.values(captures).flatMap((html) => [...html.matchAll(BUNDLE)].map((m) => [m[1], `.js${m[2] ?? ''}`])));
   const tag = (h) => `<script src=https://js.rbxcdn.com/${h}${ext.get(h)}></script>`;
   return Object.fromEntries(Object.entries(captures).map(([id, html]) => {
-    const all = scripts[id].filter((h) => !shared.has(h));
+    const all = scripts[id].filter((h) => !APP_PAGES[id].older || pageBundles.has(h));
     const apps = all.filter((h) => !templateBundles.has(h));
     const r = contentRange(html, APP_PAGES[id].root);
     const slots = {};
@@ -169,7 +176,7 @@ export function appPages(captures, templateBundles, angularBundles, languageStri
     const css = (APP_PAGES[id].css?.map((name) => `https://static.rbxcdn.com/css/${name}_m.css/fetch`) ?? [...new Set(html.match(PAGE_CSS))]).map((u) => `<link rel=stylesheet href=${u}>`).join('');
     const pageName = /data-internal-page-name=["']?([A-Za-z]*)/.exec(html)[1] || (id === 'groupsearch' ? 'GroupSearch' : 'Page');
     return [id, {
-      title, pageName, signedOutTemplates: !APP_PAGES[id].older, languageScript: APP_PAGES[id].older ? '' : `<script>${languageStrings.get(scripts[id].find((h) => languageStrings.has(h)))}</script>`, angularScript: APP_PAGES[id].older ? '' : tag(scripts[id].find((h) => angularBundles.has(h))), pageCss: css, pageEndpoints: '', content, ...slots,
+      title, pageName, signedOutTemplates: !APP_PAGES[id].older || Boolean(APP_PAGES[id].signedOut), languageScript: APP_PAGES[id].older ? '' : `<script>${languageStrings.get(scripts[id].find((h) => languageStrings.has(h)))}</script>`, angularScript: APP_PAGES[id].older ? '' : tag(scripts[id].find((h) => angularBundles.has(h))), pageCss: css, pageEndpoints: '', content, ...slots,
       pageTemplates: all.filter((h) => templateBundles.has(h)).map(tag).join(''),
       pageScripts: (APP_PAGES[id].older ? apps : apps.slice(-1)).map(tag).join(''),
     }];

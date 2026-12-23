@@ -385,7 +385,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       headAppLinks: page.headAppLinks,
       pageName: page.pageName,
       canonical: page.canonical,
-      baseCss: page.pageCss.includes('/MainCSS___') ? '' : templates.baseCss,
+      baseCss: page.pageCss.includes('/MainCSS___') ? '<style>.container-main{padding-top:52px}</style>' : templates.baseCss,
       pageCss: page.pageCss,
       pageEndpoints: page.pageEndpoints,
       pageTemplates: page.pageTemplates,

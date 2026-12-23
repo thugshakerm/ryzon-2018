@@ -49,14 +49,16 @@ async function pageTemplateBundles() {
   const templates = new Set();
   const angular = new Set();
   const strings = new Map();
+  const pageBundles = new Set();
   for (const b of bundles.filter((x) => x.kind === 'js')) {
     const js = await readFile(cdnFile(b.url), 'utf8');
     if (js.includes('angular.module("pageTemplateApp"')) templates.add(b.name);
+    if (/^[^\n]*[bB]undle: page(?:_splitApps)?___/.test(js)) pageBundles.add(b.name);
     const language = js.split(/\n?;\/\/ (?=[~\w])/).filter((part) => /^~\/Generated\/js\/Roblox_TranslationResources_\S+\s/.test(part)).map((part) => part.slice(part.indexOf('\n') + 1).trim());
     if (language.length && js.includes('leancore/BootstrapNamespacing.js')) strings.set(b.name, language.join('\n'));
     if (js.slice(0, 2000).includes('angular/angular.min.js')) angular.add(b.name);
   }
-  return { bundles, templates, angular, strings };
+  return { bundles, templates, angular, strings, pageBundles };
 }
 
 function slotHead(pre, slots) {
@@ -276,7 +278,7 @@ async function gamesPage() {
 
 async function main() {
   await mkdir(path.join(out, 'pages'), { recursive: true });
-  const { bundles, templates, angular, strings } = await pageTemplateBundles();
+  const { bundles, templates, angular, strings, pageBundles } = await pageTemplateBundles();
   const shellBundles = new Set(
     bundles.filter((b) => b.kind === 'js' && SIGNED_IN.every((p) => b.pages.includes(p))).map((b) => b.name),
   );
@@ -337,7 +339,7 @@ async function main() {
   const apps = {};
   for (const id of APP_PAGE_IDS) apps[id] = sanitize(await readFile(path.join(vendor, 'captures', `${id}.html`), 'utf8'));
   const viewer = captureUser(apps.avatar);
-  for (const [id, page] of Object.entries(appPages(apps, templates, angular, strings))) {
+  for (const [id, page] of Object.entries(appPages(apps, templates, angular, strings, pageBundles))) {
     page.content = tokenizeUser(page.content, viewer);
     others[id] = page;
     for (const p of personalDataLeft(JSON.stringify(page), viewer)) problems.push(`${id}: ${p}`);
