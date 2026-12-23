@@ -6,10 +6,12 @@ export const ASSET_TYPES = {
 
 const LIMITS = { 8: 3 };
 const GEAR = 19;
-const CLASSIC_HEAD = 17;
+const MODERN_HEAD = 79;
+export const OUTFIT_USER_BASE = 2000000000;
 const ANIMATIONS = { 48: 'climb', 50: 'fall', 51: 'idle', 52: 'jump', 53: 'run', 54: 'swim', 55: 'walk' };
 const COLOR_PARTS = ['head', 'torso', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
 const MAX_WORN = 40;
+const MAX_OUTFITS = 100;
 
 export const AVATAR_RULES = {
   playerAvatarTypes: ['R6', 'R15'],
@@ -44,8 +46,9 @@ const DEFAULT = {
 
 const depthOf = (width) => Math.round((0.5 + width / 2) * 100) / 100;
 
-export function createCatalogInfo({ db, fetchImpl = fetch, retries = 5, delay = 1000 }) {
+export function createCatalogInfo({ db, faces = [], fetchImpl = fetch, retries = 5, delay = 1000 }) {
   db.exec('CREATE TABLE IF NOT EXISTS catalog_info (kind TEXT NOT NULL, id INTEGER NOT NULL, info TEXT NOT NULL, PRIMARY KEY (kind, id))');
+  const faceByName = new Map(faces.map((f) => [f.name, f]));
   const find = db.prepare('SELECT info FROM catalog_info WHERE kind = ? AND id = ?');
   const save = db.prepare('INSERT OR REPLACE INTO catalog_info (kind, id, info) VALUES (?, ?, ?)');
 
@@ -71,15 +74,16 @@ export function createCatalogInfo({ db, fetchImpl = fetch, retries = 5, delay = 
 
   return {
     asset: (id) =>
-      cached('asset', id, `https://economy.roblox.com/v2/assets/${id}/details`, (d) => ({ id, name: String(d.Name ?? ''), type: d.AssetTypeId === 79 ? CLASSIC_HEAD : Number(d.AssetTypeId) })),
+      cached('asset2018', id, `https://economy.roblox.com/v2/assets/${id}/details`, (d) => ({ id, name: String(d.Name ?? ''), type: Number(d.AssetTypeId) })),
     bundle: (id) =>
-      cached('bundle', id, `https://catalog.roblox.com/v1/bundles/${id}/details`, (d) => ({
+      cached('bundle2018', id, `https://catalog.roblox.com/v1/bundles/${id}/details`, (d) => ({
         id,
         name: String(d.name ?? ''),
         kind: String(d.bundleType ?? ''),
         items: (d.items ?? [])
           .filter((i) => i.type === 'Asset')
-          .map((i) => ({ id: i.id, name: String(i.name ?? ''), type: i.assetType === 79 ? CLASSIC_HEAD : i.assetType }))
+          .map((i) => ({ id: i.id, name: String(i.name ?? ''), type: i.assetType }))
+          .map((i) => (i.type === MODERN_HEAD && faceByName.get(i.name.replace(/ - Head$/, ''))) || i)
           .filter((i) => ASSET_TYPES[i.type]),
       })),
   };
@@ -88,6 +92,11 @@ export function createCatalogInfo({ db, fetchImpl = fetch, retries = 5, delay = 
 export function createAvatars({ db, info }) {
   db.exec('CREATE TABLE IF NOT EXISTS avatars (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, avatar TEXT NOT NULL)');
   const find = db.prepare('SELECT avatar FROM avatars WHERE user_id = ?');
+  db.exec('CREATE TABLE IF NOT EXISTS outfits (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, avatar TEXT NOT NULL)');
+  const outfitList = db.prepare('SELECT id, name FROM outfits WHERE user_id = ? ORDER BY id DESC');
+  const outfitById = db.prepare('SELECT user_id, avatar FROM outfits WHERE id = ?');
+  const addOutfit = db.prepare('INSERT INTO outfits (user_id, name, avatar) VALUES (?, ?, ?)');
+  const dropOutfit = db.prepare('DELETE FROM outfits WHERE id = ? AND user_id = ?');
   const save = db.prepare('INSERT INTO avatars (user_id, avatar) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET avatar = excluded.avatar');
 
   function get(userId) {
@@ -189,8 +198,25 @@ export function createAvatars({ db, info }) {
         emotes: [],
       };
     },
-    forGame(userId, universeType = 'PlayerChoice') {
-      const a = get(userId);
+    outfits: (userId) => outfitList.all(userId).map((o) => ({ id: Number(o.id), name: o.name, isEditable: true })),
+    createOutfit(userId, name) {
+      const text = String(name ?? '').trim();
+      if (!text || text.length > 25 || outfitList.all(userId).length >= MAX_OUTFITS) return false;
+      addOutfit.run(userId, text, JSON.stringify(get(userId)));
+      return true;
+    },
+    wearOutfit(userId, id) {
+      const row = outfitById.get(id);
+      if (row?.user_id !== userId) return false;
+      save.run(userId, row.avatar);
+      return true;
+    },
+    deleteOutfit: (userId, id) => dropOutfit.run(id, userId).changes > 0,
+    outfitForGame(id) {
+      const row = outfitById.get(id);
+      return row ? avatars.forGame(row.user_id, 'PlayerChoice', { ...structuredClone(DEFAULT), ...JSON.parse(row.avatar) }) : null;
+    },
+    forGame(userId, universeType = 'PlayerChoice', a = get(userId)) {
       const resolved = universeType === 'MorphToR6' ? 'R6' : universeType === 'MorphToR15' ? 'R15' : a.type;
       const depth = depthOf(a.scales.width);
       const animations = Object.fromEntries(a.assets.filter((x) => ANIMATIONS[x.type]).map((x) => [ANIMATIONS[x.type], x.id]));
@@ -217,13 +243,14 @@ export function createAvatars({ db, info }) {
   return avatars;
 }
 
-export function createAvatarRoutes({ avatars, info, json, readBody, session, csrfOk, userExists }) {
+export function createAvatarRoutes({ avatars, info, wardrobe, json, readBody, session, csrfOk, userExists }) {
   const fail = (res, status, message) => json(res, status, { errors: [{ code: status === 404 ? 4 : 1, message }] });
   const done = (res, ok, message = 'The request is not valid.') => (ok ? json(res, 200, { success: true }) : fail(res, 400, message));
 
   return async function handle(req, res, url) {
     const p = url.pathname.replace(/\/+$/, '').toLowerCase();
     if (req.method === 'GET') {
+      if (p === '/v1/wardrobe') return json(res, 200, wardrobe);
       if (p === '/v1/avatar-rules') return json(res, 200, AVATAR_RULES);
       const other = /^\/v1\/users\/(\d+)\/(avatar|currently-wearing)$/.exec(p);
       if (other) {
@@ -242,6 +269,7 @@ export function createAvatarRoutes({ avatars, info, json, readBody, session, csr
     const user = session(req).user;
     if (!user) return fail(res, 401, 'Authorization has been denied for this request.');
     if (req.method === 'GET' && p === '/v1/avatar') return json(res, 200, avatars.describe(user.id));
+    if (req.method === 'GET' && p === '/v1/avatar/outfits') return json(res, 200, { data: avatars.outfits(user.id) });
     if (req.method === 'GET' && p === '/v1/avatar/metadata') {
       return json(res, 200, { enableDefaultClothingMessage: false, isAvatarScaleEmbeddedInTab: false, isBodyTypeScaleOutOfTab: true, scaleHeightIncrement: 0.05, scaleWidthIncrement: 0.05, scaleHeadIncrement: 0.05, scaleProportionIncrement: 0.05, scaleBodyTypeIncrement: 0.05, supportProportionAndBodyType: true, showDefaultClothingMessageOnPageLoad: false, areThreeDeeThumbsEnabled: false });
     }
@@ -253,6 +281,8 @@ export function createAvatarRoutes({ avatars, info, json, readBody, session, csr
       if (item[3] === 'remove') return item[1] === 'assets' ? done(res, avatars.remove(user.id, id)) : false;
       return done(res, item[1] === 'assets' ? await avatars.wear(user.id, id) : await avatars.wearBundle(user.id, id), 'This item cannot be worn.');
     }
+    const outfit = /^\/v1\/avatar\/outfits\/(\d+)\/(wear|delete)$/.exec(p);
+    if (outfit) return done(res, avatars[outfit[2] === 'wear' ? 'wearOutfit' : 'deleteOutfit'](user.id, Number(outfit[1])), 'The outfit does not exist.');
     if (p === '/v1/avatar/redraw-thumbnail') return json(res, 200, {});
     let data;
     try {
@@ -260,6 +290,7 @@ export function createAvatarRoutes({ avatars, info, json, readBody, session, csr
     } catch {
       return fail(res, 400, 'The request is not valid.');
     }
+    if (p === '/v1/avatar/outfits/create') return done(res, avatars.createOutfit(user.id, data.name), 'Outfits need a name of up to 25 characters, and you can save up to 100.');
     if (p === '/v1/avatar/set-player-avatar-type') return done(res, avatars.setType(user.id, data.playerAvatarType));
     if (p === '/v1/avatar/set-body-colors') return done(res, avatars.setColors(user.id, data));
     if (p === '/v1/avatar/set-scales') return done(res, avatars.setScales(user.id, data));

@@ -20,6 +20,23 @@ function setup() {
   return { avatars: createAvatars({ db, info }), calls: () => calls };
 }
 
+test('outfits save a look, bring it back and belong to one user', async () => {
+  const { avatars } = setup();
+  await avatars.wear(1, 1);
+  assert.equal(avatars.createOutfit(1, '  '), false);
+  assert.ok(avatars.createOutfit(1, 'Red'));
+  const [{ id }] = avatars.outfits(1);
+  avatars.remove(1, 1);
+  assert.deepEqual(avatars.outfitForGame(id).accessoryVersionIds, [1]);
+  assert.deepEqual(avatars.forGame(1).accessoryVersionIds, []);
+  assert.equal(avatars.wearOutfit(2, id), false);
+  assert.equal(avatars.deleteOutfit(2, id), false);
+  assert.ok(avatars.wearOutfit(1, id));
+  assert.deepEqual(avatars.get(1).assets.map((a) => a.id), [1]);
+  assert.ok(avatars.deleteOutfit(1, id));
+  assert.equal(avatars.outfitForGame(id), null);
+});
+
 test('wearing replaces same-type items, keeps three hats and drops newer asset types', async () => {
   const { avatars, calls } = setup();
   assert.deepEqual(await avatars.setWearing(1, [1, 2, 3, 5, 9, 99]), [9, 99]);

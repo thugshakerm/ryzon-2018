@@ -1,0 +1,39 @@
+<link rel=stylesheet href=/pages/avatar.css?v=@@version@@>
+<div class=content id=avatar-editor data-user-id=@@userId@@ data-avatar-origin="@@avatarOrigin@@"><div class=MyRobloxContainer>
+<h1>Avatar Customizer</h1>
+<div class="Column1f left-nav-menu">
+<div id=UserAvatar class=thumbnail-holder><span class=thumbnail-span><img alt="@@username@@" src="@@avatarImage@@"></span></div>
+<div class=ReDrawAvatar><span>Something wrong with your avatar?</span><br><a href=# id=redraw>Click here to re-draw it!</a></div>
+<div class=AvatarPickerRadioButtons><h2>Avatar Type</h2><div class=SetPlayerAvatarTypeRadioButtons>
+<span class=playerAvatarType><input id=PlayerAvatarTypeR6 type=radio name=SetPlayerAvatarType value=R6><label for=PlayerAvatarTypeR6>R6</label></span>
+<span class=playerAvatarType><input id=PlayerAvatarTypeR15 type=radio name=SetPlayerAvatarType value=R15><label for=PlayerAvatarTypeR15>R15</label></span>
+</div></div>
+<div class=AvatarPickerScale><h2>Scaling</h2>
+<div class=scale-holder data-scale=height><div>Height</div><input class=scale-input type=range><div class=scale-label></div></div>
+<div class=scale-holder data-scale=width><div>Width</div><input class=scale-input type=range><div class=scale-label></div></div>
+<div class=scale-holder data-scale=head><div>Head</div><input class=scale-input type=range><div class=scale-label></div></div>
+<div class=scale-holder data-scale=bodyType><div>Body Type</div><input class=scale-input type=range><div class=scale-label></div></div>
+<div class=scale-holder data-scale=proportion><div>Proportions</div><input class=scale-input type=range><div class=scale-label></div></div>
+</div>
+<h2 class=colors-title>Colors</h2>
+<div class=Mannequin><p>Click a body part to change its color:</p>
+<div class=ColorChooserFrame>
+<div class=ColorChooserRegion data-part=head></div>
+<div class=ColorChooserRegion data-part=rightArm></div>
+<div class=ColorChooserRegion data-part=torso></div>
+<div class=ColorChooserRegion data-part=leftArm></div>
+<div class=ColorChooserRegion data-part=rightLeg></div>
+<div class=ColorChooserRegion data-part=leftLeg></div>
+</div>
+<div class="ColorPickerModal section-content" id=color-picker hidden><div class=ColorPickerTitle><span id=color-title></span><button type=button class=btn-control-xs id=color-close>Close</button></div><div class=ColorPickerContainer></div></div>
+</div></div>
+<div class=Column2f>
+<div class=tab-container><button type=button class=tab-active data-id=tab_wardrobe>Wardrobe</button><button type=button data-id=tab_animations>Animations</button><button type=button data-id=tab_outfits>Outfits</button></div>
+<p class=avatar-error role=alert hidden></p>
+<div id=tab_wardrobe class=tab-page><div class=AttireCategory id=categories></div><select id=AssetTypeDropDownList class=form-select aria-label="Accessory type"><option value=8>Hat<option value=41>Hair<option value=42>Face<option value=43>Neck<option value=44>Shoulder<option value=45>Front<option value=46>Back<option value=47>Waist</select><div class=TileGroup id=wardrobe></div><div class=AttirePager id=wardrobe-pager></div></div>
+<div id=tab_animations class=tab-page hidden><div class=TileGroup id=animations></div><div class=AttirePager id=animations-pager></div></div>
+<div id=tab_outfits class=tab-page hidden><form id=outfit-form><input class="form-control input-field" id=outfit-name maxlength=25 placeholder="Name your outfit" aria-label="Outfit name"><button class=btn-primary-sm>Create New Outfit</button></form><div class=TileGroup id=outfits></div></div>
+<h2 class=divider-top>Currently Wearing</h2>
+<div class=TileGroup id=wearing></div>
+</div></div></div>
+<script src=/pages/avatar.js?v=@@version@@ defer></script>

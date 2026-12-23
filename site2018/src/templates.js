@@ -1,5 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const PAGES = path.join(path.dirname(fileURLToPath(import.meta.url)), 'pages');
 
 const TOKEN = /@@(raw:)?([A-Za-z]+)@@/g;
 
@@ -33,6 +36,6 @@ export function loadTemplates(vendorDir, rewrite) {
     shell: read('shell.html'),
     landing: read('landing.html'),
     login: read('login.html'),
-    pages: { home: page('home') },
+    pages: { home: page('home'), avatar: readFileSync(path.join(PAGES, 'avatar.html'), 'utf8') },
   };
 }

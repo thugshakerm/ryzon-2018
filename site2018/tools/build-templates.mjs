@@ -192,6 +192,8 @@ function homeContent(content, slots) {
     .replace(/Feed\?id=\d+&amp;redirectUrl=[^"]*/, 'Feed?id=@@postId@@&amp;redirectUrl=@@reportReturnUrl@@');
   s = s.replace(feed[0], `${feed[1]}@@raw:feedItems@@${feed[3]}`);
 
+  s = replaceOnce(s, /(<ul class=blog-news>)[\s\S]*?(<\/ul>)/, '$1@@raw:newsItems@@$2', 'blog news');
+  s = replaceOnce(s, /(<h3>Blog News<\/h3><a href=)[^ >]+/, '$1@@newsUrl@@', 'blog link');
   s = replaceOnce(s, /(id=txtStatusMessage maxlength=254 placeholder="What are you up to\?" value=")[^"]*/, '$1@@status@@', 'status');
   s = replaceOnce(s, /(class="avatar avatar-headshot-lg"> <img alt=avatar src=)https:\/\/t\d\.rbxcdn\.com\/[0-9a-f]{32}/, '$1@@headshot@@', 'headshot');
   return s;

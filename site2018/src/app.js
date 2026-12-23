@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { csrfToken, hashPassword, hashToken, newToken, passwordValid, sameToken, usernameValid, verifyPassword } from './auth.js';
 import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
@@ -13,15 +14,19 @@ import { loadRelayTls } from './relaytls.js';
 import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
-import { createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
+import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
-import { loadTemplates, render } from './templates.js';
+import { escapeHtml, loadTemplates, render } from './templates.js';
 
 const JQUERY_FALLBACKS = {
   '/js/jquery/jquery-1.11.1.js': 'ajax/jQuery/jquery-1.11.1.min.js',
   '/js/jquery/jquery-migrate-1.2.1.js': 'ajax/jquery.migrate/jquery-migrate-1.2.1.min.js',
 };
 const SESSION_COOKIE = '.ROBLOSECURITY';
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
+const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY = 64 * 1024;
@@ -379,12 +384,40 @@ export function createApp({ db, config, now = () => Date.now() }) {
     };
   }
 
+  function news() {
+    try {
+      const list = JSON.parse(fs.readFileSync(config.newsFile, 'utf8'));
+      return list.filter((n) => typeof n?.title === 'string' && /^(https?:\/\/|\/(?!\/))/.test(n.url)).slice(0, 5);
+    } catch {
+      return [];
+    }
+  }
+
+  function newsItems() {
+    const items = news().map((n) => `<li class=news><span class="text-overflow news-link"><a href="${escapeHtml(n.url)}" ref=news-article class="text-name text-lead">${escapeHtml(n.title)}</a></span>`);
+    return items.join('') || '<li class=news><span class="text-overflow news-link">There is no news yet.</span>';
+  }
+
+  function avatarPage(req, user) {
+    const page = { ...templates.pages.home, title: 'Avatar', pageName: 'Avatar', canonical: `${site.origin('www')}/my/avatar`, pageCss: '', pageEndpoints: '', pageTemplates: '', pageScripts: '' };
+    const content = render(templates.pages.avatar, {
+      userId: user.id,
+      username: user.username,
+      avatarOrigin: site.origin('avatar'),
+      avatarImage: `/avatar-thumbnail/image?userId=${user.id}&width=352&height=352&format=png&v=${thumbnails.look(user.id)}`,
+      version: PAGE_VERSION,
+    });
+    return render(templates.shell, { ...shellValues(req, user, page), content });
+  }
+
   function homePage(req, user) {
     const page = templates.pages.home;
     const content = render(page.content, {
       userId: user.id,
       username: user.username,
-      headshot: `${site.cdnOrigin('static')}/images/Avatar/avatar-headshot-placeholder.svg`,
+      headshot: `${site.origin('www')}/headshot-thumbnail/image?userId=${user.id}&width=150&height=150&format=png&v=${thumbnails.look(user.id)}`,
+      newsItems: newsItems(),
+      newsUrl: news()[0]?.url ?? '/home',
       status: user.status,
       friendCount: 0,
       friendItems: '',
@@ -488,6 +521,11 @@ export function createApp({ db, config, now = () => Date.now() }) {
         return html(res, 200, templates.login);
       }
       const lower = p.toLowerCase();
+      if (PAGE_FILES[lower]) return sendFile(res, PAGE_FILES[lower], { type: TYPES[path.extname(lower)], maxAge: url.searchParams.get('v') === PAGE_VERSION ? 31536000 : 0 });
+      if (lower === '/my/avatar' || lower === '/my/character.aspx') {
+        if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+        return html(res, 200, avatarPage(req, user));
+      }
       if (lower === '/account/signupredir') return redirect(res, '/');
       if (lower === '/usercheck/checkifinvalidusernameforsignup') return usernameCheck(url, res);
       if (lower === '/usercheck/show-tos') return json(res, 200, {});
@@ -688,6 +726,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
     }
     if ((sub === 'api' && lp === '/v1.1/avatar-fetch/') || (sub === 'avatar' && /^\/v1\/avatar-fetch(-deprecated)?\/?$/.test(lp))) {
       const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      const outfitId = Number(query.get('userid')) - OUTFIT_USER_BASE;
+      const outfit = outfitId > 0 ? avatars.outfitForGame(outfitId) : null;
+      if (outfit) {
+        json(res, 200, outfit);
+        return true;
+      }
       const place = placeInfo(path.join(config.gameDir, 'places'), Number(query.get('placeid')));
       json(res, 200, avatars.forGame(Number(query.get('userid')) || 0, place?.avatarType));
       return true;
@@ -778,10 +822,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return false;
   }
 
-  const catalogInfo = createCatalogInfo({ db });
+  const catalogInfo = createCatalogInfo({ faces: WARDROBE.assets.filter((a) => a.type === 18), db });
   const avatars = createAvatars({ db, info: catalogInfo });
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
-  const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
+  const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, wardrobe: WARDROBE, json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
   const places = path.join(config.gameDir, 'places');
   const thumbnails = createThumbnails({
     dir: config.thumbnailDir,

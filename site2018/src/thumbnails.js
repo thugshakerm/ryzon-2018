@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { OUTFIT_USER_BASE } from './avatar.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_WAITING = 200;
@@ -69,12 +70,20 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
     }
   }
 
-  function look(userId) {
-    return createHash('sha256').update(JSON.stringify(avatars.forGame(userId))).digest('hex').slice(0, 24);
+  function hash(avatar) {
+    return createHash('sha256').update(JSON.stringify(avatar)).digest('hex').slice(0, 24);
   }
+
+  const look = (userId) => hash(avatars.forGame(userId));
 
   return {
     look,
+    outfit(id, width) {
+      const avatar = rcc && avatars.outfitForGame(id);
+      if (!avatar) return Promise.resolve(null);
+      const size = nearest(AVATAR_SIZES, width);
+      return cached(`body-${hash(avatar)}-${size}.png`, () => queued(() => render('Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${OUTFIT_USER_BASE + id}`, 'PNG', size, size], 0)));
+    },
     avatar(userId, width, headshot = false) {
       if (!rcc) return Promise.resolve(null);
       const size = nearest(AVATAR_SIZES, width);
@@ -95,18 +104,19 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
         return null;
       }
     },
-    asset(id, width) {
+    asset(id, width, bundle = false) {
       const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);
-      return cached(`asset-${id}-${w}.png`, async () => {
-        const r = await fetchImpl(`https://thumbnails.roblox.com/v1/assets?assetIds=${id}&size=${w}x${h}&format=Png`, { signal: AbortSignal.timeout(10000) });
+      const address = bundle ? `https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${id}&size=${w >= 420 ? '420x420' : '150x150'}&format=Png` : `https://thumbnails.roblox.com/v1/assets?assetIds=${id}&size=${w}x${h}&format=Png`;
+      return cached(`${bundle ? 'bundle' : 'asset'}-${id}-${w}.png`, async () => {
+        const r = await fetchImpl(address, { signal: AbortSignal.timeout(10000) });
         if (!r.ok) {
           await r.body?.cancel();
           return null;
         }
         const found = (await r.json()).data?.[0];
-        const address = found?.state === 'Completed' ? new URL(found.imageUrl) : null;
-        if (!address || address.protocol !== 'https:' || !address.hostname.endsWith('.rbxcdn.com')) return null;
-        const image = await fetchImpl(address, { signal: AbortSignal.timeout(10000) });
+        const source = found?.state === 'Completed' ? new URL(found.imageUrl) : null;
+        if (!source || source.protocol !== 'https:' || !source.hostname.endsWith('.rbxcdn.com')) return null;
+        const image = await fetchImpl(source, { signal: AbortSignal.timeout(10000) });
         if (!image.ok) {
           await image.body?.cancel();
           return null;
@@ -132,6 +142,16 @@ export function createThumbnailRoutes({ thumbnails, origin, placeholder, json, i
     const p = url.pathname.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1').toLowerCase();
     const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
     const width = Math.min(1000, Math.max(1, Number(query.get('width') ?? query.get('x')) || 150));
+    if (p === '/outfit-thumbnail/image') {
+      const id = Number(query.get('useroutfitid'));
+      send(res, Number.isSafeInteger(id) ? await thumbnails.outfit(id, width) : null);
+      return true;
+    }
+    if (p === '/bundle-thumbnail/image') {
+      const id = Number(query.get('bundleid'));
+      send(res, Number.isSafeInteger(id) && id > 0 ? await thumbnails.asset(id, width, true) : null);
+      return true;
+    }
     const avatar = AVATAR_ROUTE.exec(p);
     if (avatar) {
       const userId = Number(query.get('userid'));
