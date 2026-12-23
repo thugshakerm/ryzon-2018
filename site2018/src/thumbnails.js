@@ -7,6 +7,8 @@ const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_WAITING = 200;
 const MAX_IMAGE = 8 * 1024 * 1024;
 const AVATAR_SIZES = [48, 60, 75, 100, 110, 150, 180, 250, 352, 420];
+const BATCH_SIZE = 100;
+const BATCH_TRIES = 5;
 const PLACE_SIZES = [[256, 256], [768, 432]];
 const ASSET_SIZES = [[30, 30], [42, 42], [50, 50], [75, 75], [110, 110], [150, 150], [250, 250], [420, 420], [700, 700]];
 
@@ -22,7 +24,7 @@ export function thumbnailJob({ type, placeId = 0, userId = 0, domain, args }) {
   });
 }
 
-export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, log = () => {} }) {
+export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, batchDelay = 500, log = () => {} }) {
   const inflight = new Map();
   let tail = Promise.resolve();
   let waiting = 0;
@@ -71,6 +73,43 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
     }
   }
 
+  const batches = new Map();
+
+  async function ask(kind, size, ids) {
+    const address = kind === 'bundle' ? `https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${ids.join(',')}&size=${size}&format=Png` : `https://thumbnails.roblox.com/v1/assets?assetIds=${ids.join(',')}&size=${size}&format=Png`;
+    const found = new Map();
+    let left = ids;
+    for (let attempt = 0; attempt < BATCH_TRIES && left.length; attempt++) {
+      if (attempt) await new Promise((r) => setTimeout(r, batchDelay * 2 ** attempt));
+      const r = await fetchImpl(address, { signal: AbortSignal.timeout(10000) });
+      if (!r.ok) {
+        await r.body?.cancel();
+        if (r.status === 429 || r.status >= 500) continue;
+        break;
+      }
+      for (const d of (await r.json()).data ?? []) if (d.state === 'Completed') found.set(d.targetId, new URL(d.imageUrl));
+      else if (d.state !== 'Pending') found.set(d.targetId, null);
+      left = ids.filter((id) => !found.has(id));
+    }
+    return found;
+  }
+
+  function lookup(kind, size, id) {
+    const key = `${kind}:${size}`;
+    let batch = batches.get(key);
+    if (!batch) {
+      batch = { ids: new Set() };
+      batch.result = new Promise((r) => setTimeout(r, batchDelay / 10)).then(() => {
+        if (batches.get(key) === batch) batches.delete(key);
+        return ask(kind, size, [...batch.ids]);
+      });
+      batches.set(key, batch);
+    }
+    batch.ids.add(id);
+    if (batch.ids.size >= BATCH_SIZE) batches.delete(key);
+    return batch.result.then((found) => found.get(id) ?? null);
+  }
+
   function hash(avatar) {
     return createHash('sha256').update(JSON.stringify(avatar)).digest('hex').slice(0, 24);
   }
@@ -110,15 +149,8 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
     },
     asset(id, width, bundle = false) {
       const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);
-      const address = bundle ? `https://thumbnails.roblox.com/v1/bundles/thumbnails?bundleIds=${id}&size=${w >= 420 ? '420x420' : '150x150'}&format=Png` : `https://thumbnails.roblox.com/v1/assets?assetIds=${id}&size=${w}x${h}&format=Png`;
       return cached(`${bundle ? 'bundle' : 'asset'}-${id}-${w}.png`, async () => {
-        const r = await fetchImpl(address, { signal: AbortSignal.timeout(10000) });
-        if (!r.ok) {
-          await r.body?.cancel();
-          return null;
-        }
-        const found = (await r.json()).data?.[0];
-        const source = found?.state === 'Completed' ? new URL(found.imageUrl) : null;
+        const source = await lookup(bundle ? 'bundle' : 'asset', bundle ? (w >= 420 ? '420x420' : '150x150') : `${w}x${h}`, id);
         if (!source || source.protocol !== 'https:' || !source.hostname.endsWith('.rbxcdn.com')) return null;
         const image = await fetchImpl(source, { signal: AbortSignal.timeout(10000) });
         if (!image.ok) {

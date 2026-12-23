@@ -36,6 +36,8 @@ export function loadTemplates(vendorDir, rewrite) {
     shell: read('shell.html'),
     landing: read('landing.html'),
     login: read('login.html'),
+    developCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___c991c67a63a12c667b570e6ed1df5c9d_m.css/fetch>'),
+    settingsCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___9c3b04811c69864d095aee38120303e5_m.css/fetch>'),
     profileCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___d83ba42f51ed57bb1dc7314bbad6982e_m.css/fetch>'),
     pages: {
       ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends'].map((id) => [id, page(id)])),

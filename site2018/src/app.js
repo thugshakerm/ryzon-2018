@@ -3,6 +3,7 @@ import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
 import { createGames } from './games.js';
 import { createPages } from './pages.js';
+import { createMessages } from './member.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -27,7 +28,7 @@ const JQUERY_FALLBACKS = {
 const SESSION_COOKIE = '.ROBLOSECURITY';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
-const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'play.js', 'profile.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'extra.css', 'forms.js', 'play.js', 'profile.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -269,7 +270,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   function navigationData(user) {
     return {
       FriendUserDataModel: friendsModel(user),
-      MessageUserDataModel: countModel('/my/messages/#!/inbox', 0),
+      MessageUserDataModel: countModel('/my/messages/#!/inbox', messages.unread(user.id)),
       CurrencyBalancesDisplay: {
         HasError: false,
         ErrorMessage: '',
@@ -865,7 +866,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
     userExists: (id) => Boolean(userExists.get(id)),
   });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
-  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk });
+  const messages = createMessages({ db, now });
+  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token });
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {

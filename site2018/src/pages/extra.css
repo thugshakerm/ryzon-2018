@@ -1,0 +1,51 @@
+[hidden] { display: none !important; }
+.creator-page { background: #fff; padding: 12px 20px 30px; min-height: 500px; }
+.creator-page h1, .narrow-page h1, .messages-page h1 { padding: 6px 0 12px; }
+#build-page { width: 100%; }
+#build-page td.menu-area { width: 160px; vertical-align: top; }
+#build-page td.content-area { width: auto; vertical-align: top; padding-left: 20px; }
+.section-header, .item-table { width: 100%; }
+.header-action { text-align: right; }
+.game-image img { width: 69px; height: 69px; object-fit: cover; }
+.empty-note { padding: 24px 0; color: #757575; }
+.narrow-page { max-width: 640px; margin: 0 auto; float: none; }
+.narrow-page form { margin-bottom: 18px; padding: 15px; }
+.narrow-page h3 { padding-bottom: 8px; }
+.place-picture { display: block; width: 100%; max-width: 576px; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 12px; }
+.form-message { min-height: 20px; margin: 6px 0; }
+.form-message.text-success { color: #02b757; }
+.catalog-search { display: flex; gap: 8px; max-width: 420px; margin-bottom: 16px; }
+.catalog-columns { display: flex; align-items: flex-start; }
+#catalog .left-nav-menu { flex: 0 0 150px; float: none; }
+.left-nav-menu .assetTypeFilter { display: block; padding: 3px 0; }
+.left-nav-menu .assetTypeFilter.selected { font-weight: bold; }
+.right-content { flex: 1; min-width: 0; }
+.CatalogItemOuter { box-sizing: content-box; }
+.CatalogItemOuter, .CatalogItemOuter .SmallCatalogItemView { height: auto; min-height: 175px; }
+.CatalogItemOuter .roblox-item-image.image-large { height: 116px; width: 112px; }
+.CatalogItemOuter .item-image-wrapper { display: block; }
+.CatalogItemOuter .BigInner .CatalogItemName { width: 112px; }
+.CatalogItemOuter .SmallCatalogItemView .CatalogItemInner.BigInner,
+.CatalogItemOuter .SmallCatalogItemView:hover .CatalogItemInner.BigInner { position: static; width: 112px; height: auto; margin: 0; padding: 0; border: 0; }
+.CatalogItemOuter .CatalogItemInner:hover div.roblox-item-image,
+.CatalogItemOuter .SmallCatalogItemView:hover #textDisplay { left: 0; top: 0; }
+.clear { clear: both; }
+.catalog-pager { display: flex; gap: 14px; align-items: center; justify-content: center; padding: 20px 0; }
+.item-top { display: flex; gap: 30px; padding: 20px; }
+.item-picture { flex: 0 0 420px; max-width: 50%; }
+.item-picture img { width: 100%; }
+.item-info { flex: 1; }
+.item-info dl { display: grid; grid-template-columns: 90px 1fr; gap: 10px; }
+.item-actions button { margin-right: 8px; }
+.message-list li a { display: flex; gap: 12px; align-items: center; padding: 10px; border-bottom: 1px solid #e3e3e3; }
+.message-list img, .message-from img { border-radius: 50%; background: #d1d1d1; }
+.message-text { flex: 1; min-width: 0; }
+.message-text > span { display: block; }
+.message-list .unread .message-subject { font-weight: bold; }
+.message-from { display: flex; gap: 12px; align-items: center; padding: 10px 0; }
+.message-body { white-space: pre-wrap; overflow-wrap: anywhere; background: none; border: 0; padding: 12px 0; }
+.messages-page .section-content { padding: 15px; }
+@media (max-width: 640px) { .item-top, .catalog-columns { flex-direction: column; } .item-picture { max-width: 100%; flex-basis: auto; } }
+.creator-page { overflow: hidden; }
+.creator-page td.content-area { border-right: 0; }
+.creator-page .divider-right { border-right: 1px solid #e3e3e3; }

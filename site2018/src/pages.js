@@ -1,5 +1,9 @@
+import path from 'node:path';
 import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
+import { createCreatorPages, createPlaces } from './creator.js';
+import { createMarket, createMarketPages } from './market.js';
+import { createMemberPages } from './member.js';
 
 const HOME_LIMIT = 9;
 const FRIEND_PAGE = 18;
@@ -18,10 +22,10 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk }) {
+export function createPages({ db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token }) {
   const www = site.origin('www');
   const q = {
-    user: db.prepare('SELECT id, username, status, created_at FROM users WHERE id = ?'),
+    user: db.prepare('SELECT * FROM users WHERE id = ?'),
     search: db.prepare("SELECT id, username, status, created_at FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY LENGTH(username), username COLLATE NOCASE LIMIT ? OFFSET ?"),
     setStatus: db.prepare('UPDATE users SET status = ? WHERE id = ?'),
   };
@@ -248,7 +252,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
       followingCount: count(social.following(target.id).length),
       actions: relationButtons(user, target),
       status: target.status ? `"${target.status}"` : '',
-      about: target.status || (target.id === user.id ? 'You have not written anything here yet.' : `${target.username} has not written anything yet.`),
+      about: target.about || (target.id === user.id ? 'You have not written anything here yet.' : `${target.username} has not written anything yet.`),
       wearing: worn.map((a) => `<li class=accoutrement-item><img title="${escapeHtml(a.name)}" alt="${escapeHtml(a.name)}" class=accoutrement-image src="${www}/asset-thumbnail/image?assetId=${a.id}&amp;width=100&amp;height=100&amp;format=png"></li>`).join('') || '<li class=text-label>Nothing</li>',
       friendItems: friends.slice(0, HOME_LIMIT).map((f) => friendTile(f)).join(''),
       friendsHidden: friends.length ? '' : 'hidden',
@@ -292,9 +296,27 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     return params;
   }
 
+  const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
+  const common = { page: extraPage, json, html, csrfOk, form, version };
+  const extras = [
+    createMemberPages({ ...common, db, now, messages, css: templates.settingsCss, token, image }),
+    createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, css: templates.developCss, placeImage }),
+    createMarketPages({ ...common, market: createMarket({ db, now, wardrobe }), css: templates.developCss, www, avatarOrigin: site.origin('avatar'), userById: (id) => q.user.get(id) }),
+  ];
+  const MEMBER_PATHS = /^\/(develop|catalog|bundles|places|my\/account|my\/messages|users\/\d+\/inventory)(\/|$)/;
+
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
     const params = lowerParams(url);
+    if (MEMBER_PATHS.test(lower)) {
+      if (!user) {
+        if (req.method !== 'GET') return false;
+        toLogin(res, url);
+        return true;
+      }
+      for (const extra of extras) if (await extra(req, res, lower, user, params)) return true;
+      return false;
+    }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const place = /^\/games\/(\d+)(?:\/.*)?$/.exec(lower) ?? (lower === '/games/refer' ? [null, params.get('placeid')] : null);
       const member = /^\/users\/(\d+)\/(profile|friends)$/.exec(lower);

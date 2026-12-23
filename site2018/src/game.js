@@ -110,6 +110,13 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
       if (!job) return { status: STATUS.full, job: null };
       return { status: job.state === 'running' ? STATUS.joining : STATUS.waiting, job };
     },
+    async shutdown(placeId) {
+      const job = jobs.get(placeId);
+      if (!job) return false;
+      await Promise.resolve(rcc.closeJob(job.id)).catch(() => {});
+      close(job, 'was shut down');
+      return true;
+    },
     find(jobId) {
       for (const j of jobs.values()) if (j.id === jobId) return j;
       return null;
@@ -119,12 +126,12 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
 
 export function loadPlace(dir, placeId) {
   if (!Number.isSafeInteger(placeId) || placeId <= 0) return null;
-  const file = path.join(dir, `${placeId}.rbxlx`);
-  try {
-    return fs.readFileSync(file);
-  } catch {
-    return null;
+  for (const ext of ['rbxlx', 'rbxl']) {
+    try {
+      return fs.readFileSync(path.join(dir, `${placeId}.${ext}`));
+    } catch {}
   }
+  return null;
 }
 
 export function clientTicket(joinKeys, { userId, userName, characterAppearanceId = userId, jobId, now = new Date() }) {
