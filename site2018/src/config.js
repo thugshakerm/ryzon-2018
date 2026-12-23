@@ -10,6 +10,8 @@ export function loadConfig(env = process.env) {
   const publicPort = env.PUBLIC_PORT ?? String(port);
   const defaultPort = (scheme === 'http' && publicPort === '80') || (scheme === 'https' && publicPort === '443');
   const domain = env.SITE_DOMAIN ?? 'ryzon18.test';
+  const gameAddress = env.GAME_ADDRESS ?? '127.0.0.1';
+  const gamePorts = (env.GAME_PORTS ?? '53640-53700').split('-').map(Number);
   return {
     domain,
     cdnDomain: env.CDN_DOMAIN ?? `cdn.${domain}`,
@@ -21,8 +23,8 @@ export function loadConfig(env = process.env) {
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),
     rccUrl: env.RCC_URL ?? 'http://127.0.0.1:64989/',
     rccAccessKey: env.RCC_ACCESS_KEY ?? null,
-    gameAddress: env.GAME_ADDRESS ?? '127.0.0.1',
-    gamePorts: (env.GAME_PORTS ?? '53640-53700').split('-').map(Number),
+    gameAddress,
+    gamePorts,
     gameDir: env.GAME_DIR ?? path.join(root, 'game'),
     keysDir: env.KEYS_DIR ?? path.join(root, 'data', 'keys'),
     assetCacheDir: env.ASSET_CACHE_DIR ?? path.join(root, 'data', 'assets'),
@@ -33,8 +35,14 @@ export function loadConfig(env = process.env) {
     securityKeys: list(env.SECURITY_KEYS ?? '2e427f51c4dab762fe9e3471c6cfa1650841723b'),
     md5Hashes: list(env.MD5_HASHES ?? '237bf2e7ef609985ef26fc502504ef41'),
     securityVersions: list(env.SECURITY_VERSIONS ?? '237bf2e7ef609985ef26fc502504ef41'),
-    relayAllow: env.RELAY_ALLOW ?? `tcp:${domain}:${port},tcp:*.${domain}:${port},tcp:roblox.com:80,tcp:roblox.com:443,tcp:*.roblox.com:80,tcp:*.roblox.com:443,udp:127.0.0.1:53640-53700`,
+    relayAllow: env.RELAY_ALLOW ?? defaultRelayRules({ domain, ports: [port, Number(publicPort) || port, 80, 443], gameAddress, gamePorts }),
   };
+}
+
+function defaultRelayRules({ domain, ports, gameAddress, gamePorts }) {
+  const site = [...new Set(ports)].flatMap((p) => [`tcp:${domain}:${p}`, `tcp:*.${domain}:${p}`]);
+  const roblox = [80, 443].flatMap((p) => [`tcp:roblox.com:${p}`, `tcp:*.roblox.com:${p}`]);
+  return [...site, ...roblox, `udp:${gameAddress}:${gamePorts[0]}-${gamePorts[1] ?? gamePorts[0]}`].join(',');
 }
 
 function list(value) {

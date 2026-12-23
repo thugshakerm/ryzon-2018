@@ -143,8 +143,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     rules: parseAllow(config.relayAllow),
     resolveTarget: (host, port) => {
       const h = host.toLowerCase();
-      if (robloxHost(h)) return { host: localHost, port: config.port };
-      return siteHost(h) ? { host: localHost, port } : { host, port };
+      return robloxHost(h) || siteHost(h) ? { host: localHost, port: config.port } : { host, port };
     },
   });
 
