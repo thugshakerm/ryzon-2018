@@ -2,6 +2,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cdnFile } from './fetch.mjs';
+import { APP_PAGE_IDS, appPages } from './app-pages.mjs';
 import { contentRange, firstDifference, replaceOnce } from './html.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,11 +47,16 @@ function captureUser(html) {
 async function pageTemplateBundles() {
   const bundles = JSON.parse(await readFile(path.join(root, 'reference', 'bundles.json'), 'utf8'));
   const templates = new Set();
+  const angular = new Set();
+  const strings = new Map();
   for (const b of bundles.filter((x) => x.kind === 'js')) {
     const js = await readFile(cdnFile(b.url), 'utf8');
     if (js.includes('angular.module("pageTemplateApp"')) templates.add(b.name);
+    const language = js.split(/\n?;\/\/ (?=[~\w])/).filter((part) => /^~\/Generated\/js\/Roblox_TranslationResources_\S+\s/.test(part)).map((part) => part.slice(part.indexOf('\n') + 1).trim());
+    if (language.length && js.includes('leancore/BootstrapNamespacing.js')) strings.set(b.name, language.join('\n'));
+    if (js.slice(0, 2000).includes('angular/angular.min.js')) angular.add(b.name);
   }
-  return { bundles, templates };
+  return { bundles, templates, angular, strings };
 }
 
 function slotHead(pre, slots) {
@@ -270,7 +276,7 @@ async function gamesPage() {
 
 async function main() {
   await mkdir(path.join(out, 'pages'), { recursive: true });
-  const { bundles, templates } = await pageTemplateBundles();
+  const { bundles, templates, angular, strings } = await pageTemplateBundles();
   const shellBundles = new Set(
     bundles.filter((b) => b.kind === 'js' && SIGNED_IN.every((p) => b.pages.includes(p))).map((b) => b.name),
   );
@@ -322,6 +328,15 @@ async function main() {
     for (const [k, v] of Object.entries(page)) {
       for (const p of personalDataLeft(String(v), user)) problems.push(`${id} ${k}: ${p}`);
     }
+  }
+
+  const apps = {};
+  for (const id of APP_PAGE_IDS) apps[id] = sanitize(await readFile(path.join(vendor, 'captures', `${id}.html`), 'utf8'));
+  const viewer = captureUser(apps.avatar);
+  for (const [id, page] of Object.entries(appPages(apps, templates, angular, strings))) {
+    page.content = tokenizeUser(page.content, viewer);
+    others[id] = page;
+    for (const p of personalDataLeft(JSON.stringify(page), viewer)) problems.push(`${id}: ${p}`);
   }
 
   const standalone = {};

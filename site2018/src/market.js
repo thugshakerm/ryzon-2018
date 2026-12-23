@@ -19,7 +19,7 @@ export const CATEGORIES = [
   ['bundles', 'Bundles', 'BodyParts'],
   ['animations', 'Animations', 'AvatarAnimations'],
 ];
-const TYPE_NAMES = { 2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory' };
+export const TYPE_NAMES = { 2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory' };
 
 export function createMarket({ db, now, wardrobe }) {
   db.exec(`
@@ -45,6 +45,10 @@ export function createMarket({ db, now, wardrobe }) {
   const matches = (item, filter) => filter === null || (Array.isArray(filter) ? filter.includes(item.type) : item.type === filter);
 
   return {
+    all({ keyword = '', filter = null }) {
+      const word = keyword.trim().toLowerCase();
+      return all.filter((i) => (filter === null || filter.includes(i.type)) && (!word || i.name.toLowerCase().includes(word)));
+    },
     find: (kind, id) => items.get(`${kind}:${id}`) ?? null,
     search({ category = 'featured', keyword = '', page = 1, from = all }) {
       const filter = (CATEGORIES.find(([id]) => id === category) ?? CATEGORIES[0])[2];

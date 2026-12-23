@@ -40,8 +40,8 @@ export function loadTemplates(vendorDir, rewrite) {
     settingsCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___9c3b04811c69864d095aee38120303e5_m.css/fetch>'),
     profileCss: rewrite('<link rel=stylesheet href=https://static.rbxcdn.com/css/page___d83ba42f51ed57bb1dc7314bbad6982e_m.css/fetch>'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends'].map((id) => [id, page(id)])),
-      ...Object.fromEntries(['avatar', 'profile'].map((id) => [id, readFileSync(path.join(PAGES, `${id}.html`), 'utf8')])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'catalog', 'usersearch', 'groupsearch', 'inventory', 'favorites', 'messages', 'settings'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['avatar'].map((id) => [id, readFileSync(path.join(PAGES, `${id}.html`), 'utf8')])),
     },
   };
 }

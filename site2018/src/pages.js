@@ -3,11 +3,13 @@ import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
 import { createMarket, createMarketPages } from './market.js';
+import { createRealPages } from './realpages.js';
 import { createMemberPages } from './member.js';
 
 const HOME_LIMIT = 9;
 const FRIEND_PAGE = 18;
-const SEARCH_PAGE = 24;
+const SHELL_ANGULAR = /<script\b[^>]*618ea8e3b68b72dc96f172717227c3eb[^>]*><\/script>/;
+const BUNDLE_STUB = '<script>Roblox.BundleDetector=Roblox.BundleDetector||{};Roblox.BundleDetector.bundleDetected=Roblox.BundleDetector.bundleDetected||function(){};</script>';
 
 const count = (n) => Number(n).toLocaleString('en-US');
 const day = (ms) => {
@@ -22,11 +24,10 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token }) {
+export function createPages({ db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, messages, token, info }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
-    search: db.prepare("SELECT id, username, status, created_at FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY LENGTH(username), username COLLATE NOCASE LIMIT ? OFFSET ?"),
     setStatus: db.prepare('UPDATE users SET status = ? WHERE id = ?'),
   };
 
@@ -37,11 +38,13 @@ export function createPages({ db, now, templates, site, config, games, gameServe
 
   function shell(req, user, page, content) {
     const values = { ...templates.pages.home, pageCss: '', pageEndpoints: '', pageTemplates: '', pageScripts: '', ...page, headMeta: '', headAppLinks: '' };
+    if (values.signedOutTemplates) values.pageTemplates = `${templates.pages.home.pageTemplates}<script>var sharedTemplates=angular.module("pageTemplateApp")._runBlocks;</script>${values.pageTemplates}<script>[].push.apply(angular.module("pageTemplateApp")._runBlocks,sharedTemplates);</script>`;
     values.description = page.description || templates.pages.home.description;
     values.searchOptions = page.searchOptions ?? templates.pages.home.searchOptions;
-    return render(templates.shell, {
+    const frame = values.angularScript ? templates.shell.replace(SHELL_ANGULAR, values.angularScript) : templates.shell;
+    return render(frame, {
       ...shellValues(req, user, values),
-      content: `${content}<script src=/pages/play.js?v=${version}></script>`,
+      content: `${BUNDLE_STUB}${values.languageScript ?? ''}${content}<script src=/pages/play.js?v=${version}></script>`,
     });
   }
 
@@ -217,71 +220,6 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     };
   }
 
-  function relationButtons(user, target) {
-    if (user.id === target.id) return '';
-    const button = (action, label, look = 'btn-control-md', extra = '') => `<li class=btn-friends><button type=button class="${look}" data-action="${action}"${extra}>${label}</button></li>`;
-    const out = [];
-    if (social.isFriend(user.id, target.id)) out.push(button('unfriend', 'Unfriend', 'btn-alert-md'));
-    else if (social.requests(user.id).some((f) => f.id === target.id)) out.push(button('accept', 'Accept'));
-    else if (social.sent(user.id).some((f) => f.id === target.id)) out.push(button('pending', 'Pending', 'btn-control-md disabled', ' disabled'));
-    else out.push(button('add', 'Add Friend'));
-    out.push(social.isFollowing(user.id, target.id) ? button('unfollow', 'Unfollow') : button('follow', 'Follow'));
-    const p = games.presence(target.id);
-    if (p.placeId) out.push(`<li class=btn-join-game><button type=button class="btn-primary-md" data-action=join data-place="${p.placeId}">Join Game</button></li>`);
-    return out.join('');
-  }
-
-  function profile(req, user, target) {
-    const p = games.presence(target.id);
-    const friends = social.friends(target.id);
-    const worn = avatars.get(target.id).assets;
-    const created = games.createdBy(target.id);
-    const favorites = games.favoritesOf(target.id);
-    const veteran = now() - Date.parse(target.created_at) > 365 * 24 * 60 * 60 * 1000;
-    const badges = [friends.length >= 20 && ['Friendship', 'icon-friendship'], veteran && ['Veteran', 'icon-veteran'], created.some((g) => g.visits >= 100) && ['Homestead', 'icon-homestead']].filter(Boolean);
-    const status = p.placeId ? ['icon-game', p.name] : p.online ? ['icon-online', 'Website'] : null;
-    const content = render(templates.pages.profile, {
-      version,
-      profileId: target.id,
-      profileName: target.username,
-      headshot: image('headshot', target.id, 150),
-      avatarImage: image('avatar', target.id, 352),
-      presence: status ? `<span class="avatar-status profile-avatar-status ${status[0]}" title="${escapeHtml(status[1])}"></span>` : '',
-      friendCount: count(friends.length),
-      followerCount: count(social.followers(target.id).length),
-      followingCount: count(social.following(target.id).length),
-      actions: relationButtons(user, target),
-      status: target.status ? `"${target.status}"` : '',
-      about: target.about || (target.id === user.id ? 'You have not written anything here yet.' : `${target.username} has not written anything yet.`),
-      wearing: worn.map((a) => `<li class=accoutrement-item><img title="${escapeHtml(a.name)}" alt="${escapeHtml(a.name)}" class=accoutrement-image src="${www}/asset-thumbnail/image?assetId=${a.id}&amp;width=100&amp;height=100&amp;format=png"></li>`).join('') || '<li class=text-label>Nothing</li>',
-      friendItems: friends.slice(0, HOME_LIMIT).map((f) => friendTile(f)).join(''),
-      friendsHidden: friends.length ? '' : 'hidden',
-      favoriteItems: cards(favorites),
-      favoritesHidden: favorites.length ? '' : 'hidden',
-      badgeItems: badges.map(([name, icon]) => `<li class="list-item badge-item asset-item"><span class=badge-link title="${name}"><span class="border asset-thumb-container ${icon}" title="${name}"></span><span class="font-header-2 text-overflow item-name">${name}</span></span></li>`).join(''),
-      badgesHidden: badges.length ? '' : 'hidden',
-      joined: day(Date.parse(target.created_at)),
-      placeVisits: count(created.reduce((n, g) => n + g.visits, 0)),
-      creationItems: created.length ? `<ul class="hlist game-cards">${cards(created)}</ul>` : `<div class="section-content-off section-content">${escapeHtml(target.username)} has no creations.</div>`,
-    });
-    return shell(req, user, { title: `${target.username} - Profile`, pageName: 'Profile', canonical: profileUrl(target.id), pageCss: templates.profileCss }, content);
-  }
-
-  function userSearch(req, user, params) {
-    const keyword = String(params.get('keyword') ?? '').trim().slice(0, 50);
-    const page = Math.max(1, Math.floor(Number(params.get('page')) || 1));
-    const rows = keyword ? q.search.all(`%${keyword.replace(/[\\%_]/g, '\\$&')}%`, SEARCH_PAGE + 1, (page - 1) * SEARCH_PAGE) : [];
-    const list = rows.slice(0, SEARCH_PAGE);
-    const link = (n) => `/search/users?keyword=${encodeURIComponent(keyword)}&amp;page=${n}`;
-    const tiles = list.map((u) => {
-      const p = games.presence(u.id);
-      return `<li class="list-item avatar-card"><div class=avatar-card-container><div class=avatar-card-content><div class="avatar avatar-card-fullbody"><a href="${profileUrl(u.id)}" class=avatar-card-link><img class=avatar-card-image alt="${escapeHtml(u.username)}" src="${escapeHtml(image('avatar', u.id, 150))}"></a>${p.online ? `<span class="avatar-status ${p.placeId ? 'icon-game' : 'icon-online'}"></span>` : ''}</div><div class=avatar-card-caption><div class=text-overflow><a class="avatar-name text-overflow" href="${profileUrl(u.id)}">${escapeHtml(u.username)}</a></div><div class="avatar-card-label text-overflow">${escapeHtml(p.placeId ? p.name : p.online ? 'Website' : 'Offline')}</div></div></div></div></li>`;
-    }).join('');
-    const pager = page > 1 || rows.length > SEARCH_PAGE ? `<div class=pager-holder><ul class=pager><li class="pager-prev${page > 1 ? '' : ' disabled'}"><a${page > 1 ? ` href="${link(page - 1)}"` : ''}><span class=icon-left></span></a></li><li class=pager-cur><span>${page}</span></li><li class="pager-next${rows.length > SEARCH_PAGE ? '' : ' disabled'}"><a${rows.length > SEARCH_PAGE ? ` href="${link(page + 1)}"` : ''}><span class=icon-right></span></a></li></ul></div>` : '';
-    const content = `<div class="row page-content"><div class=container-header><h1>${keyword ? `Player Results for ${escapeHtml(keyword)}` : 'Search Players'}</h1></div><div class=section>${list.length ? `<ul class="hlist avatar-cards">${tiles}</ul>` : `<div class="section-content-off section-content">${keyword ? 'No players found.' : 'Type a username in the search bar.'}</div>`}</div>${pager}</div>`;
-    return shell(req, user, { title: 'Player Search', pageName: 'PlayerSearch', canonical: `${www}/search/users`, pageCss: templates.pages.friends.pageCss }, content);
-  }
-
   const lowerParams = (url) => new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
   const toLogin = (res, url) => redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
 
@@ -298,12 +236,14 @@ export function createPages({ db, now, templates, site, config, games, gameServe
 
   const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
   const common = { page: extraPage, json, html, csrfOk, form, version };
+  const market = createMarket({ db, now, wardrobe });
+  const real = createRealPages({ ...common, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
   const extras = [
     createMemberPages({ ...common, db, now, messages, css: templates.settingsCss, token, image }),
     createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, css: templates.developCss, placeImage }),
-    createMarketPages({ ...common, market: createMarket({ db, now, wardrobe }), css: templates.developCss, www, avatarOrigin: site.origin('avatar'), userById: (id) => q.user.get(id) }),
+    createMarketPages({ ...common, market, css: templates.developCss, www, avatarOrigin: site.origin('avatar'), userById: (id) => q.user.get(id) }),
   ];
-  const MEMBER_PATHS = /^\/(develop|catalog|bundles|places|my\/account|my\/messages|users\/\d+\/inventory)(\/|$)/;
+  const MEMBER_PATHS = /^\/(develop|catalog|bundles|places|my\/account|my\/messages|users\/\d+\/(?:inventory|profile)|users\/profile\/|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
@@ -314,19 +254,20 @@ export function createPages({ db, now, templates, site, config, games, gameServe
         toLogin(res, url);
         return true;
       }
+      if (req.method === 'POST' ? await real.post(req, res, url, lower, params, user) : await real.get(req, res, url, lower, params, user)) return true;
       for (const extra of extras) if (await extra(req, res, lower, user, params)) return true;
       return false;
     }
     if (req.method === 'GET' || req.method === 'HEAD') {
       const place = /^\/games\/(\d+)(?:\/.*)?$/.exec(lower) ?? (lower === '/games/refer' ? [null, params.get('placeid')] : null);
-      const member = /^\/users\/(\d+)\/(profile|friends)$/.exec(lower);
-      const page = place || member || ['/games', '/users/friends', '/users/profile', '/search/users', '/profile'].includes(lower);
+      const member = /^\/users\/(\d+)\/(friends)$/.exec(lower);
+      const page = place || member || ['/games', '/users/friends', '/users/profile', '/profile'].includes(lower);
       if (page && !user) {
         toLogin(res, url);
         return true;
       }
       if (lower === '/games') {
-        html(res, 200, shell(req, user, { ...templates.pages.games, canonical: `${www}/games` }, `<script>Roblox.BundleDetector.bundleDetected=Roblox.BundleDetector.bundleDetected||function(){};</script>${render(templates.pages.games.content, { keyword: params.get('keyword') ?? '' })}`));
+        html(res, 200, shell(req, user, { ...templates.pages.games, canonical: `${www}/games` }, render(templates.pages.games.content, { keyword: params.get('keyword') ?? '' })));
         return true;
       }
       if (place) {
@@ -346,11 +287,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
       if (member) {
         const target = q.user.get(Number(member[1]));
         if (!target) return false;
-        html(res, 200, member[2] === 'friends' ? friendsPage(req, user, target) : profile(req, user, target));
-        return true;
-      }
-      if (lower === '/search/users') {
-        html(res, 200, userSearch(req, user, params));
+        html(res, 200, friendsPage(req, user, target));
         return true;
       }
       if (!user) return false;
@@ -420,9 +357,10 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     if (lower === '/favorite/toggle') {
       if (!csrfOk(req, res)) return true;
       const id = Number((await form(req)).get('assetid'));
-      const ok = Boolean(games.game(id));
-      if (ok) games.toggleFavorite(user.id, id);
-      json(res, 200, { success: ok, message: ok ? '' : 'This game is not available.' });
+      const game = games.game(id);
+      if (game) games.toggleFavorite(user.id, id);
+      const ok = Boolean(game) || real.toggleFavorite(user.id, id);
+      json(res, 200, { success: ok, message: ok ? '' : 'The asset you are trying to favorite cannot be found.' });
       return true;
     }
     if (lower === '/voting/vote') {
@@ -448,5 +386,5 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     return false;
   }
 
-  return { handle, homeValues };
+  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems };
 }

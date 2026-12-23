@@ -28,7 +28,7 @@ const JQUERY_FALLBACKS = {
 const SESSION_COOKIE = '.ROBLOSECURITY';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
-const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'extra.css', 'forms.js', 'play.js', 'profile.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'extra.css', 'forms.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -867,7 +867,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
   const messages = createMessages({ db, now });
-  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token });
+  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {
@@ -906,6 +906,14 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && (await gameRoute(req, res, url, sub))) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
     if (sub === 'api') return apiHost(req, res, p);
+    if (sub === 'search' && req.method === 'GET' && p.toLowerCase() === '/catalog/items') {
+      return json(res, 200, pages.catalogItems(new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]))));
+    }
+    const similar = sub === 'inventory' && /^\/v1\/recommendations\/(\d+)$/i.exec(p);
+    if (similar && req.method === 'GET') {
+      const wanted = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), Number(v)]));
+      return json(res, 200, pages.recommendations(Number(similar[1]), wanted.get('contextassetid') || 0, Math.min(50, Math.max(1, wanted.get('numitems') || 7))));
+    }
     if (sub === 'auth') return authHost(req, res, p);
     if (sub === 'notifications') return notificationsHost(req, res, p, session(req).user);
     if (sub === 'presence') return presenceHost(req, res, p);

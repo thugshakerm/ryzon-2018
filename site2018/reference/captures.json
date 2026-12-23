@@ -54,5 +54,213 @@
     "source": "commoncrawl:crawl-data/CC-MAIN-2018-34/segments/1534221212598.67/warc/CC-MAIN-20180817143416-20180817163416-00660.warc.gz#950128829+14237",
     "sha256": "c2cdc1037fe8c8a5fb056b0944d51ae7b55f11cc3bb9494e71353ea01f03265f",
     "size": 57651
+  },
+  {
+    "id": "item",
+    "pageName": "CatalogItem",
+    "captured": "2018-12-16",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376827175.38/warc/CC-MAIN-20181216003916-20181216025916-00438.warc.gz#1009578364+17810",
+    "sha256": "de43f1da1205cbb0ee26f7f958ab099379e683fb33a816d3f4e6e75dfd91ef9d",
+    "size": 73275
+  },
+  {
+    "id": "itemlimited",
+    "pageName": "CatalogItem",
+    "captured": "2018-12-19",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376832259.90/warc/CC-MAIN-20181219110427-20181219132427-00269.warc.gz#1019916974+17721",
+    "sha256": "f7fb9b65a9849b9b7f944846435d1ffe97f6badbf2eb50addb5f5421665e6e1b",
+    "size": 72996
+  },
+  {
+    "id": "itemshirt",
+    "pageName": "CatalogItem",
+    "captured": "2018-12-14",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376825512.37/warc/CC-MAIN-20181214092734-20181214114234-00039.warc.gz#1030336281+17770",
+    "sha256": "862629c9cb693520a88be0a6cb62e234648ffcf4dd5b97a9b466b71aa60d2b93",
+    "size": 73675
+  },
+  {
+    "id": "itemgear",
+    "pageName": "CatalogItem",
+    "captured": "2018-12-11",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376823657.20/warc/CC-MAIN-20181211151237-20181211172737-00637.warc.gz#1027228070+19275",
+    "sha256": "2cb7c4be6d0f23517d1578e1f72b256da6072aa3aef61d3ab5bb04233f9b9c70",
+    "size": 82354
+  },
+  {
+    "id": "bundle",
+    "pageName": "BundleDetail",
+    "captured": "2018-12-17",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376828318.79/warc/CC-MAIN-20181217042727-20181217064727-00583.warc.gz#1025754097+16735",
+    "sha256": "40539c5ee39f1e48d82ad70362de805a792291d67d6393307882babce8e87447",
+    "size": 70737
+  },
+  {
+    "id": "catalog",
+    "pageName": "Catalog",
+    "captured": "2018-11-15",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-47/segments/1542039742937.37/warc/CC-MAIN-20181115203132-20181115225132-00094.warc.gz#998989317+12851",
+    "sha256": "dd89b8aa2a562b21b9e41bf205ab5d8ddca24068d1aa3bf357e579cf7c6f6f4f",
+    "size": 43855
+  },
+  {
+    "id": "usersearch",
+    "pageName": "PlayerSearch",
+    "captured": "2018-12-11",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376823588.0/warc/CC-MAIN-20181211061718-20181211083218-00399.warc.gz#1007859708+14825",
+    "sha256": "3638294c5e57345805f0bb9da1b98e1b84a4b4bd27335cbd4ee8ccffe8bf0e92",
+    "size": 59637
+  },
+  {
+    "id": "groupsearch",
+    "pageName": "",
+    "captured": "2018-11-13",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-47/segments/1542039741294.2/warc/CC-MAIN-20181113062240-20181113084240-00141.warc.gz#664424507+14608",
+    "sha256": "235e489aa88e0a54b94d94b02d81638f5a30234f48f5066464ed675580e88261",
+    "size": 58837
+  },
+  {
+    "id": "profile",
+    "pageName": "Profile",
+    "captured": "2018-12-19",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376832259.90/warc/CC-MAIN-20181219110427-20181219132427-00511.warc.gz#1023090813+20885",
+    "sha256": "0cc1cfadfbe51396a02ab082900a06123e5e5cc324ba3f8a347750fa646f0dff",
+    "size": 92241
+  },
+  {
+    "id": "membership",
+    "pageName": "Membership",
+    "captured": "2018-11-18",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-47/segments/1542039743913.6/warc/CC-MAIN-20181117230600-20181118012600-00147.warc.gz#987677560+13942",
+    "sha256": "c1873b670ff67190ada33d86062248e86c353e049ce7c8cf5526571ac006dc55",
+    "size": 49348
+  },
+  {
+    "id": "badge",
+    "pageName": "badge",
+    "captured": "2018-11-13",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-47/segments/1542039741176.4/warc/CC-MAIN-20181113000225-20181113021724-00044.warc.gz#980630626+16622",
+    "sha256": "2ca4452e5c8c0627afc6987b0857902f0a72599ba56bb1be98f58e96ef2340b5",
+    "size": 66938
+  },
+  {
+    "id": "gamepass",
+    "pageName": "",
+    "captured": "2018-12-14",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376825512.37/warc/CC-MAIN-20181214092734-20181214114234-00513.warc.gz#1035095071+17206",
+    "sha256": "58e1bae235521f1f1a36a4d7b0c3ea72efeea4422982ceac23d74ba7219bd4d8",
+    "size": 70434
+  },
+  {
+    "id": "library",
+    "pageName": "LibraryItem",
+    "captured": "2018-12-13",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376824822.41/warc/CC-MAIN-20181213123823-20181213145323-00157.warc.gz#1026364131+19346",
+    "sha256": "164575c160ed18707b19d935a781a2134963ab6d0c905d8a45f10121abf30799",
+    "size": 81526
+  },
+  {
+    "id": "robloxbadges",
+    "pageName": "",
+    "captured": "2018-12-09",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376823183.3/warc/CC-MAIN-20181209210843-20181209232843-00225.warc.gz#1158494480+16924",
+    "sha256": "69e14ba87e866d155a97528b44fab0248e68566802a6829d54ca2a6da493c753",
+    "size": 72006
+  },
+  {
+    "id": "group",
+    "pageName": "GroupDetailsLegacy",
+    "captured": "2018-12-10",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376823318.33/warc/CC-MAIN-20181210055518-20181210081018-00470.warc.gz#1043425762+21305",
+    "sha256": "5fcda21fcb243ea1682b13db52a25178c648fbd3fdfacd291ac64735cb3a19b8",
+    "size": 78790
+  },
+  {
+    "id": "inventory",
+    "pageName": "Inventory",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/inventory.html",
+    "sha256": "feb16c2ba9f2dac2a3f925e66b10ad18150352df7764da17e26e75012200e9f7",
+    "size": 56606
+  },
+  {
+    "id": "favorites",
+    "pageName": "Favorites",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/favorites.html",
+    "sha256": "2973d14bfc9dd001bf6c370313d717684e06ac87279b967812710cfcd92fbdcd",
+    "size": 70613
+  },
+  {
+    "id": "messages",
+    "pageName": "Messages",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/messages.html",
+    "sha256": "acb564faf2a5229d06b83849b0cb015eadedacd479b0b7f6b53c73dcb444e33d",
+    "size": 69570
+  },
+  {
+    "id": "avatar",
+    "pageName": "Avatar",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/avatar.html",
+    "sha256": "ed0132703f4876463dc63b71eba62ef9171b21fd922a5b8073dcd9d31ce34d43",
+    "size": 57066
+  },
+  {
+    "id": "settings",
+    "pageName": "Settings",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/account.html",
+    "sha256": "b70fbff2d35c41dcca442c53dd39033412b3151f9f622a8248667a01de7ca7cf",
+    "size": 68745
+  },
+  {
+    "id": "develop",
+    "pageName": "Create",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/develop.html",
+    "sha256": "60c1444387372ae3d6a235d378e57481bdb2c9b7274a9b32de9d201bce87fa77",
+    "size": 135400
+  },
+  {
+    "id": "groups",
+    "pageName": "Groups",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/groups.aspx.html",
+    "sha256": "a24aac998079e48d74dd84f746e81a6caa50c539eb03f4ece7f33638e275c438",
+    "size": 168732
+  },
+  {
+    "id": "money",
+    "pageName": "",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/Money.aspx.html",
+    "sha256": "95194f7e9557f2fac68ef89bdcdf66934f1d480239ea534f3c0b229191a50493",
+    "size": 93312
+  },
+  {
+    "id": "robux2017",
+    "pageName": "Robux",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/robux.html",
+    "sha256": "3e58fa181911c14f7c9b1e5a841dca27d92dbfd5493d258963540a9f23173b23",
+    "size": 51606
+  },
+  {
+    "id": "terms",
+    "pageName": "",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/terms.html",
+    "sha256": "e309683e32fb81decc3fa742d6aea7b46d7ccf805344ff372697517bcbfb3790",
+    "size": 121055
+  },
+  {
+    "id": "privacy",
+    "pageName": "",
+    "captured": "2017",
+    "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/privacy.html",
+    "sha256": "b7715255809f89a8afc84abe39b7b1cfe0897c27626d0673aee0c4ad68a27260",
+    "size": 97177
   }
 ]
