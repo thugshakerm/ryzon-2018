@@ -21,6 +21,7 @@ export function createSite({ domain, cdnDomain, scheme, portSuffix }) {
   function rewrite(text) {
     return text
       .replace(/(https?:)?(\/\/|\\\/\\\/)ajax\.aspnetcdn\.com\//g, (m, p, s) => `${absolute(p, s, cdnHost('ajax'))}/`)
+      .replace(/"https:\/\/t"\+\((\w)%8\)\.toString\(\)\+"\.rbxcdn\.com\/"/g, (m, v) => `"${scheme}://t"+(${v}%8).toString()+".${cdnDomain}${portSuffix}/"`)
       .replace(/(https?:)?(\/\/|\\\/\\\/)([a-z0-9]+)\.rbxcdn\.com\b/g, (m, p, s, sub) => absolute(p, s, cdnHost(sub)))
       .replace(/(https?:)?(\/\/|\\\/\\\/)((?:[a-z0-9-]+\.)*?[a-z0-9-]+)\.roblox\.com/g, (m, p, s, sub) => {
         if (EXTERNAL.has(sub)) return m;

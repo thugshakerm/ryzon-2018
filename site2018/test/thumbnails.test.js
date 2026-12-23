@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { shardOf } from '../src/models.js';
 import { createThumbnailRoutes, createThumbnails, nearest } from '../src/thumbnails.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(200, 1)]);
@@ -60,4 +61,21 @@ test('routes give JSON addresses, images and a placeholder for unknown users', a
   assert.equal(out.pop(), placeholder);
   assert.equal(await get('/home'), false);
   assert.equal(nearest([1, 5], 9), 5);
+});
+
+test('a 3D avatar is split into hashed parts under the address the viewer computes', async () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  const scene = { camera: { fov: 30 }, AABB: { min: {}, max: {} }, files: { 'scene.obj': { content: b64('v 1 1 1') }, 'scene.mtl': { content: b64('newmtl a\nmap_Kd Tex.png\nmap_Ka missing.png\n') }, 'Tex.png': { content: PNG.toString('base64') } } };
+  const rcc = fakeRcc(`<ns1:value>${JSON.stringify(scene).replace(/"/g, '&quot;')}</ns1:value><ns1:value>x</ns1:value>`);
+  const t = setup(rcc);
+  const [model] = await Promise.all([t.avatarModel(5), t.avatarModel(5)]);
+  assert.equal(rcc.jobs.length, 1);
+  assert.equal(rcc.jobs[0].Settings.Arguments[2], 'OBJ');
+  assert.deepEqual(await t.avatarModel(5), model);
+  const read = (hash) => fs.readFileSync(t.modelPart(shardOf(hash), [hash]));
+  assert.ok(read(model.textures[0]).equals(PNG));
+  assert.match(read(model.mtl).toString(), new RegExp(`map_Kd ${model.textures[0]}`));
+  assert.doesNotMatch(read(model.mtl).toString(), /missing/);
+  assert.equal(t.modelPart('t9', [model.obj]), null);
+  assert.equal(t.modelPart('t1', ['..']), null);
 });

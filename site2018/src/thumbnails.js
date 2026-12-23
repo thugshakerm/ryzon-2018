@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFIT_USER_BASE } from './avatar.js';
+import { createModels } from './models.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_WAITING = 200;
@@ -27,6 +28,7 @@ export function thumbnailJob({ type, placeId = 0, userId = 0, domain, args }) {
 
 export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, batchDelay = 500, log = () => {} }) {
   const inflight = new Map();
+  const models = createModels({ dir: path.join(dir, 'models') });
   let tail = Promise.resolve();
   let waiting = 0;
 
@@ -64,11 +66,28 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
   }
 
   async function render(type, args, userId, placeId = 0) {
+    const value = /<ns1:value>([A-Za-z0-9+/=\s]{100,})<\/ns1:value>/.exec(await run(type, args, userId, placeId))?.[1];
+    return value ? Buffer.from(value, 'base64') : null;
+  }
+
+  function model(name, type, args, userId) {
+    const known = models.read(name);
+    if (known || !rcc) return Promise.resolve(known);
+    if (inflight.has(name)) return inflight.get(name);
+    const work = queued(async () => models.store(name, await run(type, args, userId, 0)))
+      .catch((err) => {
+        log(`model ${name}: ${err.message}`);
+        return null;
+      })
+      .finally(() => inflight.delete(name));
+    inflight.set(name, work);
+    return work;
+  }
+
+  async function run(type, args, userId, placeId) {
     const id = `thumbnail-${randomUUID()}`;
     try {
-      const xml = await rcc.openJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, placeId, domain, args }) });
-      const value = /<ns1:value>([A-Za-z0-9+/=\s]{100,})<\/ns1:value>/.exec(xml)?.[1];
-      return value ? Buffer.from(value, 'base64') : null;
+      return await rcc.openJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, placeId, domain, args }) });
     } finally {
       await rcc.closeJob(id).catch(() => {});
     }
@@ -119,6 +138,8 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
 
   return {
     look,
+    modelPart: models.partFile,
+    avatarModel: (userId) => model(`body-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
     outfitLook: (id) => createHash('sha256').update(JSON.stringify(avatars.outfitForGame(id) ?? null)).digest('hex').slice(0, 12),
     outfit(id, width) {
       const avatar = rcc && avatars.outfitForGame(id);
@@ -202,6 +223,19 @@ export function createThumbnailRoutes({ picture = () => null, productPlace = () 
       const body = `<span class="thumbnail-span" data-3d-url="/avatar-thumbnail-3d/json?userId=${id}" data-orig-retry-url="/avatar-thumbnail/json?userId=${id}&amp;width=${width}&amp;height=${width}&amp;format=png"><img alt="" class="" src="${image.replace(/&/g, '&amp;')}" /></span>`;
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(body);
+      return true;
+    }
+    if (p === '/avatar-thumbnail-3d/json') {
+      const id = Number(query.get('userid'));
+      const model = Number.isSafeInteger(id) && userExists(id) ? await thumbnails.avatarModel(id) : null;
+      json(res, 200, model ? { Url: `${origin('www')}/avatar-thumbnail-3d/model?userId=${id}&v=${thumbnails.look(id)}`, Final: true } : { Url: '', Final: false });
+      return true;
+    }
+    if (p === '/avatar-thumbnail-3d/model') {
+      const id = Number(query.get('userid'));
+      const model = Number.isSafeInteger(id) && userExists(id) ? await thumbnails.avatarModel(id) : null;
+      if (!model) return false;
+      json(res, 200, model);
       return true;
     }
     const avatar = AVATAR_ROUTE.exec(p);

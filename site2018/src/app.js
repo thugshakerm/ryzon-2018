@@ -20,6 +20,7 @@ import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
+import { createGameReportRoute, createReports } from './reports.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { escapeHtml, loadTemplates, render } from './templates.js';
 
@@ -371,6 +372,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
     const segments = p.split('/').slice(1);
     if (!origin || !segments.length || segments.some((x) => !/^[A-Za-z0-9_.-]+$/.test(x) || x === '.' || x === '..')) return notFound(res);
     if (segments.at(-1) === 'games_11272017.svg') segments[segments.length - 1] = 'games_08302018.svg';
+    const part = thumbnails.modelPart(sub, segments);
+    if (part) return sendFile(res, part, { type: 'application/octet-stream', maxAge: 31536000 });
     const file = path.join(config.vendorDir, 'cdn', origin, ...segments);
     const type = cdnType(file);
     const text = Boolean(type && (type.startsWith('text/css') || type.startsWith('application/javascript')));
@@ -897,7 +900,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const gameServices = createGameServices({ products, shop: { find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), give: (userId, id) => pages.shop.give(userId, id) }, db, site, config, now, readBody: body, json, session, csrfOk });
   const messages = createMessages({ db, now });
   const groups = createGroups({ db, now, dir: config.emblemDir });
-  const pages = createPages({ products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
+  const reports = createReports({ db, now });
+  const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
+  const pages = createPages({ reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {
@@ -932,6 +937,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     }
     if (['www', 'assetgame', 'api', 'avatar'].includes(sub) && (await thumbnailRoutes(req, res, url))) return;
     if (sub === 'avatar' && (await avatarRoutes(req, res, url)) !== false) return;
+    if (await gameReports(req, res, url.pathname.replace(/\/{2,}/g, '/').toLowerCase())) return;
     if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
     if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && (await gameRoute(req, res, url, sub))) return;
     if (sub === 'www') return wwwHost(req, res, url, p);

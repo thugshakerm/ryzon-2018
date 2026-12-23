@@ -29,11 +29,16 @@ export function loadTemplates(vendorDir, rewrite) {
     const json = JSON.parse(readFileSync(path.join(dir, 'pages', `${id}.json`), 'utf8'));
     return Object.fromEntries(Object.entries(json).map(([k, v]) => [k, typeof v === 'string' ? rewrite(v) : v]));
   };
+  const login = read('login.html');
+  const start = login.indexOf('<div class="content');
+  const end = login.indexOf('<footer class="container-footer"');
+  if (start < 0 || end < start) throw new Error('the login page has no content area');
   return {
+    signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Roblox</title>').replace(/<link rel="canonical"[^>]*>/, ''),
     shell: read('shell.html'),
     baseCss: read('base-css.html'),
     landing: read('landing.html'),
-    login: read('login.html'),
+    login,
     pages: {
       ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
