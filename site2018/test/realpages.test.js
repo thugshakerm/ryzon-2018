@@ -17,7 +17,7 @@ function setup() {
   const social = { isFriend: () => false, requests: () => [], sent: () => [], isFollowing: () => false, unfriend: () => true };
   const games = { presence: () => ({ online: true, placeId: 0, name: '' }) };
   const json = (res, status, body) => Object.assign(res, { status, body });
-  const real = createRealPages({ db, now, templates: { pages: {} }, site: { origin: (s) => `http://${s}.test` }, games, social, market, json, csrfOk: () => true, form: async (req) => new URLSearchParams(req.form), image: () => 'picture' });
+  const real = createRealPages({ db, now, templates: { pages: {} }, site: { origin: (s) => `http://${s}.test` }, games, social, market, settings: { canMessage: () => true }, json, csrfOk: () => true, form: async (req) => new URLSearchParams(req.form), image: () => 'picture' });
   const call = async (method, address, form) => {
     const url = new URL(address, 'http://www.test');
     const res = {};

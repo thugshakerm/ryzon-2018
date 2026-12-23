@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs';
+
 export const ASSET_TYPES = {
-  2: 'TShirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 27: 'Torso', 28: 'RightArm', 29: 'LeftArm', 30: 'LeftLeg', 31: 'RightLeg',
-  41: 'HairAccessory', 42: 'FaceAccessory', 43: 'NeckAccessory', 44: 'ShoulderAccessory', 45: 'FrontAccessory', 46: 'BackAccessory', 47: 'WaistAccessory',
-  48: 'ClimbAnimation', 49: 'DeathAnimation', 50: 'FallAnimation', 51: 'IdleAnimation', 52: 'JumpAnimation', 53: 'RunAnimation', 54: 'SwimAnimation', 55: 'WalkAnimation', 56: 'PoseAnimation',
+  2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 27: 'Torso', 28: 'Right Arm', 29: 'Left Arm', 30: 'Left Leg', 31: 'Right Leg',
+  41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory',
+  48: 'Climb Animation', 49: 'Death Animation', 50: 'Fall Animation', 51: 'Idle Animation', 52: 'Jump Animation', 53: 'Run Animation', 54: 'Swim Animation', 55: 'Walk Animation', 56: 'Pose Animation',
 };
 
 const LIMITS = { 8: 3 };
 const GEAR = 19;
 const MODERN_HEAD = 79;
 export const OUTFIT_USER_BASE = 2000000000;
+export const PACKAGE_BASE = 500000000000;
+const BODY_COLORS = JSON.parse(readFileSync(new URL('../reference/body-colors.json', import.meta.url), 'utf8')).map(([brickColorId, name, hexColor]) => ({ brickColorId, name, hexColor }));
 const ANIMATIONS = { 48: 'climb', 50: 'fall', 51: 'idle', 52: 'jump', 53: 'run', 54: 'swim', 55: 'walk' };
 const COLOR_PARTS = ['head', 'torso', 'rightArm', 'leftArm', 'rightLeg', 'leftLeg'];
 const MAX_WORN = 40;
@@ -24,6 +28,8 @@ export const AVATAR_RULES = {
   },
   wearableAssetTypes: Object.entries(ASSET_TYPES).map(([id, name]) => ({ maxNumber: LIMITS[id] ?? 1, id: Number(id), name })),
   accountAge: 0,
+  minimumDeltaEBodyColorDifference: 11.4,
+  bodyColorsPalette: BODY_COLORS,
   basicBodyColorsPalette: [
     [364, 'Dark taupe', '#5A4C42'], [217, 'Brown', '#7C5C46'], [359, 'Linen', '#AF9483'], [18, 'Nougat', '#CC8E69'], [125, 'Light orange', '#EAB892'],
     [361, 'Dirt brown', '#564236'], [192, 'Reddish brown', '#694028'], [351, 'Cork', '#BC9B5D'], [352, 'Burlap', '#C7AC78'], [5, 'Brick yellow', '#D7C59A'],
@@ -35,7 +41,7 @@ export const AVATAR_RULES = {
   ].map(([brickColorId, name, hexColor]) => ({ brickColorId, name, hexColor })),
 };
 
-const PALETTE = new Set(AVATAR_RULES.basicBodyColorsPalette.map((c) => c.brickColorId));
+const PALETTE = new Set([...BODY_COLORS, ...AVATAR_RULES.basicBodyColorsPalette].map((c) => c.brickColorId));
 
 const DEFAULT = {
   type: 'R15',
@@ -44,6 +50,8 @@ const DEFAULT = {
   assets: [],
 };
 
+const listColors = (a) => Object.fromEntries(COLOR_PARTS.map((p) => [`${p}ColorId`, a.colors[p]]));
+const listAssets = (a) => a.assets.map((x) => ({ id: x.id, name: x.name, assetType: { id: x.type, name: ASSET_TYPES[x.type] }, currentVersionId: x.id }));
 const depthOf = (width) => Math.round((0.5 + width / 2) * 100) / 100;
 
 export function createCatalogInfo({ db, faces = [], fetchImpl = fetch, retries = 5, delay = 1000 }) {
@@ -94,9 +102,11 @@ export function createAvatars({ db, info }) {
   const find = db.prepare('SELECT avatar FROM avatars WHERE user_id = ?');
   db.exec('CREATE TABLE IF NOT EXISTS outfits (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, avatar TEXT NOT NULL)');
   const outfitList = db.prepare('SELECT id, name FROM outfits WHERE user_id = ? ORDER BY id DESC');
-  const outfitById = db.prepare('SELECT user_id, avatar FROM outfits WHERE id = ?');
+  const outfitById = db.prepare('SELECT user_id, name, avatar FROM outfits WHERE id = ?');
   const addOutfit = db.prepare('INSERT INTO outfits (user_id, name, avatar) VALUES (?, ?, ?)');
   const dropOutfit = db.prepare('DELETE FROM outfits WHERE id = ? AND user_id = ?');
+  const renameOutfit = db.prepare('UPDATE outfits SET name = ? WHERE id = ? AND user_id = ?');
+  const replaceOutfit = db.prepare('UPDATE outfits SET avatar = ? WHERE id = ? AND user_id = ?');
   const save = db.prepare('INSERT INTO avatars (user_id, avatar) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET avatar = excluded.avatar');
 
   function get(userId) {
@@ -175,9 +185,10 @@ export function createAvatars({ db, info }) {
       return true;
     },
     setScales(userId, scales) {
+      const current = get(userId).scales;
       const next = {};
       for (const [name, rule] of Object.entries(AVATAR_RULES.scales)) {
-        const v = scales?.[name];
+        const v = scales?.[name] ?? current[name];
         if (typeof v !== 'number' || !Number.isFinite(v)) return false;
         next[name] = Math.min(rule.max, Math.max(rule.min, Math.round(v * 100) / 100));
       }
@@ -191,8 +202,8 @@ export function createAvatars({ db, info }) {
       return {
         scales: { ...a.scales, depth: depthOf(a.scales.width) },
         playerAvatarType: a.type,
-        bodyColors: Object.fromEntries(COLOR_PARTS.map((p) => [`${p}ColorId`, a.colors[p]])),
-        assets: a.assets.map((x) => ({ id: x.id, name: x.name, assetType: { id: x.type, name: ASSET_TYPES[x.type] }, currentVersionId: x.id })),
+        bodyColors: listColors(a),
+        assets: listAssets(a),
         defaultShirtApplied: false,
         defaultPantsApplied: false,
         emotes: [],
@@ -204,6 +215,18 @@ export function createAvatars({ db, info }) {
       if (!text || text.length > 25 || outfitList.all(userId).length >= MAX_OUTFITS) return false;
       addOutfit.run(userId, text, JSON.stringify(get(userId)));
       return true;
+    },
+    ownsOutfit: (userId, id) => outfitById.get(id)?.user_id === userId,
+    renameOutfit(userId, id, name) {
+      const text = String(name ?? '').trim();
+      return Boolean(text) && text.length <= 25 && renameOutfit.run(text, id, userId).changes > 0;
+    },
+    replaceOutfit: (userId, id) => replaceOutfit.run(JSON.stringify(get(userId)), id, userId).changes > 0,
+    describeOutfit(id) {
+      const row = outfitById.get(id);
+      if (!row) return null;
+      const a = { ...structuredClone(DEFAULT), ...JSON.parse(row.avatar) };
+      return { id, name: row.name, assets: listAssets(a), bodyColors: listColors(a), isEditable: true };
     },
     wearOutfit(userId, id) {
       const row = outfitById.get(id);
@@ -243,14 +266,14 @@ export function createAvatars({ db, info }) {
   return avatars;
 }
 
-export function createAvatarRoutes({ avatars, info, wardrobe, json, readBody, session, csrfOk, userExists }) {
+export function createAvatarRoutes({ avatars, info, json, readBody, session, csrfOk, userExists, recent }) {
   const fail = (res, status, message) => json(res, status, { errors: [{ code: status === 404 ? 4 : 1, message }] });
+  const refuse = (res, code, message) => json(res, 400, { errors: [{ code, message }] });
   const done = (res, ok, message = 'The request is not valid.') => (ok ? json(res, 200, { success: true }) : fail(res, 400, message));
 
   return async function handle(req, res, url) {
     const p = url.pathname.replace(/\/+$/, '').toLowerCase();
     if (req.method === 'GET') {
-      if (p === '/v1/wardrobe') return json(res, 200, wardrobe);
       if (p === '/v1/avatar-rules') return json(res, 200, AVATAR_RULES);
       const other = /^\/v1\/users\/(\d+)\/(avatar|currently-wearing)$/.exec(p);
       if (other) {
@@ -265,13 +288,39 @@ export function createAvatarRoutes({ avatars, info, wardrobe, json, readBody, se
         return found ? json(res, 200, found) : fail(res, 404, 'The bundle does not exist.');
       }
     }
-    if (p !== '/v1/avatar' && !p.startsWith('/v1/avatar/')) return false;
+    const outfitsOf = /^\/v1\/users\/(\d+)\/outfits$/.exec(p);
+    if (outfitsOf && req.method === 'GET') {
+      const size = Math.min(100, Math.max(1, Math.floor(Number(url.searchParams.get('itemsPerPage')) || 25)));
+      const current = Math.max(1, Math.floor(Number(url.searchParams.get('page')) || 1));
+      const list = avatars.outfits(Number(outfitsOf[1]));
+      return json(res, 200, { filteredCount: 0, data: list.slice((current - 1) * size, current * size), total: list.length });
+    }
+    const saved = /^\/v1\/outfits\/(\d+)(?:\/(details|wear|delete|update))?$/.exec(p);
+    if (saved?.[2] === 'details' && req.method === 'GET') {
+      const found = avatars.describeOutfit(Number(saved[1]));
+      return found ? json(res, 200, found) : refuse(res, 1, 'The specified userOutfit does not exist!');
+    }
+    const recentKind = /^\/v1\/recent-items\/([a-z]+)\/list$/i.exec(url.pathname);
+    if (p !== '/v1/avatar' && !p.startsWith('/v1/avatar/') && !saved && !recentKind && p !== '/v1/outfits/create') return false;
     const user = session(req).user;
     if (!user) return fail(res, 401, 'Authorization has been denied for this request.');
     if (req.method === 'GET' && p === '/v1/avatar') return json(res, 200, avatars.describe(user.id));
-    if (req.method === 'GET' && p === '/v1/avatar/outfits') return json(res, 200, { data: avatars.outfits(user.id) });
     if (req.method === 'GET' && p === '/v1/avatar/metadata') {
       return json(res, 200, { enableDefaultClothingMessage: false, isAvatarScaleEmbeddedInTab: false, isBodyTypeScaleOutOfTab: true, scaleHeightIncrement: 0.05, scaleWidthIncrement: 0.05, scaleHeadIncrement: 0.05, scaleProportionIncrement: 0.05, scaleBodyTypeIncrement: 0.05, supportProportionAndBodyType: true, showDefaultClothingMessageOnPageLoad: false, areThreeDeeThumbsEnabled: false });
+    }
+    if (req.method === 'GET' && recentKind) return json(res, 200, { data: await recent(user.id, recentKind[1]), total: 0 });
+    if (saved) {
+      const id = Number(saved[1]);
+      const edit = (req.method === 'PATCH' && !saved[2]) || (req.method === 'POST' && saved[2] === 'update');
+      if (!edit && !(req.method === 'POST' && ['wear', 'delete'].includes(saved[2]))) return false;
+      if (!csrfOk(req, res)) return;
+      if (!avatars.ownsOutfit(user.id, id)) return refuse(res, 1, 'The specified userOutfit does not exist!');
+      if (saved[2] === 'wear') return json(res, 200, { success: avatars.wearOutfit(user.id, id), invalidAssets: [], invalidAssetIds: [] });
+      if (saved[2] === 'delete') return done(res, avatars.deleteOutfit(user.id, id));
+      const change = (await readBody(req)) ?? {};
+      if (change.name !== undefined && !avatars.renameOutfit(user.id, id, change.name)) return refuse(res, 4, 'The name is not valid.');
+      if (change.assetIds !== undefined || change.bodyColors !== undefined) avatars.replaceOutfit(user.id, id);
+      return json(res, 200, { id, name: avatars.describeOutfit(id).name, isEditable: true });
     }
     if (req.method !== 'POST') return false;
     if (!csrfOk(req, res)) return;
@@ -279,10 +328,9 @@ export function createAvatarRoutes({ avatars, info, wardrobe, json, readBody, se
     if (item) {
       const id = Number(item[2]);
       if (item[3] === 'remove') return item[1] === 'assets' ? done(res, avatars.remove(user.id, id)) : false;
+      if (item[1] === 'assets' && id > PACKAGE_BASE) return done(res, await avatars.wearBundle(user.id, id - PACKAGE_BASE), 'This item cannot be worn.');
       return done(res, item[1] === 'assets' ? await avatars.wear(user.id, id) : await avatars.wearBundle(user.id, id), 'This item cannot be worn.');
     }
-    const outfit = /^\/v1\/avatar\/outfits\/(\d+)\/(wear|delete)$/.exec(p);
-    if (outfit) return done(res, avatars[outfit[2] === 'wear' ? 'wearOutfit' : 'deleteOutfit'](user.id, Number(outfit[1])), 'The outfit does not exist.');
     if (p === '/v1/avatar/redraw-thumbnail') return json(res, 200, {});
     let data;
     try {
@@ -290,7 +338,10 @@ export function createAvatarRoutes({ avatars, info, wardrobe, json, readBody, se
     } catch {
       return fail(res, 400, 'The request is not valid.');
     }
-    if (p === '/v1/avatar/outfits/create') return done(res, avatars.createOutfit(user.id, data.name), 'Outfits need a name of up to 25 characters, and you can save up to 100.');
+    if (p === '/v1/outfits/create') {
+      if (avatars.outfits(user.id).length >= MAX_OUTFITS) return refuse(res, 1, 'Maximum number of outfits reached');
+      return avatars.createOutfit(user.id, data.name) ? json(res, 200, avatars.outfits(user.id)[0]) : refuse(res, 4, 'The name is not valid.');
+    }
     if (p === '/v1/avatar/set-player-avatar-type') return done(res, avatars.setType(user.id, data.playerAvatarType));
     if (p === '/v1/avatar/set-body-colors') return done(res, avatars.setColors(user.id, data));
     if (p === '/v1/avatar/set-scales') return done(res, avatars.setScales(user.id, data));

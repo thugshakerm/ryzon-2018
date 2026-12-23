@@ -3,7 +3,7 @@ import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
 import { createGames } from './games.js';
 import { createPages } from './pages.js';
-import { createMessages } from './member.js';
+import { createMessages } from './messages.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -28,7 +28,14 @@ const JQUERY_FALLBACKS = {
 const SESSION_COOKIE = '.ROBLOSECURITY';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WARDROBE = JSON.parse(fs.readFileSync(path.join(HERE, '..', 'reference', 'wardrobe.json'), 'utf8'));
-const PAGE_FILES = Object.fromEntries(['avatar.css', 'avatar.js', 'extra.css', 'forms.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const TOOLTIP = (body) => `<div class="tooltip {{placement}}" ng-class="{ in: isOpen(), fade: animation() }"><div class="tooltip-arrow"></div><div class="tooltip-inner" ${body}></div></div>`;
+const VIEW_TEMPLATES = {
+  '/viewapp/common/template/tooltip/tooltip-popup.html': TOOLTIP('ng-bind="content"'),
+  '/viewapp/common/template/tooltip/tooltip-html-unsafe-popup.html': TOOLTIP('ng-bind-html="content"'),
+  '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
+  '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
+};
+const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -405,18 +412,6 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return items.join('') || '<li class=news><span class="text-overflow news-link">There is no news yet.</span>';
   }
 
-  function avatarPage(req, user) {
-    const page = { ...templates.pages.home, title: 'Avatar', pageName: 'Avatar', canonical: `${site.origin('www')}/my/avatar`, pageCss: '', pageEndpoints: '', pageTemplates: '', pageScripts: '' };
-    const content = render(templates.pages.avatar, {
-      userId: user.id,
-      username: user.username,
-      avatarOrigin: site.origin('avatar'),
-      avatarImage: `/avatar-thumbnail/image?userId=${user.id}&width=352&height=352&format=png&v=${thumbnails.look(user.id)}`,
-      version: PAGE_VERSION,
-    });
-    return render(templates.shell, { ...shellValues(req, user, page), content });
-  }
-
   function homePage(req, user) {
     const page = templates.pages.home;
     const content = render(page.content, {
@@ -528,11 +523,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
         return html(res, 200, templates.login);
       }
       const lower = p.toLowerCase();
+      if (VIEW_TEMPLATES[lower]) return html(res, 200, VIEW_TEMPLATES[lower]);
       if (PAGE_FILES[lower]) return sendFile(res, PAGE_FILES[lower], { type: TYPES[path.extname(lower)], maxAge: url.searchParams.get('v') === PAGE_VERSION ? 31536000 : 0 });
-      if (lower === '/my/avatar' || lower === '/my/character.aspx') {
-        if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
-        return html(res, 200, avatarPage(req, user));
-      }
       if (lower === '/account/signupredir') return redirect(res, '/');
       if (lower === '/usercheck/checkifinvalidusernameforsignup') return usernameCheck(url, res);
       if (lower === '/usercheck/show-tos') return json(res, 200, {});
@@ -557,10 +549,20 @@ export function createApp({ db, config, now = () => Date.now() }) {
       if (!csrfOk(req, res)) return;
       return signup(req, res);
     }
+    if (p === '/account/two-step-enabled' && session(req).user) {
+      if (req.method === 'GET') return json(res, 200, { IsTwoStepEnabled: false });
+      if (!csrfOk(req, res)) return;
+      return json(res, 400, { errors: [{ code: 0, message: 'Verify your email before turning this on.' }] });
+    }
     return notFound(res);
   }
 
   async function authHost(req, res, p) {
+    if (req.method === 'GET' && session(req).user) {
+      if (p === '/v1/account/pin') return json(res, 200, { isEnabled: false, unlockedUntil: null });
+      if (p === '/v1/xbox/connection') return json(res, 200, { hasConnectedXboxAccount: false });
+      if (p === '/v1/social/connected-providers') return json(res, 200, { providers: [] });
+    }
     if (req.method === 'POST' && p === '/v1/login') {
       if (!csrfOk(req, res)) return;
       return login(req, res);
@@ -572,6 +574,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (!user) return json(res, 401, { errors: [{ code: 0, message: 'Authorization has been denied for this request.' }] });
     if (req.method === 'GET' && p === '/v2/stream-notifications/unread-count') return json(res, 200, { unreadNotifications: 0, statusMessage: null });
     if (req.method === 'GET' && p === '/v2/stream-notifications/get-recent') return json(res, 200, []);
+    if (req.method === 'GET' && p === '/v2/notifications/get-settings') return json(res, 200, { notificationBandSettings: [], optedOutNotificationSourceTypes: [], optedOutReceiverDestinationTypes: [] });
     if (req.method === 'POST' && p.startsWith('/v2/')) {
       if (!csrfOk(req, res)) return;
       return json(res, 200, {});
@@ -845,7 +848,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const catalogInfo = createCatalogInfo({ faces: WARDROBE.assets.filter((a) => a.type === 18), db });
   const avatars = createAvatars({ db, info: catalogInfo });
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
-  const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, wardrobe: WARDROBE, json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
+  const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, recent: (userId, kind) => pages.recentItems(userId, kind), json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
   const places = path.join(config.gameDir, 'places');
   const thumbnails = createThumbnails({
     dir: config.thumbnailDir,

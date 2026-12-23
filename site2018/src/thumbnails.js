@@ -1,3 +1,4 @@
+import { PACKAGE_BASE } from './avatar.js';
 import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +119,7 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
 
   return {
     look,
+    outfitLook: (id) => createHash('sha256').update(JSON.stringify(avatars.outfitForGame(id) ?? null)).digest('hex').slice(0, 12),
     outfit(id, width) {
       const avatar = rcc && avatars.outfitForGame(id);
       if (!avatar) return Promise.resolve(null);
@@ -188,6 +190,20 @@ export function createThumbnailRoutes({ thumbnails, origin, placeholder, json, i
       send(res, Number.isSafeInteger(id) && id > 0 ? await thumbnails.asset(id, width, true) : null);
       return true;
     }
+    if (p === '/outfit-thumbnail/json') {
+      const id = Number(query.get('useroutfitid')) || 0;
+      json(res, 200, { Url: `${origin('www')}/outfit-thumbnail/image?userOutfitId=${id}&width=${width}&height=${width}&format=png&v=${thumbnails.outfitLook(id)}`, Final: true, SubstitutionType: 0 });
+      return true;
+    }
+    if (p === '/thumbnail/user-avatar' && query.has('thumbnailformatid')) {
+      const id = Number(query.get('userid'));
+      if (!Number.isSafeInteger(id) || !userExists(id)) return false;
+      const image = `${origin('www')}/avatar-thumbnail/image?userId=${id}&width=${width}&height=${width}&format=png&v=${thumbnails.look(id)}`;
+      const body = `<span class="thumbnail-span" data-3d-url="/avatar-thumbnail-3d/json?userId=${id}" data-orig-retry-url="/avatar-thumbnail/json?userId=${id}&amp;width=${width}&amp;height=${width}&amp;format=png"><img alt="" class="" src="${image.replace(/&/g, '&amp;')}" /></span>`;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(body);
+      return true;
+    }
     const avatar = AVATAR_ROUTE.exec(p);
     if (avatar) {
       const userId = Number(query.get('userid'));
@@ -207,6 +223,7 @@ export function createThumbnailRoutes({ thumbnails, origin, placeholder, json, i
       return true;
     }
     if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
+    else if (id > PACKAGE_BASE) send(res, await thumbnails.asset(id - PACKAGE_BASE, width, true));
     else send(res, isPlace(id) ? await thumbnails.place(id, width, Number(query.get('height') ?? query.get('y')) || width) : await thumbnails.asset(id, width));
     return true;
   };

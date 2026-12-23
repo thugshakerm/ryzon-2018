@@ -8,7 +8,7 @@ import { openDb } from '../src/db.js';
 import { createGameServers, loadPlace } from '../src/game.js';
 import { createGames } from '../src/games.js';
 import { createMarket } from '../src/market.js';
-import { createMessages } from '../src/member.js';
+import { createMessages } from '../src/messages.js';
 
 const now = () => 5000000;
 
@@ -63,9 +63,9 @@ test('shutting down closes the job and frees the place', async () => {
 test('catalog search, categories and inventory', () => {
   const { db } = setup();
   const market = createMarket({ db, now, wardrobe: { assets: [{ id: 1, name: 'Red Cap', type: 8 }, { id: 2, name: 'Sword', type: 19 }], bundles: [{ id: 1, name: 'Knight', kind: 'BodyParts', items: [1] }] } });
-  assert.equal(market.search({}).total, 3);
-  assert.deepEqual(market.search({ category: 'gear' }).items.map((i) => i.name), ['Sword']);
-  assert.deepEqual(market.search({ keyword: 'KNI' }).items.map((i) => i.kind), ['bundle']);
+  assert.equal(market.all({}).length, 3);
+  assert.deepEqual(market.all({ filter: [19] }).map((i) => i.name), ['Sword']);
+  assert.deepEqual(market.all({ keyword: 'KNI' }).map((i) => i.kind), ['bundle']);
   const bundle = market.find('bundle', 1);
   market.add(7, bundle);
   market.add(7, bundle);
@@ -79,24 +79,26 @@ test('catalog search, categories and inventory', () => {
 test('messages are private, counted and archived', () => {
   const { db } = setup();
   const messages = createMessages({ db, now });
-  assert.ok(messages.send(7, { to: 'nobody', subject: 'a', body: 'b' }));
-  assert.ok(messages.send(7, { to: 'user7', subject: 'a', body: 'b' }));
-  assert.ok(messages.send(7, { to: 'user8', subject: ' ', body: 'b' }));
-  assert.equal(messages.send(7, { to: 'USER8', subject: 'Hi', body: 'there' }), null);
+  assert.ok(messages.send(7, { to: 99, subject: 'a', body: 'b' }));
+  assert.ok(messages.send(7, { to: 7, subject: 'a', body: 'b' }));
+  assert.ok(messages.send(7, { to: 8, subject: ' ', body: 'b' }));
+  assert.ok(messages.send(7, { to: 8, subject: 'a', body: 'b', allowed: () => false }));
+  assert.equal(messages.send(7, { to: 8, subject: 'Hi', body: 'there' }), null);
   assert.equal(messages.unread(8), 1);
-  const id = messages.list(8, 'inbox', 1).rows[0].id;
-  messages.open(7, id);
+  const { id } = messages.list(8, 'inbox', 0).rows[0];
+  assert.equal(messages.mark(7, [id], true), 0);
   assert.equal(messages.unread(8), 1);
-  assert.equal(messages.open(99, id), null);
-  assert.equal(messages.open(8, id).body, 'there');
+  assert.equal(messages.get(99, id), null);
+  assert.equal(messages.get(8, id).body, 'there');
+  assert.equal(messages.mark(8, [id], true), 1);
   assert.equal(messages.unread(8), 0);
-  assert.equal(messages.archive(7, id, true), false);
-  assert.equal(messages.archive(8, id, true), true);
-  assert.equal(messages.list(8, 'inbox', 1).rows.length, 0);
-  assert.equal(messages.list(8, 'archive', 1).rows.length, 1);
-  assert.equal(messages.list(7, 'sent', 1).rows.length, 1);
-  for (let i = 0; i < 29; i++) assert.equal(messages.send(7, { to: 'user8', subject: 's', body: 'b' }), null);
-  assert.ok(messages.send(7, { to: 'user8', subject: 's', body: 'b' }));
+  assert.equal(messages.archive(7, [id], true), 0);
+  assert.equal(messages.archive(8, [id], true), 1);
+  assert.equal(messages.list(8, 'inbox', 0).total, 0);
+  assert.equal(messages.list(8, 'archive', 0).total, 1);
+  assert.equal(messages.list(7, 'sent', 0).rows.length, 1);
+  for (let i = 0; i < 29; i++) assert.equal(messages.send(7, { to: 8, subject: 's', body: 'b' }), null);
+  assert.ok(messages.send(7, { to: 8, subject: 's', body: 'b' }));
 });
 
 test('catalog pictures are looked up together and retried', async () => {

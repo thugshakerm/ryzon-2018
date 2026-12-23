@@ -1,10 +1,9 @@
 import { escapeHtml, render } from './templates.js';
-import { ASSET_TYPES } from './avatar.js';
+import { ASSET_TYPES, PACKAGE_BASE as BUNDLE_PRODUCT } from './avatar.js';
 import { slug } from './games.js';
 import { TYPE_NAMES } from './market.js';
 
 const PER_PAGE = 8;
-const BUNDLE_PRODUCT = 500000000000;
 const RESULTS = 42;
 const MAX_KEYWORD = 50;
 const PEOPLE = 12;
@@ -36,7 +35,7 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ db, now, templates, site, games, social, avatars, market, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ db, now, templates, site, games, social, avatars, market, settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, blocked_id)) WITHOUT ROWID;
@@ -51,6 +50,7 @@ export function createRealPages({ db, now, templates, site, games, social, avata
     favorites: db.prepare('SELECT COUNT(*) AS n FROM item_favorites WHERE item_id = ?'),
     block: db.prepare('INSERT OR IGNORE INTO user_blocks (user_id, blocked_id) VALUES (?, ?)'),
     unblock: db.prepare('DELETE FROM user_blocks WHERE user_id = ? AND blocked_id = ?'),
+    favoritesOf: db.prepare('SELECT item_id AS id FROM item_favorites WHERE user_id = ? ORDER BY created_at DESC, item_id'),
     blocked: db.prepare('SELECT 1 FROM user_blocks WHERE user_id = ? AND blocked_id = ?'),
   };
   const www = site.origin('www');
@@ -92,7 +92,7 @@ export function createRealPages({ db, now, templates, site, games, social, avata
       friendCount: friends.length, followerCount: social.followers(target.id).length, followingCount: social.following(target.id).length,
       requestId: incoming ? target.id : 0, areFriends: bool(friend), requestIncoming: bool(incoming), requestSent: bool(sent),
       mayInvite: bool(!own && !friend && !incoming && !sent), mayFollow: bool(!own), isFollowing: bool(social.isFollowing(user.id, target.id)),
-      canMessage: bool(!own && !blockedEither(user.id, target.id)), canJoin: bool(!own && playing), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
+      canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(!own && playing), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
       isOwn: bool(own), statusUrl: '/home/updatestatus', statusText: target.status ?? '', playingPlaceId: playing || 0,
       headshot: image('headshot', target.id, 150), avatarImage: image('avatar', target.id, 352),
       about: target.about ?? '', wornCount: worn.length, wornPages: pages.join(''), friends: section + liked,
@@ -121,7 +121,7 @@ export function createRealPages({ db, now, templates, site, games, social, avata
     const t = templates.pages[bundle ? 'bundle' : 'item'];
     const owned = market.owns(user.id, item);
     const wearing = new Set(avatars.get(user.id).assets.map((a) => a.id));
-    const parts = bundle ? ((await info.bundle(item.id))?.items ?? []).map((a) => ({ kind: 'asset', ...a, typeName: TYPE_NAMES[a.type] ?? ASSET_TYPES[a.type].replace(/([a-z])([A-Z])/g, '$1 $2') })) : [];
+    const parts = bundle ? ((await info.bundle(item.id))?.items ?? []).map((a) => ({ kind: 'asset', ...a, typeName: TYPE_NAMES[a.type] ?? ASSET_TYPES[a.type] })) : [];
     const total = q.favorites.get(item.id).n;
     const avatar = site.origin('avatar');
     const menu = owned
@@ -300,6 +300,7 @@ export function createRealPages({ db, now, templates, site, games, social, avata
     post,
     blockedEither,
     catalogItems,
+    favoritesOf: (userId) => q.favoritesOf.all(userId).map((r) => r.id),
     toggleFavorite(userId, id) {
       if (!market.find('asset', id)) return false;
       if (!q.unfavorite.run(userId, id).changes) q.favorite.run(userId, id, now());

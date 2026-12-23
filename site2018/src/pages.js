@@ -2,9 +2,11 @@ import path from 'node:path';
 import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
-import { createMarket, createMarketPages } from './market.js';
+import { createMarket } from './market.js';
 import { createRealPages } from './realpages.js';
-import { createMemberPages } from './member.js';
+import { createCollections } from './collection.js';
+import { createMessagePages } from './messages.js';
+import { createSettings, createSettingsPages } from './settings.js';
 
 const HOME_LIMIT = 9;
 const FRIEND_PAGE = 18;
@@ -37,7 +39,7 @@ export function createPages({ db, now, templates, site, config, games, gameServe
   const profileUrl = (id) => `${www}/users/${id}/profile`;
 
   function shell(req, user, page, content) {
-    const values = { ...templates.pages.home, pageCss: '', pageEndpoints: '', pageTemplates: '', pageScripts: '', ...page, headMeta: '', headAppLinks: '' };
+    const values = { ...templates.pages.home, pageCss: '', pageEndpoints: '', pageScripts: '', ...page, headMeta: '', headAppLinks: '' };
     if (values.signedOutTemplates) values.pageTemplates = `${templates.pages.home.pageTemplates}<script>var sharedTemplates=angular.module("pageTemplateApp")._runBlocks;</script>${values.pageTemplates}<script>[].push.apply(angular.module("pageTemplateApp")._runBlocks,sharedTemplates);</script>`;
     values.description = page.description || templates.pages.home.description;
     values.searchOptions = page.searchOptions ?? templates.pages.home.searchOptions;
@@ -237,23 +239,26 @@ export function createPages({ db, now, templates, site, config, games, gameServe
   const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
   const common = { page: extraPage, json, html, csrfOk, form, version };
   const market = createMarket({ db, now, wardrobe });
-  const real = createRealPages({ ...common, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
+  const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b) });
+  const real = createRealPages({ ...common, settings, db, now, templates, site, games, social, avatars, market, cards, friendTile, image, count, day, short, info });
+  const collections = createCollections({ ...common, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
   const extras = [
-    createMemberPages({ ...common, db, now, messages, css: templates.settingsCss, token, image }),
+    createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
+    createSettingsPages({ ...common, db, now, settings, templates, site, token }),
     createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, css: templates.developCss, placeImage }),
-    createMarketPages({ ...common, market, css: templates.developCss, www, avatarOrigin: site.origin('avatar'), userById: (id) => q.user.get(id) }),
   ];
-  const MEMBER_PATHS = /^\/(develop|catalog|bundles|places|my\/account|my\/messages|users\/\d+\/(?:inventory|profile)|users\/profile\/|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(develop|catalog|bundles|places|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
     const params = lowerParams(url);
-    if (MEMBER_PATHS.test(lower)) {
+    if (MEMBER_PATHS.test(lower) && lower !== '/users/profile') {
       if (!user) {
         if (req.method !== 'GET') return false;
         toLogin(res, url);
         return true;
       }
+      if (await collections.handle(req, res, lower, user, params)) return true;
       if (req.method === 'POST' ? await real.post(req, res, url, lower, params, user) : await real.get(req, res, url, lower, params, user)) return true;
       for (const extra of extras) if (await extra(req, res, lower, user, params)) return true;
       return false;
@@ -386,5 +391,5 @@ export function createPages({ db, now, templates, site, config, games, gameServe
     return false;
   }
 
-  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems };
+  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent };
 }
