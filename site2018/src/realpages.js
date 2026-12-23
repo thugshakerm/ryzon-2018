@@ -35,7 +35,7 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ db, now, templates, site, games, social, avatars, market, settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ groupPages, db, now, templates, site, games, social, avatars, market, settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, blocked_id)) WITHOUT ROWID;
@@ -236,17 +236,14 @@ export function createRealPages({ db, now, templates, site, games, social, avata
       '/search/users/relationships': () => relationships(user, ids(url, 'userids')),
       '/search/users/presence': () => ({ PlayerPresences: relationships(user, ids(url, 'userids')).PlayerPresences }),
       '/search/users/avatar': () => ({ PlayerAvatars: ids(url, 'userids').filter((id) => q.user.get(id)).map((id) => ({ UserId: id, Thumbnail: { Final: true, Url: image(params.get('isheadshot') === 'true' ? 'headshot' : 'avatar', id, 150), RetryUrl: null } })) }),
-      '/search/groups/list-json': () => {
-        const keyword = String(params.get('keyword') ?? '').trim().slice(0, MAX_KEYWORD);
-        return { Keyword: keyword, TotalResults: 0, IsResultEmpty: true, IsKeywordTooShort: keyword.length < 2, SearchKeywordMinLength: 2, GroupSearchResults: [] };
-      },
+      '/search/groups/list-json': () => groupPages.search(params),
       '/users/profile/playerassets-json': () => {
         const type = Number(params.get('assettypeid'));
         const id = Number(params.get('userid'));
         const list = market.inventory(id).filter((i) => i.type === type);
         return { Title: { 10: 'Models', 11: 'Clothing', 21: 'Player Badges' }[type] ?? 'Items', Assets: list.slice(0, 6).map(card), AssetTypeInventoryUrl: `${www}/users/${id}/inventory`, IsSeeAllHeaderButtonVisible: list.length > 6 };
       },
-      '/users/profile/playergroups-json': () => ({ Groups: [] }),
+      '/users/profile/playergroups-json': () => groupPages.ofProfile(Number(params.get('userid'))),
       '/users/profile/robloxcollections-json': () => ({ CollectionsItems: market.inventory(Number(params.get('userid'))).slice(0, 6).map(card) }),
       '/users/profile/profileheader-json': () => ({ CanMessage: Number(params.get('userid')) !== user.id }),
     };

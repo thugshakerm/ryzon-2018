@@ -28,6 +28,7 @@ export function loadConfig(env = process.env) {
     rccAccessKey: env.RCC_ACCESS_KEY ?? null,
     gameAddress,
     gamePorts,
+    emblemDir: env.EMBLEM_DIR ?? path.join(root, 'data', 'emblems'),
     gameDir: env.GAME_DIR ?? path.join(root, 'game'),
     keysDir: env.KEYS_DIR ?? path.join(root, 'data', 'keys'),
     assetCacheDir: env.ASSET_CACHE_DIR ?? path.join(root, 'data', 'assets'),

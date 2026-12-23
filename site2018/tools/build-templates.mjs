@@ -306,7 +306,11 @@ async function main() {
 
   const leanbaseLinks = shell.match(new RegExp(SHELL_LEANBASE.from, 'g')) ?? [];
   if (leanbaseLinks.length !== 1) throw new Error(`expected one leanbase stylesheet in the shell, found ${leanbaseLinks.length}`);
-  const shellOut = tokenizeUser(shell.replace(SHELL_LEANBASE.from, SHELL_LEANBASE.to), user);
+  let baseCss = '';
+  const shellOut = tokenizeUser(replaceOnce(shell, /<link rel=stylesheet href=[^>]*leanbase___[0-9a-f]{32}_m\.css[^>]*>/, (link) => {
+    baseCss = link.replace(SHELL_LEANBASE.from, SHELL_LEANBASE.to);
+    return '@@raw:baseCss@@';
+  }, 'base stylesheet'), user);
   const problems = personalDataLeft(shellOut, user).map((p) => `shell: ${p}`);
 
   const home = pages.home;
@@ -352,6 +356,7 @@ async function main() {
   }
 
   await writeFile(path.join(out, 'shell.html'), shellOut);
+  await writeFile(path.join(out, 'base-css.html'), baseCss);
   delete homeSlots.returnUrl;
   await writeFile(path.join(out, 'pages', 'home.json'), JSON.stringify({ ...homeSlots, content: homeOut }, null, 2));
   for (const [id, page] of Object.entries(others)) await writeFile(path.join(out, 'pages', `${id}.json`), JSON.stringify(page, null, 2));

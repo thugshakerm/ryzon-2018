@@ -16,8 +16,9 @@ export function elementEnd(html, start) {
   throw new Error(`unclosed element at ${start}`);
 }
 
-export function contentRange(html) {
-  const open = /<div class="?content ?"?[ >]/.exec(html);
+export function contentRange(html, root) {
+  const open = root ? { index: html.indexOf(root) } : /<div class="?content ?"?[ >]/.exec(html);
+  if (open?.index < 0) throw new Error(`no ${root} element`);
   if (!open) throw new Error('no content element');
   const end = elementEnd(html, open.index);
   const inner = html.indexOf('>', open.index) + 1;

@@ -3,6 +3,7 @@ import { clientTicket, createGameServers, loadPlace } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
 import { createGames } from './games.js';
 import { createPages } from './pages.js';
+import { createGroups } from './groups.js';
 import { createMessages } from './messages.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
@@ -35,7 +36,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'play.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -384,6 +385,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       headAppLinks: page.headAppLinks,
       pageName: page.pageName,
       canonical: page.canonical,
+      baseCss: page.pageCss.includes('/MainCSS___') ? '' : templates.baseCss,
       pageCss: page.pageCss,
       pageEndpoints: page.pageEndpoints,
       pageTemplates: page.pageTemplates,
@@ -701,11 +703,29 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (lp === '/game/luawebservice/handlesocialrequest.ashx') {
       const method = String(url.searchParams.get('method') ?? '').toLowerCase();
       res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8' });
-      if (method === 'isingroup' || method === 'isfriendswith' || method === 'isbestfriendswith') res.end('<Value Type="boolean">false</Value>');
-      else if (method === 'getgrouprank') res.end('<Value Type="integer">0</Value>');
-      else if (method === 'getgrouprole') res.end('Guest');
+      const asked = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), Number(v)]));
+      const player = asked.get('playerid') || 0;
+      const role = groups.roleOf(asked.get('groupid') || 0, player);
+      const answer = (type, value) => res.end(`<Value Type="${type}">${value}</Value>`);
+      if (method === 'isingroup') answer('boolean', Boolean(role));
+      else if (method === 'isfriendswith' || method === 'isbestfriendswith') answer('boolean', gameServices.social.isFriend(player, asked.get('userid') || 0));
+      else if (method === 'getgrouprank') answer('integer', role?.rank ?? 0);
+      else if (method === 'getgrouprole') res.end(role?.name ?? 'Guest');
       else res.end('');
       return true;
+    }
+    const groupInfo = sub === 'api' && req.method === 'GET' ? /^\/(groups|users)\/(\d+)(?:\/(groups|allies|enemies))?\/?$/.exec(lp) : null;
+    if (groupInfo) {
+      const [, kind, rawId, part] = groupInfo;
+      const id = Number(rawId);
+      const emblemUrl = (g) => `${site.origin('www')}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}`;
+      if (kind === 'users' && part === 'groups') return json(res, 200, groups.of(id).map((g) => ({ Name: g.name, Id: g.id, EmblemId: g.id, EmblemUrl: emblemUrl(g), Rank: g.rank, Role: g.role, IsInClan: false, IsPrimary: Boolean(g.isPrimary) }))), true;
+      const g = kind === 'groups' && part !== 'groups' ? groups.get(id) : null;
+      if (g && part) return json(res, 200, { Groups: [], FinalPage: true }), true;
+      if (g) {
+        const owner = g.owner_id === null ? null : db.prepare('SELECT id, username FROM users WHERE id = ?').get(g.owner_id);
+        return json(res, 200, { Name: g.name, Id: g.id, Owner: owner ? { Name: owner.username, Id: owner.id } : null, EmblemUrl: emblemUrl(g), Description: g.description, Roles: groups.roles(g.id).map((r) => ({ Name: r.name, Rank: r.rank })) }), true;
+      }
     }
     if (lp === '/game/clientpresence.ashx' && gameServices.fromServer(req)) {
       const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
@@ -870,7 +890,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
   });
   const gameServices = createGameServices({ db, site, config, now, readBody: body, json, session, csrfOk });
   const messages = createMessages({ db, now });
-  const pages = createPages({ db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
+  const groups = createGroups({ db, now, dir: config.emblemDir });
+  const pages = createPages({ groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, messages, token: (req) => session(req).token, info: catalogInfo });
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 
   async function route(req, res) {

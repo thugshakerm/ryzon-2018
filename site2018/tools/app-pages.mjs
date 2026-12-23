@@ -1,3 +1,4 @@
+import { groupContent } from './group-page.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
 const AD_BLOCK = /<div id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right))"?[ >]/;
@@ -145,6 +146,7 @@ const APP_PAGES = {
     content: (s) => replaceOnce(s.replace(/<script\b[^>]*gigya[^>]*>\s*<\/script>/, ''), /(__RequestVerificationToken" type="hidden" value=")[^"]*/, '$1', 'settings token')
       .replace('data-is-new-account-country-setting-enabled="true"', 'data-is-new-account-country-setting-enabled="false"'),
   },
+  groups: { older: true, root: '<div id="Body"', content: groupContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___97752159f1f172672c0c59de45cda89c'] },
   usersearch: { content: (s) => s },
   groupsearch: { content: (s) => s },
 };
@@ -160,11 +162,11 @@ export function appPages(captures, templateBundles, angularBundles, languageStri
   return Object.fromEntries(Object.entries(captures).map(([id, html]) => {
     const all = scripts[id].filter((h) => !shared.has(h));
     const apps = all.filter((h) => !templateBundles.has(h));
-    const r = contentRange(html);
+    const r = contentRange(html, APP_PAGES[id].root);
     const slots = {};
     const content = APP_PAGES[id].content(withoutAds(html.slice(r.innerStart, r.innerEnd)).replace(RECAPTCHA, ''), slots);
     const title = /<title>([\s\S]*?)<\/title>/.exec(html)[1].trim().replace(/ - Roblox$/i, '');
-    const css = [...new Set(html.match(PAGE_CSS))].map((u) => `<link rel=stylesheet href=${u}>`).join('');
+    const css = (APP_PAGES[id].css?.map((name) => `https://static.rbxcdn.com/css/${name}_m.css/fetch`) ?? [...new Set(html.match(PAGE_CSS))]).map((u) => `<link rel=stylesheet href=${u}>`).join('');
     const pageName = /data-internal-page-name=["']?([A-Za-z]*)/.exec(html)[1] || (id === 'groupsearch' ? 'GroupSearch' : 'Page');
     return [id, {
       title, pageName, signedOutTemplates: !APP_PAGES[id].older, languageScript: APP_PAGES[id].older ? '' : `<script>${languageStrings.get(scripts[id].find((h) => languageStrings.has(h)))}</script>`, angularScript: APP_PAGES[id].older ? '' : tag(scripts[id].find((h) => angularBundles.has(h))), pageCss: css, pageEndpoints: '', content, ...slots,

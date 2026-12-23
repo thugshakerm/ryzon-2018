@@ -33,5 +33,435 @@
     "url": "https://static.rbxcdn.com/images/Logo/icon_logo_tagline_white_09272017.svg",
     "source": "https://images.rbxcdn.com/617d28507aa4cb7aa9ac8a6a37b6f5d6-icon_logo_tagline_white_09272017.svg",
     "sha256": "96e3dc45ddd835e28a15676dda8547c3a59569cffe429f234042ea3c6e9f4f7d"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.svg#SourceSansPro",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.svg#SourceSansPro",
+    "sha256": "78d7500f12669a1671c2233a8fc3cb9af9a5f0caef60298b6a2d71be7040cc59"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.woff",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.woff",
+    "sha256": "205a3d073b11d53787f840431b237c87f2febae30af2e7d62bd10816cb506704"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.woff2",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-300.woff2",
+    "sha256": "a4fac6d6f6782da9cfe8d8c756d89953e2e1ca6a5340724385b948e083bbf569"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.svg#SourceSansPro",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.svg#SourceSansPro",
+    "sha256": "f599d22a139c513d1ea999376db23b3ebafa6c82cfb2ed844cf3dc73d34fd434"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.woff",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.woff",
+    "sha256": "d4baa84c5bb927222aee6bcebcb29510b33b6de1a7ec71acbb2a4921d9f6ff22"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.woff2",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-600.woff2",
+    "sha256": "0b1dd42ccd2f5da83fa717b15fdd9f91879436b84a15d95340fc7ed5c2bc0269"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.svg#SourceSansPro",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.svg#SourceSansPro",
+    "sha256": "ba0c84b45590acaadfebfe60fb11cd8bb794a6763f262482c66be2b1686d07c3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.woff",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.woff",
+    "sha256": "760a5ecb51ae9bee28469d621b6604d62c8c7c4685c307aa36bcd2d7d28763b6"
+  },
+  {
+    "url": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.woff2",
+    "source": "https://static.rbxcdn.com/fonts/source-sans-pro-v9-latin-regular.woff2",
+    "sha256": "599d93e0748728edc6bd55a82a52bff61196b149d566a67d4ed86d55d9c520aa"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/BuildPage/btn-gear_sprite_27px.png",
+    "source": "https://static.rbxcdn.com/images/BuildPage/btn-gear_sprite_27px.png",
+    "sha256": "cfc6f62148eeadd6a703890748a47cc00b9e69eb70949e123cd2c42a56c2ff9a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/Arrows/btn-silver-left-27.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/Arrows/btn-silver-left-27.png",
+    "sha256": "9c6d90bee956a0e2c622872793d44a82ab9ce140ab63768e43be08b7c5595a94"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/Arrows/btn-silver-right-27.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/Arrows/btn-silver-right-27.png",
+    "sha256": "4b9129232a5547463599f9769f9211ba025f40c91675159dfeeb6ff85b833fe6"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-blue-arrow-md.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-blue-arrow-md.png",
+    "sha256": "7d8d71953694f8ade643912008c539a177b00ce8c7e610978d08c27abe75d268"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-blue.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-blue.png",
+    "sha256": "2af2e73d85b985573ce9c984a1aeebe9f2c00bfbc3713d756fe7ffa43a187abc"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-gray-arrow-md.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-gray-arrow-md.png",
+    "sha256": "2a92da630f5ca82c2bfbc38143b17609b2176d61b55d743b9adbe988b9b37d0e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-gray.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-gray.png",
+    "sha256": "c1c22aea1a388e246141dcf94e59a38662260290a1bda59197d7fd02979716d5"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-green.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-btn-green.png",
+    "sha256": "77182ed313e7fe19849dcafcbd9759f976d3a99661bae9a727f70add922e6d3d"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-lg-green-play.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/StyleGuide/bg-lg-green-play.png",
+    "sha256": "1103458758cb2181852ea60cd1dad80bc8e54bf6c6b4f1c60c404b2854a614f2"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/btn-purchase_another.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/btn-purchase_another.png",
+    "sha256": "f3c24925bf9e8a3da1b53a0acf9d18e73dcd1987ab607a76a787843f11e7294e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/btn-small_silver_tile.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/btn-small_silver_tile.png",
+    "sha256": "24399499ea76f83712401dfbf439392aefe3c5c1d6e43e8858af049c966d1143"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/btn-updatenow.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/btn-updatenow.png",
+    "sha256": "3ede49e639528875195dd164ed82dc29e3dea7317923728fed0d4683eac4d482"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/btn-x.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/btn-x.png",
+    "sha256": "f80b88524d988b4ddaaeff490bd75d6341838a9ff56a6a99137e21f2cd777ec2"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/btn_blue_ok_l.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/btn_blue_ok_l.png",
+    "sha256": "1e83b011fbe66e76a9092acc4f4f07a1b790778887b99c1919156a1cb954e9f1"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/cancel-blue2.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/cancel-blue2.png",
+    "sha256": "78221d33e77579e76bcb48ade65a89ed56287da11e2fb9df28253fd5dcd38a39"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/closeBtnCircle_35h.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/closeBtnCircle_35h.png",
+    "sha256": "e8d97a2bb0d025c91df3353ad90bbde3b3d5a74c026b3db39a940f929ff965d2"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/questionmark-12x12.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/questionmark-12x12.png",
+    "sha256": "bf044f4331eea1c54778c189ec4fb2a40fa750921f3456bd8aaa9df7a7c91bfc"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/sendTrade2.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/sendTrade2.png",
+    "sha256": "89b24edc99f4a6bf393e66e31a355ffc56869666e39d1ce2880f6371737d1e6b"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/sign_up_small.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/sign_up_small.png",
+    "sha256": "1ac45eb28831dcddc663b0dad5d98c03fffae35155584f52b30d54cbdbbc00d5"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/tradeItems.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/tradeItems.png",
+    "sha256": "9cdf8ddad5e3a8aa292313e0522fb414465e7958ea11f369511031ffdc88276c"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Buttons/yes-gray2.png",
+    "source": "https://static.rbxcdn.com/images/Buttons/yes-gray2.png",
+    "sha256": "54f0d7282d32fdda54f1f2820240733000078da63aa1e17a82c9eb87234637e9"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/GamesPage/arrow_left.png",
+    "source": "https://static.rbxcdn.com/images/GamesPage/arrow_left.png",
+    "sha256": "529830c768a2dae62227674c0d3eba540e7c13f25208b91f83affb13fe4e5230"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/GamesPage/arrow_right.png",
+    "source": "https://static.rbxcdn.com/images/GamesPage/arrow_right.png",
+    "sha256": "c8e4ecc65d55496a502eabc7068e8e91cfafec477683cbdd1e5f4a1f4c5250bb"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/GenreIcons/GenreIconsSprite.png",
+    "source": "https://static.rbxcdn.com/images/GenreIcons/GenreIconsSprite.png",
+    "sha256": "aa463fe639acb104e6192dbf07a03c1681fa0a3e668cd18463036fbc0bcc3815"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/MyMoney_fakeborderbg2.png",
+    "source": "https://static.rbxcdn.com/images/Icons/MyMoney_fakeborderbg2.png",
+    "sha256": "76dd94ccb6f047a2c8b132aa434eb74f61df3d0cf3cab8588ff884470535e623"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/comment-user-owns-asset.png",
+    "source": "https://static.rbxcdn.com/images/Icons/comment-user-owns-asset.png",
+    "sha256": "6f41a8d8bc28a81a3adc9b358a419a28224c843a2c11e8352caffee76be82a1e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/img-robux.png",
+    "source": "https://static.rbxcdn.com/images/Icons/img-robux.png",
+    "sha256": "be6270026c8a56234443459408ec574e4f079748d05b22c24d49557318533ebb"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/ipadonly_ribbon.png",
+    "source": "https://static.rbxcdn.com/images/Icons/ipadonly_ribbon.png",
+    "sha256": "2c462930ab1dad1368c05e926377108616d3a7afdf0bc11cb87e7faf015d55b1"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/LanguageChangeInstructions.jpg",
+    "source": "https://static.rbxcdn.com/images/LanguageChangeInstructions.jpg",
+    "sha256": "b6834dc053b992242e19ed8f7c9b04b2765e5a3f366e9800c766039d88f00d51"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Logo/logo_O_01302017.svg",
+    "source": "https://static.rbxcdn.com/images/Logo/logo_O_01302017.svg",
+    "sha256": "e31b574e26125ff8c26447c130ffc76f0d25d19523cbedfe79bf16898a4bb49f"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Logo/roblox_logo_11212016.svg",
+    "source": "https://static.rbxcdn.com/images/Logo/roblox_logo_11212016.svg",
+    "sha256": "6515d1cfa3b45c1a2c1e73759660bb92cff6db28f04d4decd13670b9a31e196e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/ProgressIndicator4.gif",
+    "source": "https://static.rbxcdn.com/images/ProgressIndicator4.gif",
+    "sha256": "31ad867fe7f53c1ad19ed3e7e2949480d22b09afb834958073f272804a05b27a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Sets/bg-drop_down_btn.png",
+    "source": "https://static.rbxcdn.com/images/Sets/bg-drop_down_btn.png",
+    "sha256": "acee4efe9489c45015f05e3169c51819ab565b8544f5da4cdebe93a755329708"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Sets/blue_arrow_btns_sprite.png",
+    "source": "https://static.rbxcdn.com/images/Sets/blue_arrow_btns_sprite.png",
+    "sha256": "971cb8c42a243773bc98041014abff62e29b769719d09d816334002d6acb73e3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Sets/img-update_available-left.png",
+    "source": "https://static.rbxcdn.com/images/Sets/img-update_available-left.png",
+    "sha256": "fcb3277835655eb5ffe616fd19451e1c7fe6aaf2490b6290e1119fed11272e7e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/thumbnail_placeholder.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/thumbnail_placeholder.svg",
+    "sha256": "673f07f9d0c6fce585d8ae502501cffbdd5c4d0345f4bd3cde01bc423e227385"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Spinners/loading_bluesquares.gif",
+    "source": "https://static.rbxcdn.com/images/Spinners/loading_bluesquares.gif",
+    "sha256": "0e25b6e774036ccb5b02746c12fbe60ef89382fcce6917a31b5e7edc1f9aacb0"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/StyleGuide/btn-control-large-tile.png",
+    "source": "https://static.rbxcdn.com/images/StyleGuide/btn-control-large-tile.png",
+    "sha256": "e865b7b70f2d3ef12970f422540463f987b89bc05bb2ba93dd759094bd7bc71b"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/StyleGuide/btn-control-medium-tile.png",
+    "source": "https://static.rbxcdn.com/images/StyleGuide/btn-control-medium-tile.png",
+    "sha256": "1f5dab794ab689c045b4f92bc41ab68987ae0c26f6b5a7ba60d5cb2572b4f8dc"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/StyleGuide/btn-control-small-tile.png",
+    "source": "https://static.rbxcdn.com/images/StyleGuide/btn-control-small-tile.png",
+    "sha256": "d9d1684efd9646b16ffc4107a6ca0ac98864e2643b3e759c84e1592f30703b8a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Tickets.png",
+    "source": "https://static.rbxcdn.com/images/Tickets.png",
+    "sha256": "e7ee15fefb9b022fd1fcfdf4ff27aafbe7bd4cbb3334b0d665d0c4f0eb45e1ce"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/UI/catalog/bg-27px_silver_btn.png",
+    "source": "https://static.rbxcdn.com/images/UI/catalog/bg-27px_silver_btn.png",
+    "sha256": "f3d4a7090df7e63e2b769c79edb2a0d54c847b3797520efb3a916df5a6943709"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/UI/catalog/browse-by-category-header.png",
+    "source": "https://static.rbxcdn.com/images/UI/catalog/browse-by-category-header.png",
+    "sha256": "8ef5d9be6066a3edf2c24a75870288bdf733efbdd7e8ef883d7352daed2c591a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/UI/catalog/img-right_arrow.png",
+    "source": "https://static.rbxcdn.com/images/UI/catalog/img-right_arrow.png",
+    "sha256": "a60d7c26a2a84c3306c48a5081f375af91283b46c2f1851b8c3112df316e35b3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/UI/catalog/sprite-arrow.png",
+    "source": "https://static.rbxcdn.com/images/UI/catalog/sprite-arrow.png",
+    "sha256": "7f5146029db64020d5f80d13272c7146db597f8281dfaafea38f3a6132fee032"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/UI/img-check.png",
+    "source": "https://static.rbxcdn.com/images/UI/img-check.png",
+    "sha256": "4bdb23da43df4b8ffdcd2e7f7a8a1eee0f74b75195e77177517703ba87ecc645"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Upgrades/Purchase/icon_downarrow.svg",
+    "source": "https://static.rbxcdn.com/images/Upgrades/Purchase/icon_downarrow.svg",
+    "sha256": "9331a4fad72950b739ba3814cc772adcaed313805a60e5a8102d022f942b1413"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Upgrades/Purchase/icon_downarrow_on.svg",
+    "source": "https://static.rbxcdn.com/images/Upgrades/Purchase/icon_downarrow_on.svg",
+    "sha256": "c01a4ee3fbc84ab7fe80da8df6dae6ea0dda7da0e249b4a0e714fdbc53cb19c8"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/accept.png",
+    "source": "https://static.rbxcdn.com/images/accept.png",
+    "sha256": "49bcc2fca9e8e577533f41427368112ed8fcdb2f5457fca59b974652ee6bc44d"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/arrow_skinny55h_left.png",
+    "source": "https://static.rbxcdn.com/images/arrow_skinny55h_left.png",
+    "sha256": "b18d833cac5af272cc48a4a06cb6ec5be1b993b6adb12b800e498075bc7556e8"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/arrow_skinny55h_right.png",
+    "source": "https://static.rbxcdn.com/images/arrow_skinny55h_right.png",
+    "sha256": "c32464f6f5a05ff800f432953bef437556d7d13a8712c7242befc97f4e17f772"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/deleted_user_asset.png",
+    "source": "https://static.rbxcdn.com/images/deleted_user_asset.png",
+    "sha256": "66904b00d8442f01a4f4e5a0d7b4652cac7717bb5a3240b05fafe686fe278e4a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/gamesPage_filterArrow.png",
+    "source": "https://static.rbxcdn.com/images/gamesPage_filterArrow.png",
+    "sha256": "c37ae2c4736741fddda5d0f3c704a9103b21433fa36e93c8858b7a03e4168db3"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/missing_user_asset.png",
+    "source": "https://static.rbxcdn.com/images/missing_user_asset.png",
+    "sha256": "305441d77566586939529d16f5db543af5af53de4dc016b5f86a05fc9188c426"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/online.png",
+    "source": "https://static.rbxcdn.com/images/online.png",
+    "sha256": "5531358589fa0c4592e2019de0a695d61b5a89836f28d3cbda0601ab4309bc0a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/offline.png",
+    "source": "https://static.rbxcdn.com/images/offline.png",
+    "sha256": "500b7e84fabface2cb52faa0187b51d7178943598fa883d5ae06e84d68ce4c94"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/AssetIcons/asset-placeholder.svg",
+    "source": "https://static.rbxcdn.com/images/AssetIcons/asset-placeholder.svg",
+    "sha256": "673f07f9d0c6fce585d8ae502501cffbdd5c4d0345f4bd3cde01bc423e227385"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Avatar/avatar-fullbody-placeholder.svg",
+    "source": "https://static.rbxcdn.com/images/Avatar/avatar-fullbody-placeholder.svg",
+    "sha256": "2374624801232791407fe7b18806e9acfbbf8a6e0873281a399b959187c16348"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Avatar/avatar-headshot-placeholder.svg",
+    "source": "https://static.rbxcdn.com/images/Avatar/avatar-headshot-placeholder.svg",
+    "sha256": "2696efa96e6cab31a96eeec34c07c34f6acff82dabb195a17eb5155e61f27a2a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Games/placeholder-game-icon.svg",
+    "source": "https://static.rbxcdn.com/images/Games/placeholder-game-icon.svg",
+    "sha256": "39ab7100530d619518b964f9a6884076253d999f07ef4ee37254fbc0e6213694"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Logo/logo_O_light_11052018.svg",
+    "source": "https://static.rbxcdn.com/images/Logo/logo_O_light_11052018.svg",
+    "sha256": "cadc084c668eda345cdc94f50a89d5a85e8396a851096dc3d314025e29ff0d08"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/branded_04182018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/branded_04182018.svg",
+    "sha256": "293530d69eadec9e62833654dd2099d0be8d1a32e11d58bfcf26e660c2e5c3ab"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/branded_dark_11062018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/branded_dark_11062018.svg",
+    "sha256": "86a4567de4487f0a6230918c33c79bedaa8b08eab416cfb5d9a61a60496eb079"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/branded_light_10232018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/branded_light_10232018.svg",
+    "sha256": "09c4b8653b54397d3cea1d8cdfa44c9e90211173ecadd88861f3b42c3afde6fd"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/common_dark_12032018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/common_dark_12032018.svg",
+    "sha256": "536e74bc8d96393fe49816b51b1cafd16217345a0bceabc07d26edf7d32d7047"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/common_light_12032018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/common_light_12032018.svg",
+    "sha256": "6f8b02cf51743eb9e39fbbfee1a270e88b615120f5e6043bb70eed0fc88619b8"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/common_sm_dark_12032018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/common_sm_dark_12032018.svg",
+    "sha256": "75fedc372406f4bd8e25770f85c097914a8e8f3d790185c67c66a9297d9d934c"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/common_sm_light_12032018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/common_sm_light_12032018.svg",
+    "sha256": "9dc0006659a4c832abf2080fcfe83283a59550013e46b7c2fe161820cd668bef"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/generic_09132018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/generic_09132018.svg",
+    "sha256": "d8bfd62bce9df57c3591f2caecd07f8f13310860bcbbad1ff86f1e66dd28564c"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/generic_dark_11062018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/generic_dark_11062018.svg",
+    "sha256": "ff1cf8a8c156dac9a4deaa9e4207761c6dc447f1bcf1dbcce928bf9dfdaa06f5"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/generic_light_10232018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/generic_light_10232018.svg",
+    "sha256": "2dc27509cf67d1e2dca90bd55677ed0fec06be6f0d99de5b7ec062dd8e01033a"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/navigation_10022018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/navigation_10022018.svg",
+    "sha256": "617ee51571ef7ce2aeb708cf4396b4b25bba01311589a00d088688a58cd676ea"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/navigation_dark_10022018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/navigation_dark_10022018.svg",
+    "sha256": "8ccd560252e07361c91c845c43de15e5b11df3b16f96803d7d310a8cb4a534d5"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/navigation_light_10232018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/navigation_light_10232018.svg",
+    "sha256": "5eafa65184db82c4cf969095abd99c3a66c1b3a6ac4220b00f482c1c3e65833b"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/negative_06142018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/negative_06142018.svg",
+    "sha256": "2b0e3f3173d1af1fdd3ca72ca3fc71a8ab8f3331e7138133a08e0715071b3afb"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/negative_dark_09282018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/negative_dark_09282018.svg",
+    "sha256": "a47664a544f805b235068900f91cbed532c43e8089872463d1215fe50df9cb48"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/negative_light_10232018.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/negative_light_10232018.svg",
+    "sha256": "ec7f31ceaa458f82911b1f7be6ea58a105f18ca958e4e32d3f4370617d860043"
   }
 ]
