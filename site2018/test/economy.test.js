@@ -171,7 +171,7 @@ test('the trade and sale endpoints answer in the shapes the pages read', async (
   let csrf = true;
   const user = (id) => ({ id, username: `user_${id}` });
   const trading = createTrading({
-    market, avatars: { remove: (...x) => removed.push(x) }, messages: { notify: (...x) => sent.push(x) }, user: (id) => (id <= 5 && id > 0 ? user(id) : undefined), www: 'http://www.test', version: '1', image: () => 'face',
+    market, avatars: { remove: (...x) => removed.push(x) }, messages: { notify: (...x) => sent.push(x) }, user: (id) => (id <= 5 && id > 0 ? user(id) : undefined), cdn: (sub) => `http://${sub}.cdn.test`, www: 'http://www.test', version: '1', image: () => 'face',
     names: { link: (i) => `/catalog/${i.id}`, picture: () => 'pic', profileUrl: (id) => `/users/${id}/profile` }, json: (res, status, body) => Object.assign(res, { body }), html: (res, status, body) => Object.assign(res, { body }),
     csrfOk: () => csrf, form: async (req) => new URLSearchParams(Object.entries(req.form).map(([k, v]) => [k.toLowerCase(), String(v)])), templates: { pages: { money: { pageCss: '', content: '<div id="InventoryItemTemplate"></div><div id="RobuxTemplate"' } } },
   });

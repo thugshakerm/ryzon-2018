@@ -11,6 +11,7 @@ import { createRealPages } from './realpages.js';
 import { createImageLists } from './imagelists.js';
 import { createInfoPages } from './infopages.js';
 import { createReportPages } from './reports.js';
+import { createFeed, createFeedView } from './feed.js';
 import { createGroupPages } from './grouppages.js';
 import { createCollections } from './collection.js';
 import { createMessagePages } from './messages.js';
@@ -112,7 +113,10 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
       if (p.placeId && !active.has(p.placeId)) active.set(p.placeId, games.game(p.placeId));
     }
     const list = [...active.values()].filter(Boolean).slice(0, 6);
+    const others = [...new Set([...friends.map((f) => f.id), ...social.following(user.id).map((f) => f.id ?? f)])];
+    const posts = feed.list(user.id, others);
     return {
+      feedItems: feedView(posts, posts.length ? [] : games.all().sort((a, b) => b.players - a.players || b.visits - a.visits).map((g) => ({ name: g.name, url: gameUrl(g), image: placeImage(g.id, 150, 150) }))),
       friendCount: friends.length,
       friendItems: friends.slice(0, HOME_LIMIT).map((f) => friendTile(f)).join(''),
       friendActivityItems: cards(list),
@@ -255,7 +259,9 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
     if (!known || (!known.limited && !known.price && !known.offSale) || market.owns(userId, known)) return true;
     return known.kind === 'asset' && market.inventory(userId).some((i) => i.items?.includes(known.id));
   });
-  const groupPages = createGroupPages({ ...common, review, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
+  const feed = createFeed({ db, now });
+  const groupPages = createGroupPages({ ...common, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
+  const feedView = createFeedView({ template: templates.pages.home.groupFeedItem, www, headshot: (id) => image('headshot', id, 60), emblem: groupPages.emblem, picture: `${site.cdnOrigin('images')}/dcc8386a64c5e9917a5c0cee9f9f166a.png` });
   const real = createRealPages({ ...common, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
   const shop = {
@@ -265,8 +271,12 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
   };
   const productPages = createProductPages({ ...common, review, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
   const infoPages = createInfoPages({ ...common, templates, redirect, news });
-  const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, image, templates, user: (id) => q.user.get(id) });
+  const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, cdn: site.cdnOrigin, image, templates, user: (id) => q.user.get(id) });
   const subject = (kind, id) => {
+    if (kind === 'feed') {
+      const p = feed.find(id);
+      return p && { name: p.group_id ? p.group_name : p.username, url: p.group_id ? `${www}/my/groups.aspx?gid=${p.group_id}` : profileUrl(p.user_id) };
+    }
     if (kind === 'userprofile' || kind === 'user' || kind === 'chat') {
       const u = q.user.get(id);
       return u && { name: u.username, url: profileUrl(id) };
@@ -285,7 +295,7 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
     trading.handle,
     groupPages.handle,
     infoPages.handle,
-    createAdminPages({ ...common, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
+    createAdminPages({ ...common, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
     createReportPages({ ...common, reports, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
@@ -454,6 +464,7 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
       if (!csrfOk(req, res)) return true;
       const text = String((await form(req)).get('status') ?? '').replace(/\s+/g, ' ').trim().slice(0, 254);
       q.setStatus.run(text, user.id);
+      feed.add(user.id, text);
       json(res, 200, { success: true, message: text });
       return true;
     }

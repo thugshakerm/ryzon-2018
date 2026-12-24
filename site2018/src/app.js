@@ -481,7 +481,6 @@ export function createApp({ db, config, now = () => Date.now() }) {
       newsUrl: '/info/blog',
       status: user.status,
       ...pages.homeValues(user),
-      feedItems: '',
     });
     return render(templates.shell, { ...shellValues(req, user, page), content });
   }

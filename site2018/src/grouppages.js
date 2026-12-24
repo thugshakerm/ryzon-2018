@@ -13,7 +13,7 @@ const ROLES = 'ctl00$cphRoblox$rbxGroupRoleSetMembersPane';
 const stamp = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'UTC' }).replace(/\u202f/g, ' ');
 const whole = (value) => Math.max(1, Math.floor(Number(value)) || 1);
 
-export function createGroupPages({ review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, games, user: findUser, count }) {
+export function createGroupPages({ onShout = () => {}, review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, games, user: findUser, count }) {
   const t = templates.pages.groups;
   const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}-${review.state('group', g.id)}`;
   const groupUrl = (g) => `${www}/groups/${g.id}/${slug(g.name)}`;
@@ -164,7 +164,11 @@ export function createGroupPages({ review, groups, templates, page, json, html, 
     const name = target.split('$').at(-1);
     const acts = {
       NewPostButton: () => groups.post(id, user.id, body.get('post')),
-      StatusSubmitButton: () => groups.shout(id, user.id, body.get('shout')),
+      StatusSubmitButton: () => {
+        const done = groups.shout(id, user.id, body.get('shout'));
+        if (done) onShout(user.id, groups.get(id));
+        return done;
+      },
       ctl00: () => groups.setPrimary(id, user.id, true),
       RemovePrimaryGroupButton: () => groups.setPrimary(id, user.id, false),
       ctl01: () => groups.leave(id, user.id),
@@ -251,6 +255,7 @@ export function createGroupPages({ review, groups, templates, page, json, html, 
   }
 
   return {
+    emblem,
     handle,
     sendEmblem,
     search(params) {

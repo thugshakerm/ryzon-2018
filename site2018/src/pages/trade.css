@@ -13,3 +13,4 @@
 .trade-window .TradeDivider { height: 8px; margin-top: 4px; }
 .trade-window .TradeHeader::after { content: ""; display: block; clear: both; }
 .trade-window .status-confirm { margin-top: 20px; }
+.OfferItems > :first-child .SmallInventoryItem:hover .InventoryItemContainerInner { left: -5px; }

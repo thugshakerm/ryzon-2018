@@ -11,7 +11,7 @@ const PERIODS = ['day', 'week', 'month', 'year'];
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'numeric', day: 'numeric', year: '2-digit' });
 const digits = (n) => Number(n).toLocaleString('en-US');
 
-export function createTrading({ market, avatars, messages, names, page, json, html, csrfOk, form, www, image, templates, version, user: userOf }) {
+export function createTrading({ market, avatars, messages, names, page, json, html, csrfOk, form, www, cdn, image, templates, version, user: userOf }) {
   const { economy } = market;
   const { link, picture, profileUrl } = names;
 
@@ -97,7 +97,7 @@ export function createTrading({ market, avatars, messages, names, page, json, ht
     const money = templates.pages.money;
     const from = money.content.indexOf('<div id="InventoryItemTemplate"');
     const itemTemplates = money.content.slice(from, money.content.indexOf('<div id="RobuxTemplate"', from));
-    const coin = '<img class="OfferRobux" width="18" height="12" src="https://images.rbxcdn.com/a65931a25b2dec839012a81e5d217494.png" alt="RBX">';
+    const coin = `<img class="OfferRobux" width="18" height="12" src="${cdn('images')}/a65931a25b2dec839012a81e5d217494.png" alt="RBX">`;
     const offer = (index, id, title) => `<div class="OfferList" list-id="OfferList${index}" data-agent="${id}"><div class="OfferHeaderWrapper"><h3 class="OfferHeader" style="display:inline">${title}</h3><div class="OfferValueContainer">Value: ${coin}<span class="OfferValue">0</span></div></div><div class="OfferItems"></div><div style="clear:both"></div><div class="OfferRobuxWrapper"><span class="RobuxTopLinePositionElement">Plus ${coin} <input class="AddRobuxBox" type="text" maxlength="9" autocomplete="off" placeholder="Robux amount"></span></div></div>`;
     const stock = (id, title) => `<div class="InventoryContainer" data-owner="${id}"><div class="InventoryHeaderWrapper"><span class="InventoryHeader">${title}</span><div class="InventoryDropDowns"><div class="InventoryDropDownContainer">Category: <select class="InventorySmall">${TRADE_TYPES.map(([v, name]) => `<option value="${v}">${name}</option>`).join('')}</select></div></div></div><div class="InventoryHandle"><div class="InventoryRowContainer"></div></div><div class="PagingContainerDivTop"><span class="paging_previous disabled"></span><div class="paging_wrapper">Page <span class="paging_pagenums_container">1</span> of <span class="paging_total">1</span></div><span class="paging_next disabled"></span></div></div>`;
     const body = problem

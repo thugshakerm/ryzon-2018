@@ -22,7 +22,7 @@ const whole = (text) => (/^-?\d{1,12}$/.test(String(text ?? '').trim()) ? Number
 const e = escapeHtml;
 const failure = (err) => `<section class="card wide"><p>Something in the site's data could not be read. Send this to whoever runs the server:</p><pre class=fault>${e(String(err?.stack ?? err).split('\n').slice(0, 4).map((l) => l.replace(/\(?file:\/\/\S*\/(\w+\.js:\d+)[:\d]*\)?/, '$1').trim()).join('\n'))}</pre></section>`;
 
-export function createAdminPages({ review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
+export function createAdminPages({ feed, review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
   const q = {
     count: db.prepare('SELECT COUNT(*) AS users, COALESCE(SUM(robux), 0) AS robux, COALESCE(SUM(created_at >= ?), 0) AS fresh FROM users'),
     banned: db.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM moderations WHERE closed_at IS NULL'),
@@ -229,6 +229,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     }],
     clear: [1, true, (u, f, me) => {
       q.clearStatus.run(u.id);
+      feed.clear(u.id);
       if (q.about.get()) db.prepare("UPDATE users SET about = '' WHERE id = ?").run(u.id);
       staff.log(me.id, 'Cleared profile text', u.username);
       return ok('Cleared.');
