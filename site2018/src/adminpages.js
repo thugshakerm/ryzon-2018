@@ -9,7 +9,7 @@ import { MEMBERSHIPS } from './economy.js';
 import { TYPE_NAMES } from './market.js';
 import { DOCUMENTS } from './news.js';
 import { REASONS } from './reports.js';
-import { ACTIONS, ROLES } from './staff.js';
+import { ACTIONS, actionOf, ROLES } from './staff.js';
 import { escapeHtml } from './templates.js';
 
 const PAGE = 25;
@@ -20,6 +20,7 @@ const CHOICES = ['day', 'week', 'month', '90'].map((id) => [id, RANGES[id][0]]);
 const when = (ms) => (ms ? new Date(ms).toLocaleString('en-US', { timeZone: 'UTC', month: 'numeric', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const whole = (text) => (/^-?\d{1,12}$/.test(String(text ?? '').trim()) ? Number(text) : null);
 const e = escapeHtml;
+const failure = (err) => `<section class="card wide"><p>Something in the site's data could not be read. Send this to whoever runs the server:</p><pre class=fault>${e(String(err?.stack ?? err).split('\n').slice(0, 4).map((l) => l.replace(/\(?file:\/\/\S*\/(\w+\.js:\d+)[:\d]*\)?/, '$1').trim()).join('\n'))}</pre></section>`;
 
 export function createAdminPages({ review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
   const q = {
@@ -124,7 +125,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     },
     bans: (rank, params) => {
       const at = pageOf(params);
-      const rows = q.active.all(PAGE, (at - 1) * PAGE).map((m) => [person(m.user_id, m.username), pill(ACTIONS[m.kind].heading, 'bad'), e(m.reason), e(m.moderator ?? ''), when(m.created_at), m.until === null ? 'Never' : m.until <= now() ? 'Waiting for the user' : when(m.until), rank > staff.rank(m.user_id) ? small(`/admin/users/${m.user_id}/lift`, 'Lift') : '']);
+      const rows = q.active.all(PAGE, (at - 1) * PAGE).map((m) => [person(m.user_id, m.username), pill(actionOf(m.kind).heading, 'bad'), e(m.reason), e(m.moderator ?? ''), when(m.created_at), m.until === null ? 'Never' : m.until <= now() ? 'Waiting for the user' : when(m.until), rank > staff.rank(m.user_id) ? small(`/admin/users/${m.user_id}/lift`, 'Lift') : '']);
       return ['Bans', head('Bans', 'Everyone who is warned or banned right now') + card('', table(['User', 'Action', 'Reason', 'By', 'Date', 'Ends', ''], rows, 'Nobody is banned.') + pager('/admin/bans?', at, q.banned.get().n))];
     },
     users: (rank, params) => {
@@ -199,7 +200,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     return { label: 'Game Thumbnail', name: g?.name ?? 'Hidden game', url: g ? `/games/${g.id}/${g.slug}` : '', file: path.join(gameDir, 'places', `${r.target_id}.png`) };
   }
 
-  const userFile = createUserFile({ review, uploadOf, db, now, site, staff, games, economy, market, groups, products, avatars, social, image, history, when, person, ui: { table, field, text, select, action, pager } });
+  const userFile = createUserFile({ review, uploadOf, db, now, site, staff, games, economy, market, groups, products, avatars, social, image, history, when, person, ui: { failure, table, field, text, select, action, pager } });
 
   const ok = (note = 'Saved.', next = null) => ({ success: true, message: note, ...(next ? { next } : {}) });
   const no = (note) => ({ success: false, message: note });
@@ -364,7 +365,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     return null;
   }
 
-  return async function handle(req, res, lower, user, params) {
+  async function handle(req, res, lower, user, params) {
     if (lower !== '/admin' && !lower.startsWith('/admin/')) return false;
     const rank = staff.rank(user.id);
     if (!rank) return false;
@@ -377,8 +378,9 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     const one = /^\/admin\/users\/(\d+)$/.exec(lower);
     if (one) {
-      const file = userFile(rank, Number(one[1]), params);
-      return file ? send(res, user, rank, 'users', ...file, [file[0]]) : false;
+      const id = Number(one[1]);
+      const file = userFile(rank, id, params) ?? ['No such user', `<section class="card wide"><p class=empty>There is no user with the ID ${id}. They may not have signed up yet, or the ID is wrong.</p><p><a href="/admin/users">Back to Users</a></p></section>`];
+      return send(res, user, rank, 'users', ...file, [file[0]]);
     }
     const shot = /^\/admin\/assets\/(\d+)\/picture$/.exec(lower);
     if (shot) {
@@ -397,5 +399,16 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     const id = lower.slice(7);
     const section = SECTIONS.find(([s, , needs]) => s === id && rank >= needs);
     return section ? send(res, user, rank, id, ...show[id](rank, params, user)) : false;
+  }
+
+  return async (req, res, lower, user, params) => {
+    try {
+      return await handle(req, res, lower, user, params);
+    } catch (err) {
+      const rank = staff.rank(user.id);
+      if (!rank || res.headersSent || req.method !== 'GET') throw err;
+      console.error('admin page failed:', req.url, err);
+      return send(res, user, rank, SECTIONS.find(([s]) => s === lower.slice(7).split('/')[0])?.[0] ?? '', 'This page could not be shown', failure(err));
+    }
   };
 }

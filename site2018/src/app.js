@@ -610,6 +610,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
       if (!csrfOk(req, res)) return;
       return signup(req, res);
     }
+    if (req.method === 'POST' && p === '/v2/login') {
+      if (!csrfOk(req, res)) return;
+      return login(req, res);
+    }
     if (p === '/account/two-step-enabled' && session(req).user) {
       if (req.method === 'GET') return json(res, 200, { IsTwoStepEnabled: false });
       if (!csrfOk(req, res)) return;

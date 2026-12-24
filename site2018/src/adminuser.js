@@ -2,7 +2,7 @@ import { bars, card, icon, pill } from './adminview.js';
 import { MEMBERSHIPS } from './economy.js';
 import { REASONS } from './reports.js';
 import { ageOn } from './settings.js';
-import { ACTIONS, ROLES } from './staff.js';
+import { ACTIONS, actionOf, ROLES } from './staff.js';
 import { escapeHtml as e } from './templates.js';
 
 const PAGE = 25;
@@ -78,7 +78,7 @@ export function createUserFile({ review, uploadOf, db, now, site, staff, games, 
     const events = [
       { at: Date.parse(u.created), glyph: 'users', text: 'Joined Ryzon' },
       ...q.ledger.all(u.id, 25, 0).map((r) => ({ at: r.created_at, glyph: 'items', text: `${line(r)}${r.other ? ` with ${person(r.other_id, r.other)}` : ''}`, extra: r.amount ? robux(r.amount) : '' })),
-      ...staff.history(u.id).map((h) => ({ at: h.created_at, glyph: 'bans', text: `${e(ACTIONS[h.kind].heading)} by ${e(h.moderator ?? 'staff')}: ${e(h.reason)}` })),
+      ...staff.history(u.id).map((h) => ({ at: h.created_at, glyph: 'bans', text: `${e(actionOf(h.kind).heading)} by ${e(h.moderator ?? 'staff')}: ${e(h.reason)}` })),
       ...q.about.all(u.id).map((r) => ({ at: r.created_at, glyph: 'reports', text: `Reported by ${person(r.reporter_id, r.reporter) || 'a game server'}: ${e(r.reason)}` })),
       ...q.sent.all(u.id).map((r) => ({ at: r.created_at, glyph: 'reports', text: `Reported ${person(r.target_id, r.target) || e(`${r.kind} ${r.target_id}`)}: ${e(r.reason)}` })),
       ...q.trades.all(u.id, 25, 0).map((t) => ({ at: t.created_at, glyph: 'trade', text: t.sender_id === u.id ? `Sent a trade to ${person(t.recipient_id, t.recipient)}` : `Received a trade from ${person(t.sender_id, t.sender)}`, extra: pill(t.status === 'Finished' ? 'Completed' : t.status) })),
@@ -87,7 +87,7 @@ export function createUserFile({ review, uploadOf, db, now, site, staff, games, 
     return `<ol class=events>${events.map((x) => `<li>${icon(x.glyph, 16)}<span>${x.text}</span>${x.extra ?? ''}<time>${when(x.at)}</time></li>`).join('')}</ol>`;
   }
 
-  const punishments = (u) => table(['ID', 'Punishment Type', 'Moderator', 'Action Date', 'Expires', 'Reason', 'Note', 'Message', 'Lifted'], staff.history(u.id).map((h) => [h.id, ACTIONS[h.kind].heading, h.moderator ? person(h.by_id, h.moderator) : '', when(h.created_at), when(h.until), e(h.reason), e(h.note), e(h.message), when(h.closed_at)]), 'There are no punishments against this user.');
+  const punishments = (u) => table(['ID', 'Punishment Type', 'Moderator', 'Action Date', 'Expires', 'Reason', 'Note', 'Message', 'Lifted'], staff.history(u.id).map((h) => [h.id, actionOf(h.kind).heading, h.moderator ? person(h.by_id, h.moderator) : '', when(h.created_at), when(h.until), e(h.reason), e(h.note), e(h.message), when(h.closed_at)]), 'There are no punishments against this user.');
   const reportRows = (list, about) => table(['Date', about ? 'From' : 'About', 'Reason', 'Comment', 'State'], list.map((r) => [when(r.created_at), about ? person(r.reporter_id, r.reporter) || 'Game server' : person(r.target_id, r.target) || e(`${r.kind} ${r.target_id}`), e(r.reason), `<div class=quote>${e(r.comment)}</div>`, r.closed_at ? pill('Closed') : pill('Open', 'warn')]), about ? 'Nobody has reported this user.' : 'This user has not reported anyone.');
 
   const TABS = [
@@ -103,7 +103,7 @@ ${card('Account', facts([['Role', e(ROLES[c.rank] || 'Player')], ['Membership', 
       const m = c.moderation;
       const radios = [['none', 'None'], ...Object.entries(ACTIONS).map(([k, a]) => [k, a.label])].map(([k, l]) => `<label><input type=radio name=kind value=${k}${k === (m?.kind ?? 'none') ? ' checked' : ''}> ${l}</label>`).join('');
       const form = c.may ? action(`/admin/users/${u.id}/moderate`, '', `<fieldset class=radios><legend>Account State override:</legend>${radios}</fieldset>${field('Reason', select('reason', REASONS.map((r) => [r, r]), m?.reason))}${field('Moderation Note (only staff see this)', text('note', '', 'maxlength=500'))}${field('Message to User', '<textarea name=message rows=3 maxlength=500></textarea>')}`, 'Submit', { negative: true, confirm: `Change the account state of ${u.username}?` }) : '<p>You can only moderate people below your own role.</p>';
-      return `<div class=grid2>${card('Moderate', form)}${card('Account state', facts([['Now', m ? pill(ACTIONS[m.kind].heading, 'bad') : pill('In good standing', 'good')], ['Since', when(m?.created_at)], ['Ends', m ? (m.until === null ? 'Never' : m.until <= now() ? 'When the user agrees to the rules' : when(m.until)) : ''], ['Reason', e(m?.reason ?? '')], ['Punishments', number(c.punished)], ['Reports against them', number(c.reports)], ['Reports they sent', number(q.sent.all(u.id).length)]]))}</div>
+      return `<div class=grid2>${card('Moderate', form)}${card('Account state', facts([['Now', m ? pill(actionOf(m.kind).heading, 'bad') : pill('In good standing', 'good')], ['Since', when(m?.created_at)], ['Ends', m ? (m.until === null ? 'Never' : m.until <= now() ? 'When the user agrees to the rules' : when(m.until)) : ''], ['Reason', e(m?.reason ?? '')], ['Punishments', number(c.punished)], ['Reports against them', number(c.reports)], ['Reports they sent', number(q.sent.all(u.id).length)]]))}</div>
 ${card('Punishments', punishments(u), 'wide')}${card('Reports against them', reportRows(q.about.all(u.id), true), 'wide')}${card('Reports they sent', reportRows(q.sent.all(u.id), false), 'wide')}${card('Uploaded pictures', table(['', 'Date', 'Type', 'For', 'State', 'Reason'], review.byUser(u.id).map((r) => [`<img class=thing alt="" src="/admin/assets/${r.id}/picture">`, when(r.created_at), e(uploadOf(r).label), e(uploadOf(r).name), pill({ InReview: 'In review', Completed: 'Approved', Blocked: 'Blocked' }[r.state], { InReview: 'warn', Completed: 'good', Blocked: 'bad' }[r.state]), e(r.reason)]), 'No uploads.'), 'wide')}`;
     }],
     ['robux', 'Robux', 1, () => null, (u, c, params, at) => {
@@ -149,9 +149,16 @@ ${card('Limiteds', table(['', 'Item', 'Serial', 'Value', 'Selling for', 'Got it'
     const chosen = TABS.find((t) => t[0] === (params.get('tab') ?? '')) ?? TABS[0];
     const number1 = Number(params.get('page'));
     const page = Number.isSafeInteger(number1) && number1 > 0 ? number1 : 1;
+    let body;
+    try {
+      body = chosen[4](u, c, params, page);
+    } catch (err) {
+      console.error('admin tab failed:', id, chosen[1], err);
+      body = ui.failure(err);
+    }
     const metrics = [['Robux', number(u.robux), 'robux'], ['Limiteds value', number(c.value), 'items'], ['Friends', number(c.friends.length), 'social'], ['Trades', number(c.trades), 'trades'], ['Place visits', number(c.created.reduce((n, g) => n + g.visits, 0)), 'games'], ['Reports against', number(c.reports), 'moderation'], ['Punishments', number(c.punished), 'moderation']];
     const to = (tab) => `/admin/users/${id}${tab && `?tab=${tab}`}`;
-    return [u.username, `<section class="card hero"><img alt="" src="${e(image('avatar', id, 352))}"><div><h1>${e(u.username)}</h1><p class=pills>${pill(c.rank ? ROLES[c.rank] : 'Player', c.rank ? 'staff' : '')}${pill(MEMBERSHIPS[c.member].label)}${place ? pill(`Playing ${place.name}`, 'good') : at.online ? pill('Online', 'good') : pill('Offline')}${c.moderation ? pill(ACTIONS[c.moderation.kind].heading, 'bad') : ''}</p>${u.status ? `<p class=status>“${e(u.status)}”</p>` : ''}<p class=note>User ID ${id} · Joined ${since(Date.parse(u.created))}</p><p class=links><a class=btn href="/users/${id}/profile">View Profile</a><a class=btn href="/users/${id}/inventory">Inventory</a>${c.may ? `<a class="btn stop" href="${to('moderation')}">Moderate</a>` : ''}</p></div><dl>${metrics.map(([k, v, tab]) => `<a href="${to(tab)}"><dd>${v}</dd><dt>${k}</dt></a>`).join('')}</dl></section>
-<nav class=tabs aria-label="User file">${TABS.map((t) => `<a href="${to(t[0])}"${t === chosen ? ' aria-current=page' : ''}>${t[1]}${t[3](c) ? ` <span>${number(t[3](c))}</span>` : ''}</a>`).join('')}</nav>${chosen[4](u, c, params, page)}`];
+    return [u.username, `<section class="card hero"><img alt="" src="${e(image('avatar', id, 352))}"><div><h1>${e(u.username)}</h1><p class=pills>${pill(c.rank ? ROLES[c.rank] : 'Player', c.rank ? 'staff' : '')}${pill(MEMBERSHIPS[c.member].label)}${place ? pill(`Playing ${place.name}`, 'good') : at.online ? pill('Online', 'good') : pill('Offline')}${c.moderation ? pill(actionOf(c.moderation.kind).heading, 'bad') : ''}</p>${u.status ? `<p class=status>“${e(u.status)}”</p>` : ''}<p class=note>User ID ${id} · Joined ${since(Date.parse(u.created))}</p><p class=links><a class=btn href="/users/${id}/profile">View Profile</a><a class=btn href="/users/${id}/inventory">Inventory</a>${c.may ? `<a class="btn stop" href="${to('moderation')}">Moderate</a>` : ''}</p></div><dl>${metrics.map(([k, v, tab]) => `<a href="${to(tab)}"><dd>${v}</dd><dt>${k}</dt></a>`).join('')}</dl></section>
+<nav class=tabs aria-label="User file">${TABS.map((t) => `<a href="${to(t[0])}"${t === chosen ? ' aria-current=page' : ''}>${t[1]}${t[3](c) ? ` <span>${number(t[3](c))}</span>` : ''}</a>`).join('')}</nav>${body}`];
   };
 }

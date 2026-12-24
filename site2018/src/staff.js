@@ -8,6 +8,7 @@ export const ACTIONS = {
   day14: { label: 'Ban 14 Days', heading: 'Banned for 14 Days', days: 14 },
   delete: { label: 'Delete', heading: 'Account Deleted', days: null },
 };
+export const actionOf = (kind) => ACTIONS[kind] ?? { label: String(kind), heading: String(kind), days: null };
 const DAY = 24 * 60 * 60 * 1000;
 
 export function createStaff({ db, now }) {

@@ -116,6 +116,20 @@ test('the admin panel obeys roles, bans users and records it', { skip: !ready &&
     assert.match((await send(4, '/home')).text, /Hello, Player!/);
 
     assert.equal((await post(3, '/admin/users/4/password', { a: 1 })).status, 404);
+    assert.match((await send(1, '/admin/users/98765')).text, /There is no user with the ID 98765/);
+    db.prepare('INSERT OR REPLACE INTO avatars (user_id, avatar) VALUES (4, ?)').run('{"assets":[{"id":1},{"id":2,"type":999}],"colors":null}');
+    db.prepare("INSERT INTO moderations (user_id, kind, reason, note, message, by_id, created_at, closed_at) VALUES (4, 'ban', 'x', '', '', 1, 1, 2)").run();
+    db.exec('PRAGMA foreign_keys = OFF');
+    db.prepare('INSERT INTO user_assets (user_id, item_id, created_at) VALUES (4, 987654, 1)').run();
+    db.exec('PRAGMA foreign_keys = ON');
+    const robux = db.prepare('SELECT robux FROM users WHERE id = 4').get().robux;
+    db.exec('UPDATE users SET robux = 9223372036854775807 WHERE id = 4');
+    for (const tab of ['', 'moderation', 'robux', 'items', 'trades', 'social', 'games', 'account']) {
+      const seen = await send(1, `/admin/users/4${tab && `?tab=${tab}`}`);
+      assert.equal(seen.status, 200, tab);
+      assert.doesNotMatch(seen.text, /could not be (shown|read)/, tab);
+    }
+    db.prepare('UPDATE users SET robux = ? WHERE id = 4').run(robux);
     assert.equal((await post(3, '/admin/users/4/message', { subject: 'Hello', body: 'Welcome' })).status, 200);
     assert.equal((await post(2, '/admin/content/news', { title: 'Hi <there>', body: 'First post' })).status, 200);
     assert.match((await send(4, '/home')).text, /Hi &lt;there&gt;/);

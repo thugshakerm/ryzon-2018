@@ -1,4 +1,4 @@
-import { ACTIONS } from './staff.js';
+import { actionOf } from './staff.js';
 import { escapeHtml, render } from './templates.js';
 
 const OPEN = /^\/(pages\/|images\/|js\/|info\/|help$|authentication\/logout$)/;
@@ -8,7 +8,7 @@ const when = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'America/C
 export function createNotApproved({ staff, templates, html, json, csrfOk, version, now }) {
   function show(res, m) {
     const over = m.until !== null && m.until <= now();
-    const { heading, days } = ACTIONS[m.kind];
+    const { heading, days } = actionOf(m.kind);
     const outcome = m.kind === 'delete'
       ? '<p>Your account has been terminated.</p>'
       : over ? '<form data-post=/membership/notapproved.aspx><p>You may re-activate your account by agreeing to our <a href=/info/terms target=_blank>Terms of Service</a>.</p><p class=middle><label><input type=checkbox required> I Agree</label></p><div class="form-message middle" role=alert style=display:none></div><p class=middle><button type=submit>Reactivate My Account</button></p></form>'

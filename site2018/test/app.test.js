@@ -104,6 +104,10 @@ test('signs up, reaches home, logs in and connects to realtime', { skip: !ready 
     assert.equal(login.status, 200);
     assert.equal(JSON.parse(login.body).user.name, 'Builder2018');
 
+    const formPost = (body) => withCsrf(port, `api.${DOMAIN}`, '/v2/login', { method: 'POST', headers: { Cookie: guest, Origin: WWW, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(JSON.parse((await formPost({ username: 'Builder2018', password: 'wrongpassword' })).body).errors[0].code, 1);
+    assert.equal((await formPost({ username: 'Builder2018', password: 'correcthorse2018' })).status, 200);
+
     const foreign = await request(port, `auth.${DOMAIN}`, '/v1/login', { method: 'POST', headers: { Origin: 'http://evil.test' } });
     assert.equal(foreign.status, 403);
 

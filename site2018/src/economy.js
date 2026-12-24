@@ -9,6 +9,7 @@ export const MAX_ITEMS = 4;
 export const MAX_PRICE = 999999999;
 const JOIN_BONUS = 100;
 const DAY = 24 * 60 * 60 * 1000;
+const MAX_ROBUX = 1e12;
 const TRADE_LIFE = 4 * DAY;
 const MAX_OPEN = 100;
 const QUALITY = [0, 0.5, 0.75, 0.95];
@@ -21,6 +22,15 @@ export const nextAverage = (average, price) => (average === null ? price : Math.
 export function createEconomy({ db, now, limiteds = [], membership = 1, startingRobux = 0, pendingMinutes = 3, stockScale = 0.01, trading = {} }) {
   const columns = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
   if (!columns.has('membership')) db.exec('ALTER TABLE users ADD COLUMN membership INTEGER');
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS users_robux_cap AFTER UPDATE OF robux ON users WHEN NEW.robux > ${MAX_ROBUX} BEGIN
+      UPDATE users SET robux = ${MAX_ROBUX} WHERE id = NEW.id;
+    END;
+    CREATE TRIGGER IF NOT EXISTS users_robux_start AFTER INSERT ON users WHEN NEW.robux > ${MAX_ROBUX} BEGIN
+      UPDATE users SET robux = ${MAX_ROBUX} WHERE id = NEW.id;
+    END;
+    UPDATE users SET robux = ${MAX_ROBUX} WHERE robux > ${MAX_ROBUX};
+  `);
   if (!columns.has('stipend_day')) db.exec('ALTER TABLE users ADD COLUMN stipend_day INTEGER NOT NULL DEFAULT 0');
   db.exec(`
     CREATE TABLE IF NOT EXISTS limiteds (
@@ -354,7 +364,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     settle, visit, item, membershipOf, buyNew, buyCopy, buyPlain, toggleSale, mayTrade, sendTrade, acceptTrade, declineTrade, getTrade,
     limiteds: () => q.limiteds.all().map(shape),
     owned: (userId, itemId) => q.owned.all(userId, itemId),
-    ownedAll: (userId) => q.ownedAll.all(userId).map((a) => ({ ...a, item: item(a.itemId) })),
+    ownedAll: (userId) => q.ownedAll.all(userId).map((a) => ({ ...a, item: item(a.itemId) })).filter((a) => a.item),
     asset: (id) => q.asset.get(id) ?? null,
     resellers: (itemId, start, rows) => q.resellers.all(itemId, rows, start),
     discard: (userId, itemId) => {

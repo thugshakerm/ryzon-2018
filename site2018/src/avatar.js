@@ -109,9 +109,29 @@ export function createAvatars({ db, info }) {
   const replaceOutfit = db.prepare('UPDATE outfits SET avatar = ? WHERE id = ? AND user_id = ?');
   const save = db.prepare('INSERT INTO avatars (user_id, avatar) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET avatar = excluded.avatar');
 
+  function read(text) {
+    const base = structuredClone(DEFAULT);
+    let saved;
+    try {
+      saved = JSON.parse(text);
+    } catch {
+      return base;
+    }
+    if (!saved || typeof saved !== 'object') return base;
+    const assets = Array.isArray(saved.assets) ? saved.assets : base.assets;
+    return {
+      ...base,
+      ...saved,
+      type: saved.type === 'R6' || saved.type === 'R15' ? saved.type : base.type,
+      colors: { ...base.colors, ...saved.colors },
+      scales: { ...base.scales, ...saved.scales },
+      assets: assets.filter((a) => Number.isSafeInteger(a?.id) && ASSET_TYPES[a.type]),
+    };
+  }
+
   function get(userId) {
     const row = find.get(userId);
-    return row ? { ...structuredClone(DEFAULT), ...JSON.parse(row.avatar) } : structuredClone(DEFAULT);
+    return row ? read(row.avatar) : structuredClone(DEFAULT);
   }
 
   function update(userId, change) {
@@ -230,20 +250,20 @@ export function createAvatars({ db, info }) {
     describeOutfit(id) {
       const row = outfitById.get(id);
       if (!row) return null;
-      const a = { ...structuredClone(DEFAULT), ...JSON.parse(row.avatar) };
+      const a = read(row.avatar);
       return { id, name: row.name, assets: listAssets(a), bodyColors: listColors(a), isEditable: true };
     },
     wearOutfit(userId, id) {
       const row = outfitById.get(id);
       if (row?.user_id !== userId) return false;
-      const saved = JSON.parse(row.avatar);
-      save.run(userId, JSON.stringify({ ...saved, assets: (saved.assets ?? []).filter((a) => allowed(userId, a)) }));
+      const saved = read(row.avatar);
+      save.run(userId, JSON.stringify({ ...saved, assets: saved.assets.filter((a) => allowed(userId, a)) }));
       return true;
     },
     deleteOutfit: (userId, id) => dropOutfit.run(id, userId).changes > 0,
     outfitForGame(id) {
       const row = outfitById.get(id);
-      return row ? avatars.forGame(row.user_id, 'PlayerChoice', { ...structuredClone(DEFAULT), ...JSON.parse(row.avatar) }) : null;
+      return row ? avatars.forGame(row.user_id, 'PlayerChoice', read(row.avatar)) : null;
     },
     forGame(userId, universeType = 'PlayerChoice', a = get(userId)) {
       const resolved = universeType === 'MorphToR6' ? 'R6' : universeType === 'MorphToR15' ? 'R15' : a.type;
