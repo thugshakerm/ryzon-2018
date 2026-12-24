@@ -36,7 +36,7 @@
     "pageName": "RollerCoaster",
     "captured": "2018-12-09",
     "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376823183.3/warc/CC-MAIN-20181209210843-20181209232843-00421.warc.gz#1210300528+16479",
-    "sha256": "d96a979f40d4873b26b66856d7c44f95ace76abdc4d2ace2d958e8ffe91464b9",
+    "sha256": "7ae5e216f3cdecd3a959184c9b00681cb2fd5c72c5adfaea7b2c3dfecd9867fb",
     "size": 75308
   },
   {
@@ -52,7 +52,7 @@
     "pageName": "Login",
     "captured": "2018-08-17",
     "source": "commoncrawl:crawl-data/CC-MAIN-2018-34/segments/1534221212598.67/warc/CC-MAIN-20180817143416-20180817163416-00660.warc.gz#950128829+14237",
-    "sha256": "c2cdc1037fe8c8a5fb056b0944d51ae7b55f11cc3bb9494e71353ea01f03265f",
+    "sha256": "f90f3ceea760e5a9c651eea38aab27fd9c80a8c21bf93ec858ab4abc1a4bf1ba",
     "size": 57651
   },
   {
