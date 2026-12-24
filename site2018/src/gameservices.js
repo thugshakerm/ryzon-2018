@@ -116,7 +116,7 @@ export function createDataStores(db) {
   };
 }
 
-export function createSocial(db, now) {
+export function createSocial(db, now, changed = () => {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS friend_links (
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -164,26 +164,31 @@ export function createSocial(db, now) {
     accept(a, b) {
       if (!linked(b, 'request', a)) return false;
       if (social.friends(a).length >= FRIEND_LIMIT || social.friends(b).length >= FRIEND_LIMIT) return false;
-      return transaction(() => {
+      transaction(() => {
         drop.run(b, 'request', a);
         drop.run(a, 'request', b);
         add.run(a, 'friend', b, now());
         add.run(b, 'friend', a, now());
-        return true;
       });
+      changed('FriendshipCreated', a, b);
+      return true;
     },
     request(a, b) {
       if (!known(a, b) || linked(a, 'friend', b) || linked(b, 'block', a) || linked(a, 'block', b)) return false;
       if (linked(b, 'request', a)) return social.accept(a, b);
-      add.run(a, 'request', b, now());
+      if (add.run(a, 'request', b, now()).changes) changed('FriendshipRequested', a, b);
       return true;
     },
-    decline: (a, b) => drop.run(b, 'request', a).changes > 0,
+    decline(a, b) {
+      const declined = drop.run(b, 'request', a).changes > 0;
+      if (declined) changed('FriendshipDeclined', a, b);
+      return declined;
+    },
     unfriend(a, b) {
-      return transaction(() => {
-        const removed = drop.run(a, 'friend', b).changes + drop.run(b, 'friend', a).changes + drop.run(a, 'request', b).changes;
-        return removed > 0;
-      });
+      const [friends, asked] = transaction(() => [drop.run(a, 'friend', b).changes + drop.run(b, 'friend', a).changes, drop.run(a, 'request', b).changes]);
+      if (friends) changed('FriendshipDestroyed', a, b);
+      else if (asked) changed('FriendshipDeclined', a, b);
+      return friends + asked > 0;
     },
     follow(a, b) {
       if (!known(a, b) || linked(b, 'block', a)) return false;
@@ -193,14 +198,16 @@ export function createSocial(db, now) {
     unfollow: (a, b) => drop.run(a, 'follow', b).changes > 0,
     block(a, b) {
       if (!known(a, b) || social.blocked(a).length >= BLOCK_LIMIT) return false;
-      return transaction(() => {
+      const friends = linked(a, 'friend', b);
+      transaction(() => {
         for (const kind of ['friend', 'request', 'follow']) {
           drop.run(a, kind, b);
           drop.run(b, kind, a);
         }
         add.run(a, 'block', b, now());
-        return true;
       });
+      if (friends) changed('FriendshipDestroyed', a, b);
+      return true;
     },
     unblock: (a, b) => drop.run(a, 'block', b).changes > 0,
   };
@@ -219,9 +226,9 @@ const integer = (value, fallback) => {
   return Number.isSafeInteger(n) ? n : fallback;
 };
 
-export function createGameServices({ products, shop, db, site, config, now, readBody, json, session, csrfOk }) {
+export function createGameServices({ products, shop, db, site, config, now, readBody, json, session, csrfOk, onFriendship }) {
   const stores = createDataStores(db);
-  const social = createSocial(db, now);
+  const social = createSocial(db, now, onFriendship);
   const filter = createChatFilter(path.join(config.gameDir, 'chatfilter.txt'));
   const userById = db.prepare('SELECT id, username FROM users WHERE id = ?');
   const userByName = db.prepare('SELECT id, username FROM users WHERE username = ?');
@@ -422,5 +429,5 @@ export function createGameServices({ products, shop, db, site, config, now, read
     return answered === false ? api(req, res, url, lp) : answered;
   }
 
-  return { handle, social, stores, fromServer };
+  return { handle, social, stores, fromServer, filter };
 }

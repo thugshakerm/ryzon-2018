@@ -99,7 +99,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       mayInvite: bool(!own && !friend && !incoming && !sent), mayFollow: bool(!own), isFollowing: bool(social.isFollowing(user.id, target.id)),
       canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(!own && playing), canTrade: bool(!own && !market.economy.mayTrade(user.id, target.id)), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
       isOwn: bool(own), statusUrl: '/home/updatestatus', statusText: target.status ?? '', playingPlaceId: playing || 0,
-      headshot: image('headshot', target.id, 150), avatarImage: image('avatar', target.id, 352),
+      headshot: image('headshot', target.id, 150), presence: presenceDot(target.id), chatDisabled: bool(settings.choice(user.id, 'app-chat-privacy') === 'NoOne'), avatarImage: image('avatar', target.id, 352),
       about: target.about ?? '', wornCount: worn.length, wornPages: pages.join(''), friends: section + liked,
       badges: earned.length ? render(t.badges, { badgeItems: earned.map((id) => render(t.badgeItem, { badgeId: id, badgeName: BADGES[id][0], badgeIcon: BADGES[id][1] })).join('') }) : '',
       joined: day(Date.parse(target.created_at)), placeVisits: count(created.reduce((n, g) => n + g.visits, 0)),
@@ -243,14 +243,19 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     return {
       PlayerPresences: list.map((id) => {
         const p = games.presence(id);
-        return { UserId: id, IsOnline: Boolean(p.online), InGame: Boolean(p.placeId), InStudio: false, LastLocation: p.placeId ? p.name : p.online ? 'Website' : 'Offline', AbsolutePlaceUrl: p.placeId ? `${www}/games/${p.placeId}/${slug(p.name)}` : null, AllowedToFollowInGame: Boolean(p.placeId), FollowToGameScript: p.placeId ? `Roblox.GameLauncher.followPlayerIntoGame(${id})` : '' };
+        return { UserId: id, IsOnline: Boolean(p.online), InGame: Boolean(p.placeId), InStudio: p.type === 3, LastLocation: p.location, AbsolutePlaceUrl: p.placeId ? `${www}/games/${p.placeId}/${slug(p.name)}` : null, AllowedToFollowInGame: Boolean(p.placeId), FollowToGameScript: p.placeId ? `Roblox.GameLauncher.followPlayerIntoGame(${id})` : '' };
       }),
       PlayerRelationships: list.map((id) => ({ UserId: id, FriendshipStatus: names(id), IsFollowed: social.isFollowing(user.id, id) })),
     };
   }
 
+  function presenceDot(id) {
+    const p = games.presence(id);
+    return p.type ? `<span class="avatar-status profile-avatar-status ${['', 'icon-online', 'icon-game', 'icon-studio'][p.type]}" title="${escapeHtml(p.location)}"></span>` : '';
+  }
+
   const peopleMeta = (user, keyword) => ({
-    Keyword: keyword, KeywordMinLength: 3, MaxRows: PEOPLE, CurrentUserId: user.id, InApp: false, InAndroidApp: false, IniOSApp: false, IsPhone: false, IsTablet: false, IsGuest: false, IsChatDisabledByPrivacySetting: false,
+    Keyword: keyword, KeywordMinLength: 3, MaxRows: PEOPLE, CurrentUserId: user.id, InApp: false, InAndroidApp: false, IniOSApp: false, IsPhone: false, IsTablet: false, IsGuest: false, IsChatDisabledByPrivacySetting: settings.choice(user.id, 'app-chat-privacy') === 'NoOne',
     FriendshipStatusValues: ['NoFriendship', 'PendingOnOtherUser', 'PendingOnCurrentUser', 'Friends'],
     Links: { Search: '/search/users/results', RelationAndPresence: '/search/users/relationships', Presence: '/search/users/presence', Friendship: '/search/users/relationships', Avatars: '/search/users/avatar', AddFriend: '/api/friends/sendfriendrequest', AcceptFriendRequest: '/api/friends/acceptfriendrequest' },
   });

@@ -71,3 +71,28 @@ test('presence changes are announced once, and an open page keeps its owner onli
   assert.equal(games.presence(1).online, false);
   assert.equal(heard.length, 6);
 });
+
+test('an open Studio shows until it stops answering, and a game comes first', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-'));
+  fs.writeFileSync(path.join(dir, '7.json'), JSON.stringify({ name: 'Town' }));
+  fs.writeFileSync(path.join(dir, '7.rbxlx'), '<roblox/>');
+  let clock = 0;
+  const heard = [];
+  const games = createGames({ db: database(), now: () => clock, dir, onPresence: (id, online) => heard.push([id, online]) });
+  assert.deepEqual([games.presence(1).type, games.presence(1).location], [0, 'Offline']);
+  games.touch(1);
+  assert.deepEqual([games.presence(1).type, games.presence(1).location], [1, 'Website']);
+  games.studio(1, true);
+  assert.deepEqual([games.presence(1).type, games.presence(1).location], [3, 'Ryzon Studio']);
+  games.enter(1, 7, 'job');
+  assert.deepEqual([games.presence(1).type, games.presence(1).location], [2, 'Town']);
+  games.leave(1);
+  assert.equal(games.presence(1).type, 3);
+  clock += 3 * 60 * 1000;
+  games.sweep();
+  assert.equal(games.presence(1).type, 0);
+  assert.ok(games.justChanged(1));
+  clock += 15 * 1000;
+  assert.equal(games.justChanged(1), false);
+  assert.deepEqual(heard.at(-1), [1, false]);
+});

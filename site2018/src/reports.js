@@ -40,13 +40,15 @@ export function createReports({ db, now }) {
   };
 }
 
-export function createReportPages({ reports, page, json, html, form, csrfOk, version, subject }) {
+export function createReportPages({ reports, page, json, html, form, csrfOk, version, subject, transcript = () => '' }) {
   return async function handle(req, res, lower, user, params) {
     const kind = /^\/abusereport\/([a-z]{1,32})$/.exec(lower)?.[1];
     if (!kind) return false;
     const id = Number(params.get('id'));
     const target = Number.isSafeInteger(id) && id > 0 ? subject(kind, id) : null;
     if (!target) return false;
+    const conversation = kind === 'chat' ? Number(params.get('conversationid')) || 0 : 0;
+    const address = `/abusereport/${kind}?id=${id}${conversation ? `&conversationId=${conversation}` : ''}`;
     if (req.method === 'POST') {
       if (!csrfOk(req, res)) return true;
       const body = await form(req);
@@ -54,13 +56,13 @@ export function createReportPages({ reports, page, json, html, form, csrfOk, ver
       const comment = String(body.get('comment') ?? '').trim();
       if (!reason) json(res, 400, { success: false, message: 'Please choose a category.' });
       else if (comment.length > MAX_COMMENT) json(res, 400, { success: false, message: `Please keep your comment under ${MAX_COMMENT} characters.` });
-      else if (!reports.add(user.id, kind, id, reason, comment)) json(res, 429, { success: false, message: 'You have sent too many reports. Please try again later.' });
+      else if (!reports.add(user.id, kind, id, reason, [comment, conversation ? transcript(user.id, conversation) : ''].filter(Boolean).join('\n\nChat:\n'))) json(res, 429, { success: false, message: 'You have sent too many reports. Please try again later.' });
       else json(res, 200, { success: true, message: 'Thanks for your report! We\'ve received your report and will review it.' });
       return true;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    const content = `<div class="row page-content compose-page"><h1>Report Abuse</h1><form class=section-content data-clear data-post="/abusereport/${kind}?id=${id}"><p>Tell us how you think <a class=text-name href="${escapeHtml(target.url)}">${escapeHtml(target.name)}</a> is breaking the RYZON Rules of Conduct.</p><div class=form-group><label class=text-label for=reason>Subject:</label><div class="rbx-select-group select-group"><select id=reason name=reason required class="input-field rbx-select select-option"><option value="">Select a category</option>${REASONS.map((r, i) => `<option value=${i}>${escapeHtml(r)}</option>`).join('')}</select><span class="icon-arrow icon-down-16x16"></span></div></div><div class=form-group><label class=text-label for=comment>Comment:</label><textarea id=comment name=comment rows=8 maxlength=${MAX_COMMENT} class="form-control input-field"></textarea></div><p class=form-message role=alert style="display:none"></p><button type=submit class="btn-control-md">Report Abuse</button></form></div><script src=/pages/forms.js?v=${version} defer></script>`;
-    html(res, 200, page(req, user, { title: 'Report Abuse', path: `/abusereport/${kind}?id=${id}` }, content));
+    const content = `<div class="row page-content compose-page"><h1>Report Abuse</h1><form class=section-content data-clear data-post="${address}"><p>Tell us how you think <a class=text-name href="${escapeHtml(target.url)}">${escapeHtml(target.name)}</a> is breaking the RYZON Rules of Conduct.</p><div class=form-group><label class=text-label for=reason>Subject:</label><div class="rbx-select-group select-group"><select id=reason name=reason required class="input-field rbx-select select-option"><option value="">Select a category</option>${REASONS.map((r, i) => `<option value=${i}>${escapeHtml(r)}</option>`).join('')}</select><span class="icon-arrow icon-down-16x16"></span></div></div><div class=form-group><label class=text-label for=comment>Comment:</label><textarea id=comment name=comment rows=8 maxlength=${MAX_COMMENT} class="form-control input-field"></textarea></div><p class=form-message role=alert style="display:none"></p><button type=submit class="btn-control-md">Report Abuse</button></form></div><script src=/pages/forms.js?v=${version} defer></script>`;
+    html(res, 200, page(req, user, { title: 'Report Abuse', path: address }, content));
     return true;
   };
 }

@@ -6,7 +6,11 @@ const HOUR = 60 * 60 * 1000;
 const TABS = { 0: 'inbox', 1: 'sent', 3: 'archive' };
 const COLUMNS = 'm.id, m.sender_id AS senderId, m.recipient_id AS recipientId, m.subject, m.body, m.created_at AS created, m.read, m.archived, s.username AS sender, r.username AS recipient FROM messages m JOIN users s ON s.id = m.sender_id JOIN users r ON r.id = m.recipient_id';
 
-export function createMessages({ db, now }) {
+export function countModel(url, total) {
+  return { Url: url, TotalCount: total, DiaplayCount: total > 99 ? '99+' : total > 0 ? String(total) : '' };
+}
+
+export function createMessages({ db, now, onMessage = () => {} }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY,
@@ -34,6 +38,11 @@ export function createMessages({ db, now }) {
     send: db.prepare('INSERT INTO messages (sender_id, recipient_id, subject, body, created_at) VALUES (?, ?, ?, ?, ?)'),
     user: db.prepare('SELECT id FROM users WHERE id = ?'),
   };
+  function deliver(from, to, subject, body) {
+    const sent = q.send.run(from, to, subject, body, now());
+    onMessage(to);
+    return sent;
+  }
   const each = (ids, act) => ids.reduce((n, id) => n + Number(act(id).changes), 0);
   return {
     list(userId, tab, page, size = PAGE) {
@@ -46,7 +55,7 @@ export function createMessages({ db, now }) {
     unread: (userId) => q.unread.get(userId).n,
     mark: (userId, ids, on) => each(ids, (id) => q.read.run(on ? 1 : 0, id, userId)),
     archive: (userId, ids, on) => each(ids, (id) => q.archive.run(on ? 1 : 0, id, userId)),
-    notify: (from, to, subject, body) => q.send.run(from, to, subject, body, now()),
+    notify: (from, to, subject, body) => deliver(from, to, subject, body),
     send(userId, { to, subject, body, allowed = () => true }) {
       const title = String(subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 256);
       const text = String(body ?? '').trim();
@@ -57,7 +66,7 @@ export function createMessages({ db, now }) {
       if (text.length > 10000) return 'Your message is too long.';
       if (!allowed(to)) return 'The recipient\'s privacy settings prevent you from sending this message.';
       if (q.recent.get(userId, now() - HOUR).n >= SEND_PER_HOUR) return 'You are sending too many messages too quickly.';
-      q.send.run(userId, to, title, text, now());
+      deliver(userId, to, title, text);
       return null;
     },
   };
@@ -127,7 +136,7 @@ export function createMessagePages({ db, messages, templates, page, json, html, 
         return true;
       }
       if (lower === '/messages/api/unread-messages-summary') {
-        json(res, 200, { count: messages.unread(me.id) });
+        json(res, 200, countModel('/my/messages/#!/inbox', messages.unread(me.id)));
         return true;
       }
       return false;

@@ -57,6 +57,8 @@ function profileContent(content, slots) {
   s = replaceOnce(s, /(<h2 ng-non-bindable>\w+<\/h2>)\s*<span class=icon-\w+><\/span>/, '$1@@raw:pastNames@@', 'membership');
   s = replaceOnce(s, /play_placeId=0/, 'play_placeId=@@playingPlaceId@@', 'join place');
   s = replaceOnce(s, /return false;\}\);\}\);<\/script>/, 'Roblox.GameLauncher.followPlayerIntoGame(@@profileId@@);return false;});});</script>', 'join action');
+  s = replaceOnce(s, /(<div class="avatar avatar-headshot-lg card-plain profile-avatar-image">[\s\S]*?<\/script>)(<\/div>)/, '$1@@raw:presence@@$2', 'profile status');
+  s = replaceOnce(s, /data-ischatdisabledbyprivacysetting=false/, 'data-ischatdisabledbyprivacysetting=@@chatDisabled@@', 'profile chat setting');
   s = between(s, 'profile-about-content-text linkify" ng-non-bindable>', '</span>', 'about');
   s = replaceOnce(s, /(<img alt=)\w+ src=https:\/\/t\d\.rbxcdn\.com\/[0-9a-f]{32}>(<\/span>)\s*<img class="user-avatar-overlay-image[^>]*>/, '$1"@@profileName@@" src="@@avatarImage@@">$2', 'avatar picture');
   s = replaceOnce(s, /data-numberofaccoutrements=\d+/, 'data-numberofaccoutrements=@@wornCount@@', 'worn count');

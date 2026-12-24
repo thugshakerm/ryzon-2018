@@ -140,6 +140,14 @@ Uploaded game thumbnails, badge and game pass icons and group emblems start as `
 
 A user is in game while a game server says so, and online while a page of theirs is connected to `realtime` or for 2 minutes after their last request. Friends are told at once through the `PresenceNotifications` events that the 2018 home page listens for. In the 2018 code, offline has no icon.
 
+In-game status needs a game server's report. In-Studio status comes from the signed-in player's own `api` calls (`/presence/register-game-presence?locationType=Studio`, repeated within 3 minutes, and `/presence/register-absence`). No Studio is shipped yet, so nothing sends them today.
+
+## Chat and parties
+
+The Chat & Party box is Roblox's June 2017 chat module, templates and stylesheet, running on the 2018 bundles (the 2018 site loaded chat from a separate address that is gone). `tools/build-templates.mjs` puts its container and scripts into the shell and writes `vendor/templates/chat.css`, with the February 2018 icon sheet in place of the two older sheets that no longer exist. Roblox's message sound is gone too, so a silent clip stands in; add `Chat/sound/chatsound.mp3` to the `static.rbxcdn.com` mirror and rebuild to bring sound back.
+
+`src/chat.js` is the server side: `chat.<domain>` (`/v2/*`, `/v1.0/party/*`) plus `/chat/data`, `/friends/list`, `/presence/users` and `/thumbnail/place` on www. The `chat` name must resolve like the other subdomains. Only friends can chat, both need chat turned on in Privacy Settings, and blocked players can't. Messages hold 160 characters, groups 6 people, and only a group's creator can remove others. Parties live in memory, so a restart ends them. When a party's leader enters a game, one open tab of each member follows once; Join Game goes there again. A chat report includes the last 10 messages.
+
 ## Links
 
 No page links to or loads anything from Roblox. `src/links.js` points Roblox's blog, help, corporate and store links at local pages or removes them, and every page has a Content-Security-Policy that only allows this site's own domain.
@@ -153,6 +161,7 @@ No page links to or loads anything from Roblox. `src/links.js` points Roblox's b
 | auth | `/v1/login` |
 | notifications | `/v2/stream-notifications/*` |
 | presence | `/v1/presence/users` |
+| chat | `/v2/*` conversations and messages, `/v1.0/party/*` |
 | abtesting | `/v1/enrollments` |
 | realtime | SignalR 2.2 (`/notifications/negotiate`, `connect` over WebSocket, `start`, `ping`, `abort`) for `userNotificationHub` |
 | ecsv2 | event pixels |

@@ -284,6 +284,60 @@ async function itemMenu() {
   return `<script>${bundle.slice(start, end).trim()}</script>`;
 }
 
+const CHAT_SHEET = 'https://images.rbxcdn.com/f4d8925211682759829e2662560c7639-chat_02142018.svg';
+const SILENCE = '/pages/silence.wav';
+const CHAT_ROWS = { 'group-create': 0, 'cancel-gray': 2, 'party-label': 3, 'party-avatar': 3, setting: 5, close: 7, 'arrow-left': 8, 'report-person': 16, friends: 28, remove: 2, placeholder: 28 };
+const CHAT_PLAIN = new Set(['close', 'arrow-left', 'report-person', 'friends', 'placeholder']);
+
+async function chatStyles() {
+  const css = await readFile(path.join(vendor, 'cdn', 'static.rbxcdn.com', 'css', 'page___2300bb5e77d5a582807589699c6213cc_m.css', 'fetch'), 'utf8');
+  const start = css.indexOf('/* ~/CSS/Pages/Chat/Chat.css */');
+  const end = css.indexOf('/* ~/CSS/', start + 10);
+  if (start < 0 || end < start) throw new Error('the chat stylesheet was not found');
+  const placed = css.slice(css.indexOf('*/', start) + 2, end).replace(/([^{}]*\.icon-chat-([a-z-]+))((?::hover)?)\{([^{}]*)\}/g, (rule, selector, icon, hover, body) => {
+    const at = /background-position:(-?\d+)(?:px)? (-?\d+)(?:px)?/.exec(body);
+    if (!at || !(icon in CHAT_ROWS) || selector.includes('.inApp')) return rule;
+    const unit = Number(/background-size:(\d+)px/.exec(body)?.[1] ?? 40) / 2;
+    const small = icon === 'cancel-gray' && selector.includes('.group-select-container');
+    const row = small ? 7 : CHAT_ROWS[icon];
+    const x = small ? -unit : CHAT_PLAIN.has(icon) ? 0 : Number(at[1]);
+    return `${selector}${hover}{${body.replace(at[0], `background-position:${x}px ${-row * unit}px`)}}`;
+  });
+  return placed
+    .replace(/url\(\/images\/Chat\/(?:chat|partychrome_06222016)\.svg\)/g, `url(${CHAT_SHEET})`)
+    .replace(/url\(\/images\//g, 'url(https://static.rbxcdn.com/images/')
+    .trim();
+}
+
+function silence(samples = 4000) {
+  const wav = Buffer.alloc(44 + samples, 0x80);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(36 + samples, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(8000, 28);
+  wav.writeUInt16LE(1, 32);
+  wav.writeUInt16LE(8, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(samples, 40);
+  return wav;
+}
+
+async function chatBox() {
+  const html = sanitize(await readFile(path.join(vendor, 'captures', 'chat.html'), 'utf8'));
+  const start = html.indexOf('<div id="chat-container"');
+  const end = html.indexOf('<script type="text/javascript">function urchinTracker', start);
+  if (start < 0 || end < start) throw new Error('the chat box was not found');
+  const owner = /data-userid="(\d+)"/.exec(html.slice(start, end));
+  const box = html.slice(start, end).trim().replace(owner[0], 'data-userid="@@userId@@"').replace(/\/\/ Because of placeLauncher[^\n]*\n/, '\n');
+  const sound = 'https://static.rbxcdn.com/Chat/sound/chatsound.mp3';
+  const hasSound = await readFile(cdnFile(sound)).then(() => true, () => false);
+  return `<script>Roblox.Chat={SoundFile:"${hasSound ? sound : SILENCE}"};Roblox.Party=Roblox.Party||{};</script>${box}`;
+}
+
 async function main() {
   await mkdir(path.join(out, 'pages'), { recursive: true });
   const { bundles, templates, angular, strings, pageBundles } = await pageTemplateBundles();
@@ -323,6 +377,9 @@ async function main() {
     return '@@raw:baseCss@@';
   }, 'base stylesheet'), user);
   const problems = personalDataLeft(shellOut, user).map((p) => `shell: ${p}`);
+  const boxed = replaceOnce(shellOut, /<div id=chat-container class="chat chat-container" chat-base><\/div>/, await chatBox(), 'chat box');
+  const templated = replaceOnce(boxed, /(<div ng-modules=baseTemplateApp>)(<script[^>]*cbd9a121217c4887264ffe32686ecd52[^>]*><\/script>)(<\/div>)/, (m, open, own, close) => `${open}<script src=https://js.rbxcdn.com/fd191b5f0291d5c25d152dc56c2b10e9.js.gzip></script><script>var chatTemplates=angular.module("baseTemplateApp")._runBlocks;</script>${own}<script>[].unshift.apply(angular.module("baseTemplateApp")._runBlocks,chatTemplates);</script>${close}<script src=https://js.rbxcdn.com/a0839d10a4c4b72e1a708201e1e1de01.js.gzip></script>`, 'chat templates');
+  problems.push(...personalDataLeft(templated, captureUser(await readFile(path.join(vendor, 'captures', 'chat.html'), 'utf8'))).map((p) => `chat: ${p}`));
 
   const home = pages.home;
   const homeSlots = { ...home.slots };
@@ -367,7 +424,9 @@ async function main() {
     process.exit(1);
   }
 
-  await writeFile(path.join(out, 'shell.html'), shellOut);
+  await writeFile(path.join(out, 'shell.html'), templated);
+  await writeFile(path.join(out, 'chat.css'), await chatStyles());
+  await writeFile(path.join(out, 'silence.wav'), silence());
   await writeFile(path.join(out, 'base-css.html'), baseCss);
   await writeFile(path.join(out, 'item-menu.html'), await itemMenu());
   delete homeSlots.returnUrl;

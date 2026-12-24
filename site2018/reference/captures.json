@@ -270,5 +270,13 @@
     "source": "https://archive.miikart.co/2017/2017.html_Files/request-error-ae49e707904eb108",
     "sha256": "096603d3a0e2635f35c2e026f3017f8fad5c5dc5f17bf97aea20512906a407a1",
     "size": 53178
+  },
+  {
+    "id": "chat",
+    "pageName": "AccountSettings",
+    "captured": "2017-06",
+    "source": "https://archive.miikart.co/2017/2017.html_Files/JuneAccountSettings-a92111fac9056835.html",
+    "sha256": "2d4d4471b06f0ea6a3120babad491f0a7ca91f236c7af5e7b703f67fc857b5c4",
+    "size": 78290
   }
 ]

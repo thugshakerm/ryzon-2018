@@ -34,7 +34,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
+export function createPages({ onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -54,7 +54,7 @@ export function createPages({ review, staff, news, reports, products, db, now, t
     const frame = values.angularScript ? templates.shell.replace(SHELL_ANGULAR, values.angularScript) : templates.shell;
     return render(frame, {
       ...shellValues(req, user, values),
-      content: `${BUNDLE_STUB}${values.languageScript ?? ''}${content}<script src=/pages/play.js?v=${version}></script>`,
+      content: `${BUNDLE_STUB}${values.languageScript ?? ''}${content}`,
     });
   }
 
@@ -100,7 +100,7 @@ export function createPages({ review, staff, news, reports, products, db, now, t
     const item = render(templates.pages.home.friendItem, { friendId: f.id, friendName: f.username, friendHeadshot: escapeHtml(image(kind, f.id, 100)) });
     const status = p.placeId
       ? `<a class="friend-status place-link" href="/games/${p.placeId}/${slug(p.name)}"><span class="avatar-status friend-status icon-game" title="${escapeHtml(p.name)}"></span></a>`
-      : p.online ? '<span class="avatar-status friend-status icon-online" title=Website></span>' : '';
+      : p.online ? `<span class="avatar-status friend-status ${p.type === 3 ? 'icon-studio' : 'icon-online'}" title="${p.location}"></span>` : '';
     return item.replace(/<\/div>\s*$/, `${status}</div>`);
   }
 
@@ -215,14 +215,14 @@ export function createPages({ review, staff, news, reports, products, db, now, t
           AvatarUri: image('headshot', f.id, 150),
           AvatarFinal: true,
           Thumbnail: { Final: true, Url: image('headshot', f.id, 150), RetryUrl: null },
-          OnlineStatus: { LocationOrLastSeen: p.placeId ? p.name : p.online ? 'Website' : 'Offline', ImageUrl: '', AlternateText: '' },
+          OnlineStatus: { LocationOrLastSeen: p.location, ImageUrl: '', AlternateText: '' },
           InvitationId: f.id,
-          LastLocation: p.placeId ? p.name : p.online ? 'Website' : 'Offline',
+          LastLocation: p.location,
           PlaceId: p.placeId,
           AbsolutePlaceURL: p.placeId ? `${www}/games/${p.placeId}/${slug(p.name)}` : null,
           IsOnline: p.online,
           InGame: Boolean(p.placeId),
-          InStudio: false,
+          InStudio: p.type === 3,
           IsFollowed: social.isFollowing(user.id, f.id),
           FriendshipStatus: social.isFriend(user.id, f.id) ? 3 : 0,
           IsDeleted: false,
@@ -247,7 +247,7 @@ export function createPages({ review, staff, news, reports, products, db, now, t
 
   const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
   const common = { page: extraPage, json, html, csrfOk, form, version };
-  const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b) });
+  const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b), changed: onSetting });
   const economy = createEconomy({ db, now, limiteds, ...config.economy, trading: { allowed: settings.canTrade, quality: (id) => settings.choice(id, 'trade-value') } });
   const market = createMarket({ db, now, wardrobe, prices, economy });
   avatars.restrict((userId, item) => {
@@ -267,7 +267,7 @@ export function createPages({ review, staff, news, reports, products, db, now, t
   const infoPages = createInfoPages({ ...common, templates, redirect, news });
   const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, image, templates, user: (id) => q.user.get(id) });
   const subject = (kind, id) => {
-    if (kind === 'userprofile' || kind === 'user') {
+    if (kind === 'userprofile' || kind === 'user' || kind === 'chat') {
       const u = q.user.get(id);
       return u && { name: u.username, url: profileUrl(id) };
     }
@@ -286,7 +286,7 @@ export function createPages({ review, staff, news, reports, products, db, now, t
     groupPages.handle,
     infoPages.handle,
     createAdminPages({ ...common, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
-    createReportPages({ ...common, reports, subject }),
+    createReportPages({ ...common, reports, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
     createCreatorPages({ ...common, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
@@ -460,5 +460,5 @@ export function createPages({ review, staff, news, reports, products, db, now, t
     return false;
   }
 
-  return { handle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy };
+  return { handle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

@@ -3,6 +3,9 @@ import path from 'node:path';
 import { placeInfo } from './gameservices.js';
 
 const ONLINE_MS = 2 * 60 * 1000;
+const STUDIO_MS = 3 * 60 * 1000;
+const JUST_MS = 15 * 1000;
+const STUDIO = 'Ryzon Studio';
 const PAGE_LIMIT = 100;
 
 export function slug(name) {
@@ -104,20 +107,28 @@ export function createGames({ db, now, dir, hidden = () => false, connected = ()
 
   const shown = new Map();
   const left = new Set();
+  const building = new Map();
+  const changed = new Map();
 
   function presence(userId) {
     const p = playing.get(userId);
-    if (p) return { online: true, placeId: p.placeId, jobId: p.jobId, name: placeInfo(dir, p.placeId)?.name ?? '' };
+    const none = { placeId: null, jobId: null, name: '' };
+    if (p) {
+      const name = placeInfo(dir, p.placeId)?.name ?? '';
+      return { online: true, type: 2, location: name, placeId: p.placeId, jobId: p.jobId, name };
+    }
+    if (now() - (building.get(userId) ?? -Infinity) < STUDIO_MS) return { online: true, type: 3, location: STUDIO, ...none };
     const online = !left.has(userId) && (connected(userId) || now() - (seen.get(userId) ?? -Infinity) < ONLINE_MS);
-    return { online, placeId: null, jobId: null, name: '' };
+    return { online, type: online ? 1 : 0, location: online ? 'Website' : 'Offline', ...none };
   }
 
   function check(userId) {
     const p = presence(userId);
-    const state = p.jobId ?? (p.online ? 'online' : 'offline');
+    const state = p.jobId ?? ['offline', 'online', 'game', 'studio'][p.type];
     if (state === (shown.get(userId) ?? 'offline')) return;
     if (state === 'offline') shown.delete(userId);
     else shown.set(userId, state);
+    changed.set(userId, now());
     onPresence(userId, p.online);
   }
 
@@ -164,7 +175,14 @@ export function createGames({ db, now, dir, hidden = () => false, connected = ()
       seen.delete(userId);
       check(userId);
     },
+    studio(userId, open) {
+      if (open) building.set(userId, now());
+      else building.delete(userId);
+      check(userId);
+    },
+    justChanged: (userId) => now() - (changed.get(userId) ?? -Infinity) < JUST_MS,
     sweep() {
+      for (const [userId, at] of changed) if (now() - at >= JUST_MS) changed.delete(userId);
       for (const userId of [...shown.keys()]) check(userId);
     },
     enter(userId, placeId, jobId) {

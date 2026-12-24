@@ -3050,5 +3050,35 @@
     "pages": [
       "requesterror"
     ]
+  },
+  {
+    "kind": "js",
+    "name": "a0839d10a4c4b72e1a708201e1e1de01",
+    "url": "https://js.rbxcdn.com/a0839d10a4c4b72e1a708201e1e1de01.js.gzip",
+    "sha256": "5292022a2882cdd4bf2b1aadc2874a6455f420ce8783eaac02fbf9c65aa743c6",
+    "size": 111326,
+    "pages": [
+      "chat"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "fd191b5f0291d5c25d152dc56c2b10e9",
+    "url": "https://js.rbxcdn.com/fd191b5f0291d5c25d152dc56c2b10e9.js.gzip",
+    "sha256": "32d691e0a22e4c4d80f3a0c22922457afde8c5d95ee2e01bc4f935377abc8f77",
+    "size": 33672,
+    "pages": [
+      "chat"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___2300bb5e77d5a582807589699c6213cc_m.css",
+    "url": "https://static.rbxcdn.com/css/page___2300bb5e77d5a582807589699c6213cc_m.css/fetch",
+    "sha256": "f8ce533f4b932007ecafbad2a9ae92a9a8d7f7427f78d67eaa5ba920fd7cb9d2",
+    "size": 88505,
+    "pages": [
+      "chat"
+    ]
   }
 ]

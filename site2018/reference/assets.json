@@ -643,5 +643,10 @@
     "url": "https://static.rbxcdn.com/images/Thumbnails/icon-blocked.svg",
     "source": "cssdata:https://css.rbxcdn.com/221ade875d1e8b815363ae697e20ceef32c90fffec39186f59d1cdc43f9b25c0-StyleGuide.css!.light-theme .icon-blocked",
     "sha256": "de57da6997795407c7b0841a7bb74e94ca9664cfbc861f017b34300b68f4d667"
+  },
+  {
+    "url": "https://images.rbxcdn.com/f4d8925211682759829e2662560c7639-chat_02142018.svg",
+    "source": "https://images.rbxcdn.com/f4d8925211682759829e2662560c7639-chat_02142018.svg",
+    "sha256": "e8f3d3e736733ceee09375bb23179087f9c0c6a49c8c7b630d76327896d3dda1"
   }
 ]

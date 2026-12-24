@@ -245,7 +245,7 @@ export function createThumbnailRoutes({ held = () => false, picture = () => null
       json(res, 200, model);
       return true;
     }
-    const avatar = AVATAR_ROUTE.exec(p);
+    const avatar = query.has('userids') ? null : AVATAR_ROUTE.exec(p);
     if (avatar) {
       const userId = Number(query.get('userid'));
       const known = Number.isSafeInteger(userId) && userExists(userId);

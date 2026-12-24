@@ -25,6 +25,8 @@ export function createSite({ domain, cdnDomain, scheme, portSuffix }) {
       .replace(/(https?:)?(\/\/|\\\/\\\/)((?:[a-z0-9-]+\.)*?[a-z0-9-]+)\.roblox\.com/g, (m, p, s, sub) => {
         return absolute(p, s, host(sub === 'web' ? 'www' : sub));
       })
+      .replace(/"https:\/\/chat\."\+(\w+)\.domain\b/g, (m, data) => `${data}.chatdomain`)
+      .replaceAll('dialogLayout.isGameBannerEnabled', '(dialogLayout.bannerType===1)')
       .replace(/(["'])(\.?)roblox\.com\1/g, (m, q, dot) => `${q}${dot}${domain}${q}`);
   }
 

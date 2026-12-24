@@ -24,7 +24,7 @@ export function ageOn(birthday, ms) {
   return d.getUTCFullYear() - born.getUTCFullYear() - (before ? 1 : 0);
 }
 
-export function createSettings({ db, social, blocked }) {
+export function createSettings({ db, social, blocked, changed = () => {} }) {
   if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'about')) db.exec("ALTER TABLE users ADD COLUMN about TEXT NOT NULL DEFAULT ''");
   db.exec('CREATE TABLE IF NOT EXISTS user_settings (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (user_id, name)) WITHOUT ROWID');
   const find = db.prepare('SELECT value FROM user_settings WHERE user_id = ? AND name = ?');
@@ -39,7 +39,11 @@ export function createSettings({ db, social, blocked }) {
   };
   return {
     get,
-    set: (userId, name, value) => save.run(userId, name, String(value)),
+    set(userId, name, value) {
+      const before = get(userId, name);
+      save.run(userId, name, String(value));
+      if (before !== String(value)) changed(userId, name);
+    },
     choice: (userId, name) => get(userId, name, CHOICES[name][2]),
     canMessage: (from, to) => !blocked(from, to) && permits(get(to, 'private-message-privacy', 'All'), to, from),
     canTrade: (from, to) => !blocked(from, to) && permits(get(to, 'trade-privacy', 'All'), to, from),
