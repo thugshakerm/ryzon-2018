@@ -99,6 +99,14 @@ async function fromSource(source) {
     if (!archives.has(zip[1])) archives.set(zip[1], get(zip[1]));
     return zipMember(await archives.get(zip[1]), zip[2]);
   }
+  const inline = /^cssdata:(.+?)!(.+)$/.exec(source);
+  if (inline) {
+    const css = (await get(inline[1])).toString('utf8');
+    const start = `${inline[2]}{background-image:url(data:image/svg+xml;base64,`;
+    const at = css.indexOf(start);
+    if (at < 0) throw new Error(`${inline[2]} not in ${inline[1]}`);
+    return Buffer.from(css.slice(at + start.length, css.indexOf(')', at + start.length)), 'base64');
+  }
   return get(source);
 }
 

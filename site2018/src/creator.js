@@ -81,6 +81,7 @@ export function createPlaces({ dir, games }) {
       fs.rmSync(file(id, kind === 'rbxl' ? 'rbxlx' : 'rbxl'), { force: true });
       return { id };
     },
+    hasPicture: (id) => fs.existsSync(file(id, 'png')),
     picture(id, data) {
       if (!data.length) {
         fs.rmSync(file(id, 'png'), { force: true });
@@ -95,7 +96,7 @@ export function createPlaces({ dir, games }) {
 
 const VIEWS = [['View=9', 'Places'], ['Page=universes', 'Games'], ['View=10', 'Models'], ['View=13', 'Decals'], ['View=21', 'Badges'], ['View=34', 'Game Passes'], ['View=3', 'Audio'], ['View=24', 'Animations'], ['View=40', 'Meshes'], ['View=11', 'Shirts'], ['View=2', 'T-Shirts'], ['View=12', 'Pants'], ['View=38', 'Plugins']];
 
-export function createCreatorPages({ places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
+export function createCreatorPages({ review, places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
   const t = templates.pages.develop;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC' });
   const types = { PlayerChoice: 'Player Choice', MorphToR6: 'R6', MorphToR15: 'R15' };
@@ -130,7 +131,7 @@ export function createCreatorPages({ places, games, gameServers, templates, page
     const tabs = [
       ['basic', 'Basic Settings', `<form class=place-form data-post=/places/${g.id}/update><h2>Basic Settings</h2>${fields(g)}${submit('Save')}</form>`],
       ['file', 'Place File', `<form class=place-form data-upload-to=/places/${g.id}/file><h2>Place File</h2>${field('new-file', 'Upload a new version:', '<input id=new-file type=file accept=.rbxl,.rbxlx required>')}<div class=footnote>Servers that are already running keep the old version until they are shut down.</div>${submit('Upload')}</form>`],
-      ['picture', 'Thumbnail', `<form class=place-form data-upload-to=/places/${g.id}/picture><h2>Thumbnail</h2><img class=place-picture alt="${escapeHtml(g.name)}" src="${picture(576, 324)}">${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form>`],
+      ['picture', 'Thumbnail', `<form class=place-form data-upload-to=/places/${g.id}/picture><h2>Thumbnail</h2><img class=place-picture alt="${escapeHtml(g.name)}" src="${picture(576, 324)}"><p>${escapeHtml(review.note('place', g.id))}</p>${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form>`],
       ['servers', 'Servers', `<form class=place-form data-post=/places/${g.id}/shutdown><h2>Servers</h2><p>${count(g.players)} playing now.</p>${submit('Shut Down All Servers')}</form>`],
     ];
     send(req, res, user, { title: `Configure ${g.name}`, path: `/places/${g.id}/update` }, `<div id=Body class=body-width><h1>Configure Place</h1><p><a href="/games/${g.id}/${g.slug}">${escapeHtml(g.name)}</a></p><div id=configure-place><div class="divider-right menu-area">${tabs.map(([id, label], i) => `<div class="verticaltab${i ? '' : ' selected'}" data-pane=${id}><a href=#nav-${id}>${label}</a></div>`).join('')}<div class=back-to-develop><a class="btn-control btn-control-medium" href=/develop>Back To Develop</a></div></div><div class=configure-content>${tabs.map(([id, , content], i) => `<div class=configure-pane data-pane=${id}${i ? ' style=display:none' : ''}>${content}</div>`).join('')}</div><div style=clear:both></div></div></div>`);
@@ -171,7 +172,11 @@ export function createCreatorPages({ places, games, gameServers, templates, page
       await gameServers.shutdown(g.id);
       result = { id: g.id };
     } else result = place[2] === 'file' ? places.upload(g.id, await readRaw(req, PLACE_MAX)) : places.picture(g.id, await readRaw(req, PICTURE_MAX));
-    json(res, result.error ? 400 : 200, result.error ? { success: false, message: result.error } : { success: true, message: place[2] === 'shutdown' ? 'All servers were shut down.' : 'Saved.' });
+    if (place[2] === 'picture' && !result.error) {
+      if (places.hasPicture(g.id)) review.submit('place', g.id, user.id);
+      else review.drop('place', g.id);
+    }
+    json(res, result.error ? 400 : 200, result.error ? { success: false, message: result.error } : { success: true, message: place[2] === 'shutdown' ? 'All servers were shut down.' : place[2] === 'picture' && review.state('place', g.id) === 'InReview' ? 'Uploaded. It is now in review.' : 'Saved.' });
     return true;
   };
 }

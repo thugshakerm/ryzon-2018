@@ -3,7 +3,7 @@ import { escapeHtml } from './templates.js';
 const MAX_COMMENT = 1000;
 const MAX_XML = 256 * 1024;
 const HOURLY = 20;
-const REASONS = [
+export const REASONS = [
   'Inappropriate Language - Profanity & Adult Content',
   'Asking for or Giving Private Information',
   'Bullying, Harassment, Discrimination',
@@ -20,6 +20,10 @@ export function createReports({ db, now }) {
     id INTEGER PRIMARY KEY, reporter_id INTEGER NOT NULL, kind TEXT NOT NULL, target_id INTEGER NOT NULL,
     reason TEXT NOT NULL, comment TEXT NOT NULL, created_at INTEGER NOT NULL
   )`);
+  const columns = new Set(db.prepare('PRAGMA table_info(abuse_reports)').all().map((c) => c.name));
+  if (!columns.has('closed_at')) db.exec("ALTER TABLE abuse_reports ADD COLUMN closed_at INTEGER; ALTER TABLE abuse_reports ADD COLUMN outcome TEXT NOT NULL DEFAULT ''");
+  const where = (state) => (state === 'closed' ? 'closed_at IS NOT NULL' : 'closed_at IS NULL');
+  const count = (state) => db.prepare(`SELECT COUNT(*) AS n FROM abuse_reports WHERE ${where(state)}`).get().n;
   const insert = db.prepare('INSERT INTO abuse_reports (reporter_id, kind, target_id, reason, comment, created_at) VALUES (?, ?, ?, ?, ?, ?)');
   const recent = db.prepare('SELECT COUNT(*) AS n FROM abuse_reports WHERE reporter_id = ? AND created_at > ?');
   return {
@@ -28,6 +32,10 @@ export function createReports({ db, now }) {
       insert.run(reporterId, kind, targetId, reason, comment, now());
       return true;
     },
+    count,
+    openCount: () => count('open'),
+    page: (state, limit, offset) => db.prepare(`SELECT r.*, u.username AS reporter FROM abuse_reports r LEFT JOIN users u ON u.id = r.reporter_id WHERE r.${where(state)} ORDER BY r.id DESC LIMIT ? OFFSET ?`).all(limit, offset),
+    close: (id, outcome) => db.prepare('UPDATE abuse_reports SET closed_at = ?, outcome = ? WHERE id = ? AND closed_at IS NULL').run(now(), outcome, id).changes > 0,
     list: (limit = 100) => db.prepare('SELECT r.*, u.username AS reporter FROM abuse_reports r LEFT JOIN users u ON u.id = r.reporter_id ORDER BY r.id DESC LIMIT ?').all(limit),
   };
 }

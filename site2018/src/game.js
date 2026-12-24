@@ -117,6 +117,17 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
       close(job, 'was shut down');
       return true;
     },
+    async kick(jobId, userId) {
+      const job = [...jobs.values()].find((j) => j.id === jobId);
+      if (!job || !Number.isSafeInteger(userId)) return false;
+      try {
+        await rcc.execute(job.id, 'EvictPlayer', JSON.stringify({ Mode: 'EvictPlayer', MessageVersion: 1, Settings: { PlayerId: userId } }));
+        return true;
+      } catch (e) {
+        log(`could not remove user ${userId} from ${job.id}: ${e.message}`);
+        return false;
+      }
+    },
     find(jobId) {
       for (const j of jobs.values()) if (j.id === jobId) return j;
       return null;

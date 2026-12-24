@@ -15,7 +15,7 @@ export function createProductServices({ products, shop, places, json, text, deni
     PriceInRobux: o.free ? o.price ?? 0 : null, PriceInTickets: null, Sales: o.sales ?? 0, IsNew: false, IsForSale: Boolean(o.free), IsPublicDomain: Boolean(o.free && !o.price), IsLimited: Boolean(o.limited && !o.unique), IsLimitedUnique: Boolean(o.limited && o.unique), Remaining: o.limited && o.free ? o.remaining : null, MinimumMembershipLevel: 0, ContentRatingTypeId: 0,
   });
   const ofProduct = (p) => info({
-    ...p, productId: p.kind === 'pass' ? p.id : 0, icon: products.picture(p.id) ? p.id : 0, created: stamp(p.created), updated: stamp(p.updated), sales: products.stats(p.id).total, free: p.kind === 'pass' && p.active,
+    ...p, productId: p.kind === 'pass' ? p.id : 0, icon: products.icon(p.id) ? p.id : 0, created: stamp(p.created), updated: stamp(p.updated), sales: products.stats(p.id).total, free: p.kind === 'pass' && p.active,
   });
 
   async function describe(id) {

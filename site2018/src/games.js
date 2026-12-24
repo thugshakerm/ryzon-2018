@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { placeInfo } from './gameservices.js';
 
-const ONLINE_MS = 5 * 60 * 1000;
+const ONLINE_MS = 2 * 60 * 1000;
 const PAGE_LIMIT = 100;
 
 export function slug(name) {
   return String(name).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'unnamed';
 }
 
-export function createGames({ db, now, dir }) {
+export function createGames({ db, now, dir, hidden = () => false, connected = () => false, onPresence = () => {} }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS place_stats (
       place_id INTEGER PRIMARY KEY,
@@ -92,6 +92,7 @@ export function createGames({ db, now, dir }) {
     return [...ids].map(game).filter(Boolean);
   }
 
+  const listed = (g) => Boolean(g) && !hidden(g.id);
   const rating = (g) => (g.up + g.down === 0 ? 0 : (g.up + 1) / (g.up + g.down + 2));
   const SORTS = {
     1: (a, b) => b.players - a.players || b.visits - a.visits || a.id - b.id,
@@ -101,21 +102,40 @@ export function createGames({ db, now, dir }) {
     16: (a, b) => b.favorites - a.favorites || b.visits - a.visits || a.id - b.id,
   };
 
+  const shown = new Map();
+  const left = new Set();
+
+  function presence(userId) {
+    const p = playing.get(userId);
+    if (p) return { online: true, placeId: p.placeId, jobId: p.jobId, name: placeInfo(dir, p.placeId)?.name ?? '' };
+    const online = !left.has(userId) && (connected(userId) || now() - (seen.get(userId) ?? -Infinity) < ONLINE_MS);
+    return { online, placeId: null, jobId: null, name: '' };
+  }
+
+  function check(userId) {
+    const p = presence(userId);
+    const state = p.jobId ?? (p.online ? 'online' : 'offline');
+    if (state === (shown.get(userId) ?? 'offline')) return;
+    if (state === 'offline') shown.delete(userId);
+    else shown.set(userId, state);
+    onPresence(userId, p.online);
+  }
+
   return {
     game,
     all,
     list({ sort = 1, keyword = '', start = 0, count = 40, userId = 0 }) {
       const size = Math.min(Math.max(count, 1), PAGE_LIMIT);
       let games;
-      if (sort === 5) games = q.favoritesOf.all(userId, 1000).map((r) => game(r.id)).filter(Boolean);
-      else if (sort === 6) games = q.recent.all(userId, 1000).map((r) => game(r.id)).filter(Boolean);
-      else games = all().sort(SORTS[sort] ?? SORTS[1]);
+      if (sort === 5) games = q.favoritesOf.all(userId, 1000).map((r) => game(r.id)).filter(listed);
+      else if (sort === 6) games = q.recent.all(userId, 1000).map((r) => game(r.id)).filter(listed);
+      else games = all().filter(listed).sort(SORTS[sort] ?? SORTS[1]);
       const word = keyword.trim().toLowerCase();
       if (word) games = games.filter((g) => g.name.toLowerCase().includes(word));
       return { games: games.slice(start, start + size), next: start + size, total: games.length };
     },
-    recent: (userId, limit = 6) => q.recent.all(userId, limit * 2).map((r) => game(r.id)).filter(Boolean).slice(0, limit),
-    favoritesOf: (userId, limit = 6) => q.favoritesOf.all(userId, limit * 2).map((r) => game(r.id)).filter(Boolean).slice(0, limit),
+    recent: (userId, limit = 6) => q.recent.all(userId, limit * 2).map((r) => game(r.id)).filter(listed).slice(0, limit),
+    favoritesOf: (userId, limit = 6) => q.favoritesOf.all(userId, limit * 2).map((r) => game(r.id)).filter(listed).slice(0, limit),
     createdBy: (userId) => all().filter((g) => g.creatorId === userId),
     isFavorite: (userId, id) => Boolean(q.favorite.get(userId, id)),
     toggleFavorite(userId, id) {
@@ -130,7 +150,23 @@ export function createGames({ db, now, dir }) {
       if (value === null) q.dropVote.run(id, userId);
       else q.setVote.run(id, userId, value ? 1 : 0);
     },
-    touch: (userId) => seen.set(userId, now()),
+    touch(userId) {
+      left.delete(userId);
+      seen.set(userId, now());
+      check(userId);
+    },
+    disconnected(userId) {
+      if (!left.has(userId)) seen.set(userId, now());
+      check(userId);
+    },
+    signedOut(userId) {
+      left.add(userId);
+      seen.delete(userId);
+      check(userId);
+    },
+    sweep() {
+      for (const userId of [...shown.keys()]) check(userId);
+    },
     enter(userId, placeId, jobId) {
       if (!q.userExists.get(userId) || !placeInfo(dir, placeId)) return false;
       const before = playing.get(userId);
@@ -139,19 +175,21 @@ export function createGames({ db, now, dir }) {
         q.addVisit.run(placeId);
         q.visited.run(userId, placeId, now());
       }
+      check(userId);
       return true;
     },
     leave(userId, placeId = null) {
       if (placeId === null || playing.get(userId)?.placeId === placeId) playing.delete(userId);
+      check(userId);
     },
     closeJob(jobId) {
-      for (const [userId, p] of playing) if (p.jobId === jobId) playing.delete(userId);
+      for (const [userId, p] of [...playing]) {
+        if (p.jobId !== jobId) continue;
+        playing.delete(userId);
+        check(userId);
+      }
     },
     playersIn: (jobId) => [...playing].filter(([, p]) => p.jobId === jobId).map(([userId]) => userId),
-    presence(userId) {
-      const p = playing.get(userId);
-      if (p) return { online: true, placeId: p.placeId, jobId: p.jobId, name: placeInfo(dir, p.placeId)?.name ?? '' };
-      return { online: now() - (seen.get(userId) ?? -Infinity) < ONLINE_MS, placeId: null, jobId: null, name: '' };
-    },
+    presence,
   };
 }

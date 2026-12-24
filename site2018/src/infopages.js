@@ -1,25 +1,23 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
+import { DOCUMENTS } from './news.js';
 import { escapeHtml, render } from './templates.js';
-
-const DOCUMENTS = { terms: 'Terms of Use', privacy: 'Privacy Policy' };
 
 export function documentBody(text) {
   return text.replace(/\r\n?/g, '\n').split(/\n{2,}/).map((b) => b.trim()).filter(Boolean)
     .map((b) => (b.startsWith('# ') ? `<h3>${escapeHtml(b.slice(2))}</h3>` : `<p>${escapeHtml(b).replace(/\n/g, '<br>')}</p>`)).join('');
 }
 
-export function createInfoPages({ templates, page, html, redirect, config }) {
+export function createInfoPages({ templates, page, html, redirect, news }) {
   const t = templates.pages;
   const show = (req, res, user, template, info, content = template.content) => (html(res, 200, page(req, user, { ...template, ...info }, content)), true);
 
-  function text(name) {
-    try {
-      return readFileSync(path.join(path.dirname(config.newsFile), `${name}.txt`), 'utf8').trim();
-    } catch {
-      return '';
-    }
+  function document(req, res, user, heading, path, body) {
+    const content = render(t.terms.content, { heading, body });
+    if (user) return show(req, res, user, t.terms, { title: heading, path }, content);
+    html(res, 200, render(templates.signedOut, { title: heading, pageCss: t.terms.pageCss, content }));
+    return true;
   }
+
+  const post = (n) => `<div id="post-${n.id ?? ''}"><h3>${n.own ? escapeHtml(n.title) : `<a href="${escapeHtml(n.url)}" class=text-link>${escapeHtml(n.title)}</a>`}</h3>${n.date ? `<p class=text-date-hint>${new Date(n.date).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' })}</p>` : ''}${documentBody(n.body ?? '')}</div>`;
 
   function failure(req, res, user, status, errorTitle, errorMessage) {
     const template = t.requesterror;
@@ -37,16 +35,12 @@ export function createInfoPages({ templates, page, html, redirect, config }) {
       if (/^\/(premium\/membership|upgrades\/buildersclubmemberships\.aspx)$/.test(lower)) return show(req, res, user, t.membership, { title: 'Builders Club', path: '/premium/membership' });
       if (lower === '/info/roblox-badges' || lower === '/badges.aspx') return show(req, res, user, t.robloxbadges, { title: 'Badges', path: '/info/roblox-badges' });
       if (lower === '/help') {
-        redirect(res, 'https://en.help.roblox.com/');
+        redirect(res, '/info/help');
         return true;
       }
-      const doc = /^\/info\/(terms|privacy)(?:-of-service)?$/.exec(lower)?.[1];
-      if (doc) {
-        const content = render(t[doc].content, { heading: DOCUMENTS[doc], body: documentBody(text(doc) || 'The owner of this site has not published this document yet.') });
-        if (user) return show(req, res, user, t[doc], { title: DOCUMENTS[doc], path: `/info/${doc}` }, content);
-        html(res, 200, render(templates.signedOut, { title: DOCUMENTS[doc], pageCss: t[doc].pageCss, content }));
-        return true;
-      }
+      const doc = /^\/info\/(terms|privacy|about|jobs|parents|help)(?:-of-service)?$/.exec(lower)?.[1];
+      if (doc) return document(req, res, user, DOCUMENTS[doc], `/info/${doc}`, documentBody(news.text(doc) || 'The owner of this site has not published this page yet.'));
+      if (lower === '/info/blog' || lower === '/blog') return document(req, res, user, 'Blog', '/info/blog', news.posts().map(post).join('') || '<p>There is no news yet.</p>');
       if (lower === '/develop/library' || lower === '/develop/library/') {
         redirect(res, `/catalog/?Keyword=${encodeURIComponent(params.get('keyword') ?? '')}`);
         return true;

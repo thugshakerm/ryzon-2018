@@ -12,3 +12,8 @@
 #configure-place .back-to-develop { margin-top: 15px; }
 .configure-content { float: left; width: 740px; margin-left: 25px; }
 .product-picture { width: 150px; height: 150px; }
+.not-approved { width: 562px; max-width: 100%; margin: 100px auto; padding: 30px; border: 1px solid #000; background-color: #fff; }
+.not-approved h2, .not-approved .middle { text-align: center; }
+.not-approved p { margin: 0 0 12px; }
+.not-approved a { text-decoration: underline; }
+.not-approved-item { margin-bottom: 12px; padding: 10px; border: 1px solid #000; }

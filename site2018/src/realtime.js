@@ -58,7 +58,7 @@ export function parseFrames(buffer, maxFrame = MAX_FRAME) {
   return { frames, rest: buffer.subarray(offset) };
 }
 
-export function createRealtime({ now = () => Date.now() } = {}) {
+export function createRealtime({ now = () => Date.now(), onOpen = () => {}, onClose = () => {} } = {}) {
   const tokens = new Map();
   const sockets = new Map();
   const sequence = new Map();
@@ -104,6 +104,7 @@ export function createRealtime({ now = () => Date.now() } = {}) {
     entry.socket = socket;
     if (!sockets.has(entry.userId)) sockets.set(entry.userId, new Set());
     sockets.get(entry.userId).add(entry);
+    onOpen(entry.userId);
     send(socket, { C: `d-${entry.connectionId.slice(0, 8)},0`, S: 1, M: [] });
     const keepAlive = setInterval(() => {
       if (!socket.destroyed) socket.write(frame(0x1, '{}'));
@@ -111,8 +112,10 @@ export function createRealtime({ now = () => Date.now() } = {}) {
     let pending = Buffer.alloc(0);
     const close = () => {
       clearInterval(keepAlive);
-      sockets.get(entry.userId)?.delete(entry);
-      if (sockets.get(entry.userId)?.size === 0) sockets.delete(entry.userId);
+      if (sockets.get(entry.userId)?.delete(entry) && sockets.get(entry.userId).size === 0) {
+        sockets.delete(entry.userId);
+        onClose(entry.userId);
+      }
       tokens.delete(entry.token);
       if (!socket.destroyed) socket.destroy();
     };

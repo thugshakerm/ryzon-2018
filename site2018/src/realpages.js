@@ -26,7 +26,7 @@ const MENU = [
   [12, 'Avatar Animations', []],
 ];
 const SORTS = [[0, 'Relevance', false], [1, 'Most Favorited', false], [2, 'Bestselling', false], [3, 'Recently Updated', false], [4, 'Price (Low to High)', true], [5, 'Price (High to Low)', true]];
-const BADGES = { 2: ['Friendship', 'friendship'], 6: ['Homestead', 'homestead'], 12: ['Veteran', 'veteran'] };
+const BADGES = { 1: ['Administrator', 'administrator'], 2: ['Friendship', 'friendship'], 6: ['Homestead', 'homestead'], 12: ['Veteran', 'veteran'] };
 const YEAR = 365 * 24 * 60 * 60 * 1000;
 
 const bool = (v) => (v ? 'true' : 'false');
@@ -36,7 +36,7 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ staff = { rank: () => 0, takedown: () => null }, products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS profile_items (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
@@ -76,9 +76,9 @@ export function createRealPages({ products, groupPages, db, now, templates, site
     const sent = social.sent(user.id).some((f) => f.id === target.id);
     const playing = games.presence(target.id).placeId;
     const worn = avatars.get(target.id).assets;
-    const created = games.createdBy(target.id);
+    const created = games.createdBy(target.id).filter((g) => !staff.takedown(g.id));
     const favorites = games.favoritesOf(target.id);
-    const earned = [friends.length >= 20 && 2, created.some((g) => g.visits >= 100) && 6, now() - Date.parse(target.created_at) > YEAR && 12].filter(Boolean);
+    const earned = [staff.rank(target.id) > 0 && 1, friends.length >= 20 && 2, created.some((g) => g.visits >= 100) && 6, now() - Date.parse(target.created_at) > YEAR && 12].filter(Boolean);
     const pages = [];
     for (let i = 0; i < Math.max(1, worn.length); i += PER_PAGE) {
       pages.push(`<ul class=accoutrement-items-container>${worn.slice(i, i + PER_PAGE).map((a) => render(t.wornItem, { itemUrl: link({ kind: 'asset', ...a }), itemName: a.name, itemImage: picture({ kind: 'asset', id: a.id }, 100) })).join('')}</ul>`);

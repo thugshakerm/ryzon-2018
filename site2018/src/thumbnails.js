@@ -196,10 +196,10 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
 const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumbs\/(avatar)\.ashx|thumbnail\/(avatar-headshots?|user-avatar))$/;
 const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
 
-export function createThumbnailRoutes({ picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
-  const send = (res, image) => {
+export function createThumbnailRoutes({ held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
+  const send = (res, image, age = 3600) => {
     const body = image ?? placeholder;
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': body.length, 'Cache-Control': image ? 'public, max-age=3600' : 'no-store' });
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': body.length, 'Cache-Control': image ? `public, max-age=${age}` : 'no-store' });
     res.end(body);
   };
 
@@ -263,12 +263,13 @@ export function createThumbnailRoutes({ picture = () => null, productPlace = () 
       json(res, 200, { Url: `${origin('www')}/asset-thumbnail/image?assetId=${Number.isSafeInteger(id) ? id : 0}&width=${width}&height=${Number(query.get('height')) || width}&format=png`, Final: true, SubstitutionType: 0 });
       return true;
     }
+    if (Number.isSafeInteger(id) && held(req, res, id, width, Math.min(1000, Math.max(1, Number(query.get('height') ?? query.get('y')) || width)))) return true;
     const own = Number.isSafeInteger(id) ? picture(id) : null;
-    if (own) send(res, own);
+    if (own) send(res, own, 60);
     else if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
     else if (productPlace(id)) send(res, await thumbnails.place(productPlace(id), width, width));
     else if (id > PACKAGE_BASE) send(res, await thumbnails.asset(id - PACKAGE_BASE, width, true));
-    else send(res, isPlace(id) ? await thumbnails.place(id, width, Number(query.get('height') ?? query.get('y')) || width) : await thumbnails.asset(id, width));
+    else send(res, isPlace(id) ? await thumbnails.place(id, width, Number(query.get('height') ?? query.get('y')) || width) : await thumbnails.asset(id, width), isPlace(id) ? 60 : 3600);
     return true;
   };
 }

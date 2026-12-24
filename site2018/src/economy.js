@@ -103,6 +103,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     limiteds: db.prepare('SELECT id, name, type, is_unique AS "unique", description, price, original, stock, sold, average, on_sale AS onSale, (SELECT MIN(price) FROM user_assets WHERE item_id = limiteds.id AND price IS NOT NULL) AS best FROM limiteds ORDER BY id DESC'),
     limited: db.prepare('SELECT id, name, type, is_unique AS "unique", description, price, original, stock, sold, average, on_sale AS onSale, (SELECT MIN(price) FROM user_assets WHERE item_id = limiteds.id AND price IS NOT NULL) AS best FROM limiteds WHERE id = ?'),
     soldOne: db.prepare('UPDATE limiteds SET sold = sold + 1 WHERE id = ? AND sold < stock AND on_sale = 1'),
+    awardOne: db.prepare('UPDATE limiteds SET sold = sold + 1 WHERE id = ? AND sold < stock'),
     average: db.prepare('UPDATE limiteds SET average = ? WHERE id = ?'),
     saveLimited: db.prepare('UPDATE limiteds SET price = ?, stock = ?, on_sale = ? WHERE id = ?'),
     robux: db.prepare('SELECT robux FROM users WHERE id = ?'),
@@ -379,6 +380,14 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
         else q.give.run(amount, userId);
         log(userId, 'currency', amount);
         return { balance: q.robux.get(userId).robux };
+      });
+    },
+    award(userId, itemId) {
+      return atomic(() => {
+        const current = item(itemId);
+        if (!current) refuse('There is no such limited.');
+        if (!q.awardOne.run(itemId).changes) refuse('Every copy has been sold. Raise the stock first.');
+        return { asset: Number(q.mint.run(userId, itemId, current.unique ? current.sold + 1 : null, now()).lastInsertRowid) };
       });
     },
     setMembership: (userId, level) => q.member.run(level, userId).changes > 0,

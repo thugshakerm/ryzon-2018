@@ -2,6 +2,7 @@ import path from 'node:path';
 import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
+import { createAdminPages } from './adminpages.js';
 import { createEconomy } from './economy.js';
 import { createMarket } from './market.js';
 import { createTrading } from './trading.js';
@@ -33,7 +34,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
+export function createPages({ review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -254,16 +255,16 @@ export function createPages({ reports, products, db, now, templates, site, confi
     if (!known || (!known.limited && !known.price) || market.owns(userId, known)) return true;
     return known.kind === 'asset' && market.inventory(userId).some((i) => i.items?.includes(known.id));
   });
-  const groupPages = createGroupPages({ ...common, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
-  const real = createRealPages({ ...common, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
+  const groupPages = createGroupPages({ ...common, review, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
+  const real = createRealPages({ ...common, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
   const shop = {
     find: (id) => real.lookup('asset', id),
     owns: (userId, id) => market.owns(userId, { kind: 'asset', id }),
     buy: (userId, item, price) => market.buy(userId, item, price),
   };
-  const productPages = createProductPages({ ...common, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
-  const infoPages = createInfoPages({ ...common, templates, redirect, config });
+  const productPages = createProductPages({ ...common, review, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
+  const infoPages = createInfoPages({ ...common, templates, redirect, news });
   const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, image, templates, user: (id) => q.user.get(id) });
   const subject = (kind, id) => {
     if (kind === 'userprofile' || kind === 'user') {
@@ -284,10 +285,11 @@ export function createPages({ reports, products, db, now, templates, site, confi
     trading.handle,
     groupPages.handle,
     infoPages.handle,
+    createAdminPages({ ...common, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
     createReportPages({ ...common, reports, subject }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
-    createCreatorPages({ ...common, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
+    createCreatorPages({ ...common, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
   ];
   const imageLists = createImageLists({
     json,
@@ -306,11 +308,11 @@ export function createPages({ reports, products, db, now, templates, site, confi
       },
       group: (id) => {
         const g = groups.get(id);
-        return g && { name: g.name, url: `${www}/groups/${id}`, picture: `${www}/group-thumbnail/image?groupId=${id}&v=${g.emblem}` };
+        return g && { name: g.name, url: `${www}/groups/${id}`, picture: `${www}/group-thumbnail/image?groupId=${id}&v=${g.emblem}-${review.state('group', Number(id))}` };
       },
     },
   });
-  const MEMBER_PATHS = /^\/(abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(admin(?:\/|$)|blog$|abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
@@ -318,7 +320,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
     if (MEMBER_PATHS.test(lower) && lower !== '/users/profile') {
       if (!user) {
         if (req.method !== 'GET') return false;
-        if (/^\/(help$|info\/(terms|privacy))/.test(lower)) return infoPages.handle(req, res, lower, null, params);
+        if (/^\/(help$|blog$|info\/(terms|privacy|about|jobs|parents|help|blog))/.test(lower)) return infoPages.handle(req, res, lower, null, params);
         toLogin(res, url);
         return true;
       }
@@ -329,7 +331,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
       return false;
     }
     if (imageLists(req, res, lower, params)) return true;
-    if (lower === '/group-thumbnail/image') return groupPages.sendEmblem(res, Number(params.get('groupid')));
+    if (lower === '/group-thumbnail/image') return groupPages.sendEmblem(req, res, Number(params.get('groupid')));
     if (req.method === 'GET' || req.method === 'HEAD') {
       const place = /^\/games\/(\d+)(?:\/.*)?$/.exec(lower) ?? (lower === '/games/refer' ? [null, params.get('placeid')] : null);
       const member = /^\/users\/(\d+)\/(friends)$/.exec(lower);
@@ -344,7 +346,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
       }
       if (place) {
         const g = games.game(Number(place[1]));
-        if (!g) return false;
+        if (!g || (staff.takedown(g.id) && g.creatorId !== user.id && !staff.rank(user.id))) return false;
         if (lower === '/games/refer') redirect(res, `/games/${g.id}/${g.slug}`);
         else {
           await gameServers.verify();

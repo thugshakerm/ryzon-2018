@@ -13,9 +13,9 @@ const ROLES = 'ctl00$cphRoblox$rbxGroupRoleSetMembersPane';
 const stamp = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'UTC' }).replace(/\u202f/g, ' ');
 const whole = (value) => Math.max(1, Math.floor(Number(value)) || 1);
 
-export function createGroupPages({ groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, games, user: findUser, count }) {
+export function createGroupPages({ review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, games, user: findUser, count }) {
   const t = templates.pages.groups;
-  const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}`;
+  const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}-${review.state('group', g.id)}`;
   const groupUrl = (g) => `${www}/groups/${g.id}/${slug(g.name)}`;
   const person = (u, size) => ({ username: u.username, profileUrl: profileUrl(u.id), picture: image('headshot', u.id, size) });
   const script = `<script src=/pages/groups.js?v=${version}></script>`;
@@ -150,9 +150,10 @@ export function createGroupPages({ groups, templates, page, json, html, sendFile
     return role && (g.owner_id === user.id || ['CanInviteMembers', 'CanRemoveMembers', 'CanChangeRank'].some((name) => groups.can(g.id, user.id, name))) ? g : null;
   }
 
-  function sendEmblem(res, id) {
+  function sendEmblem(req, res, id) {
     const g = groups.get(id);
     if (!g) return false;
+    if (review.held(req, res, 'group', g.id)) return true;
     sendFile(res, groups.emblemFile(g.id), { type: 'image/png', maxAge: 86400 });
     return true;
   }
@@ -206,6 +207,7 @@ export function createGroupPages({ groups, templates, page, json, html, sendFile
     if (lower === '/groups/create') {
       if (!csrfOk(req, res)) return true;
       const made = groups.create(user.id, { name: params.get('name'), description: params.get('description'), approval: params.get('approval') === 'true' }, await readRaw(req, EMBLEM_MAX));
+      if (!made.error) review.submit('group', made.id, user.id);
       json(res, 200, made.error ? { success: false, message: made.error } : { success: true, url: `/my/groups.aspx?gid=${made.id}` });
       return true;
     }
@@ -226,6 +228,7 @@ export function createGroupPages({ groups, templates, page, json, html, sendFile
     const id = Number(action[1]);
     if (action[2] === 'emblem') {
       const problem = groups.emblem(id, user.id, await readRaw(req, EMBLEM_MAX));
+      if (!problem) review.submit('group', id, user.id);
       return done(!problem, problem);
     }
     const body = await form(req);

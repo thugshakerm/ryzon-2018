@@ -33,6 +33,7 @@
     var to = form.getAttribute('data-upload-to');
     if (!post && !to) return;
     event.preventDefault();
+    if (form.hasAttribute('data-confirm') && !window.confirm(form.getAttribute('data-confirm'))) return;
     var button = form.querySelector('button[type=submit]');
     var input = form.querySelector('input[type=file]');
     var file = input && input.files[0];
@@ -47,8 +48,10 @@
       });
     });
     work.then(function (data) {
-      if (data.next) {
-        location.href = data.next;
+      var next = data.next || form.getAttribute('data-next');
+      if (next) {
+        if (next === location.pathname + location.search) location.reload();
+        else location.href = next;
         return;
       }
       say(form, data.message || 'Saved.', true);

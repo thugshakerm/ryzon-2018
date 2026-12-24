@@ -13,8 +13,8 @@ export function productUrl(www, item) {
   return `${www}/${KINDS[item.kind].path}/${item.id}/${slug(item.name)}`;
 }
 
-export function createProductPages({ products, games, templates, page, json, html, csrfOk, form, version, count, day, placeImage, gameUrl, profileUrl, www, now }) {
-  const picture = (id, size) => `${www}/asset-thumbnail/image?assetId=${id}&width=${size}&height=${size}&format=png&v=${products.find(id)?.updated ?? 0}`;
+export function createProductPages({ review, products, games, templates, page, json, html, csrfOk, form, version, count, day, placeImage, gameUrl, profileUrl, www, now }) {
+  const picture = (id, size) => `${www}/asset-thumbnail/image?assetId=${id}&width=${size}&height=${size}&format=png&v=${products.find(id)?.updated ?? 0}-${review.of('product', id)?.id ?? 0}`;
   const message = '<div class="status-error form-message" role=alert style=display:none></div>';
   const field = (id, label, control) => `<div class=place-field><label class=form-label for=${id}>${label}</label>${control}</div>`;
   const submit = (label) => `${message}<button type=submit class="btn-medium btn-primary">${label}</button>`;
@@ -96,7 +96,7 @@ export function createProductPages({ products, games, templates, page, json, htm
   function update(req, res, user, item) {
     const name = escapeHtml(item.name);
     const label = item.kind === 'badge' ? 'Badge can be earned' : 'Item is for sale';
-    legacy(req, res, user, { title: `Configure ${item.name}`, path: `/products/${item.id}/update` }, `<h1>Configure ${item.typeName}</h1><p><a href="${escapeHtml(productUrl(www, item))}">${name}</a> (ID ${item.id})</p><form class=place-form data-post=/products/${item.id}/update>${texts(item)}<div class=place-field><label><input type=checkbox name=active value=true${item.active ? ' checked' : ''}> ${label}</label></div>${submit('Save')}</form><form class=place-form data-upload-to=/products/${item.id}/picture><h2>Picture</h2><img class="place-picture product-picture" alt="${name}" src="${escapeHtml(picture(item.id, 150))}">${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form><p><a class="btn-control btn-control-medium" href="/develop?View=${item.type}">Back To Develop</a></p>`);
+    legacy(req, res, user, { title: `Configure ${item.name}`, path: `/products/${item.id}/update` }, `<h1>Configure ${item.typeName}</h1><p><a href="${escapeHtml(productUrl(www, item))}">${name}</a> (ID ${item.id})</p><form class=place-form data-post=/products/${item.id}/update>${texts(item)}<div class=place-field><label><input type=checkbox name=active value=true${item.active ? ' checked' : ''}> ${label}</label></div>${submit('Save')}</form><form class=place-form data-upload-to=/products/${item.id}/picture><h2>Picture</h2><img class="place-picture product-picture" alt="${name}" src="${escapeHtml(picture(item.id, 150))}"><p>${escapeHtml(review.note('product', item.id))}</p>${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form><p><a class="btn-control btn-control-medium" href="/develop?View=${item.type}">Back To Develop</a></p>`);
   }
 
   async function post(req, res, lower, user, params) {
@@ -128,7 +128,13 @@ export function createProductPages({ products, games, templates, page, json, htm
     } else {
       const item = products.find(Number(edit[1]));
       if (item?.creatorId !== user.id) return json(res, 403, { success: false, message: 'You cannot change this item.' }), true;
-      if (edit[2] === 'picture') result = products.setPicture(item.id, await readRaw(req, PICTURE_MAX));
+      if (edit[2] === 'picture') {
+        result = products.setPicture(item.id, await readRaw(req, PICTURE_MAX));
+        if (!result.error) {
+          review.submit('product', item.id, user.id);
+          answer = { success: true, message: 'Uploaded. It is now in review.' };
+        }
+      }
       else {
         const f = await form(req);
         result = products.configure(item.id, { name: f.get('name'), description: f.get('description'), active: f.get('active') === 'true' });

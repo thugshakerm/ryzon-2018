@@ -14,7 +14,7 @@ export const KINDS = {
 
 const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 
-export function createProducts({ db, now, dir, taken = () => false }) {
+export function createProducts({ db, now, dir, taken = () => false, approved = () => true }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS products (
       id INTEGER PRIMARY KEY,
@@ -58,8 +58,19 @@ export function createProducts({ db, now, dir, taken = () => false }) {
     return row && (!kind || row.kind === kind) ? row : null;
   };
 
+  const picture = (id) => {
+    if (!find(id)) return null;
+    try {
+      return fs.readFileSync(file(id));
+    } catch {
+      return null;
+    }
+  };
+
   return {
     find,
+    picture,
+    icon: (id) => (approved(id) ? picture(id) : null),
     ofPlace: (placeId, kind) => q.ofPlace.all(placeId, kind).map(shape),
     createdBy: (userId, kind) => q.createdBy.all(userId, kind).map(shape),
     owned: (userId, kind) => q.owned.all(userId, kind).map(shape),
@@ -94,14 +105,6 @@ export function createProducts({ db, now, dir, taken = () => false }) {
       fs.writeFileSync(tmp, data);
       fs.renameSync(tmp, file(id));
       return { id };
-    },
-    picture(id) {
-      if (!find(id)) return null;
-      try {
-        return fs.readFileSync(file(id));
-      } catch {
-        return null;
-      }
     },
   };
 }

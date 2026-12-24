@@ -19,10 +19,9 @@ test('rewrites CDN hosts to the mirror and keeps the exact path', () => {
   assert.equal(site.rewrite('"https:\\/\\/images.rbxcdn.com\\/x.png"'), '"https:\\/\\/images.cdn.example.test\\/x.png"');
 });
 
-test('rewrites roblox.com hosts and keeps external ones', () => {
+test('rewrites roblox.com hosts', () => {
   assert.equal(site.rewrite('https://web.roblox.com/home'), 'https://www.example.test/home');
   assert.equal(site.rewrite('https://auth.roblox.com/v1/login'), 'https://auth.example.test/v1/login');
-  assert.equal(site.rewrite('https://blog.roblox.com/'), 'https://blog.roblox.com/');
   assert.equal(site.rewrite('domain:"roblox.com"'), 'domain:"example.test"');
 });
 

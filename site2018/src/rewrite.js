@@ -1,4 +1,3 @@
-const EXTERNAL = new Set(['blog', 'corp', 'help', 'en.help', 'developer', 'devforum', 'wiki']);
 const CDN_ORIGINS = { ajax: 'ajax.aspnetcdn.com' };
 const CDN_SUB = /^(?:[a-z0-9]+)$/;
 
@@ -24,7 +23,6 @@ export function createSite({ domain, cdnDomain, scheme, portSuffix }) {
       .replace(/"https:\/\/t"\+\((\w)%8\)\.toString\(\)\+"\.rbxcdn\.com\/"/g, (m, v) => `"${scheme}://t"+(${v}%8).toString()+".${cdnDomain}${portSuffix}/"`)
       .replace(/(https?:)?(\/\/|\\\/\\\/)([a-z0-9]+)\.rbxcdn\.com\b/g, (m, p, s, sub) => absolute(p, s, cdnHost(sub)))
       .replace(/(https?:)?(\/\/|\\\/\\\/)((?:[a-z0-9-]+\.)*?[a-z0-9-]+)\.roblox\.com/g, (m, p, s, sub) => {
-        if (EXTERNAL.has(sub)) return m;
         return absolute(p, s, host(sub === 'web' ? 'www' : sub));
       })
       .replace(/(["'])(\.?)roblox\.com\1/g, (m, q, dot) => `${q}${dot}${domain}${q}`);

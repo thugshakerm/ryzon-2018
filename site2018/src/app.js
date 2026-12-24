@@ -22,8 +22,13 @@ import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { createGameReportRoute, createReports } from './reports.js';
+import { createAssetReview } from './assetreview.js';
 import { brandFiles, rename } from './brand.js';
+import { contentPolicy, stayHome } from './links.js';
+import { createNews } from './news.js';
+import { createNotApproved } from './notapproved.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
+import { createStaff } from './staff.js';
 import { escapeHtml, loadTemplates, render } from './templates.js';
 
 const JQUERY_FALLBACKS = {
@@ -43,8 +48,10 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const PAGE_FILES = Object.fromEntries(['compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'nav.css', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
-const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'nav.css', 'none.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
+PAGE_FILES['/pages/admin-background.svg'] = path.join(HERE, '..', 'vendor', 'brand', 'admin-background.svg');
+const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).filter((f) => !f.endsWith('.woff2') && fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY = 64 * 1024;
@@ -129,11 +136,12 @@ function countModel(url, total) {
 
 export function createApp({ db, config, now = () => Date.now() }) {
   const site = createSite(config);
-  const dress = (text) => rename(site.rewrite(text));
+  const dress = (text) => rename(site.rewrite(stayHome(text, config.domain, config.portSuffix)));
+  const policy = contentPolicy(config);
   const templates = loadTemplates(config.vendorDir, dress);
   const logos = brandFiles(config.vendorDir);
   const textCache = new Map();
-  const realtime = createRealtime({ now });
+  const realtime = createRealtime({ now, onOpen: (userId) => games.touch(userId), onClose: (userId) => games.disconnected(userId) });
   const joinKeys = createJoinKeys(config.keysDir);
   const webclient = createWebclient({
     dir: config.webclientDir,
@@ -148,7 +156,14 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return token;
   };
   const assets = createAssetCache({ dir: path.join(config.assetCacheDir, '2018') });
-  const games = createGames({ db, now, dir: path.join(config.gameDir, 'places') });
+  const staff = createStaff({ db, now });
+  const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
+  const review = createAssetReview({ db, now, vendorDir: config.vendorDir, placeholder: PLACEHOLDER_PNG });
+  const news = createNews({ file: config.newsFile, now });
+  function tellFriends(userId, online) {
+    for (const f of gameServices.social.friends(userId)) realtime.publish(f.id, 'PresenceNotifications', { Type: online ? 'UserOnline' : 'UserOffline', UserId: userId });
+  }
+  const games = createGames({ db, now, dir: path.join(config.gameDir, 'places'), hidden: (id) => Boolean(staff.takedown(id)), connected: (userId) => realtime.connections(userId) > 0, onPresence: tellFriends });
   const gameServers = createGameServers({
     players: (id) => games.playersIn(id).length,
     onClosed: games.closeJob,
@@ -271,6 +286,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'SAMEORIGIN',
+      'Content-Security-Policy': policy,
     });
     res.end(body);
   }
@@ -420,20 +436,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
       isUnder13: under13 ? 'true' : 'false',
       ageBracket: under13 ? '<13' : '13+',
       robux: Number(user.robux).toLocaleString('en-US'),
+      staffLink: staff.rank(user.id) ? '<li><a href=/admin id=nav-admin> <span class=icon-nav-charactercustomizer></span><span>Admin</span> </a>' : '',
     };
   }
 
-  function news() {
-    try {
-      const list = JSON.parse(fs.readFileSync(config.newsFile, 'utf8'));
-      return list.filter((n) => typeof n?.title === 'string' && /^(https?:\/\/|\/(?!\/))/.test(n.url)).slice(0, 5);
-    } catch {
-      return [];
-    }
-  }
-
   function newsItems() {
-    const items = news().map((n) => `<li class=news><span class="text-overflow news-link"><a href="${escapeHtml(n.url)}" ref=news-article class="text-name text-lead">${escapeHtml(n.title)}</a></span>`);
+    const items = news.posts().slice(0, 5).map((n) => `<li class=news><span class="text-overflow news-link"><a href="${escapeHtml(n.url)}" ref=news-article class="text-name text-lead">${escapeHtml(n.title)}</a></span>`);
     return items.join('') || '<li class=news><span class="text-overflow news-link">There is no news yet.</span>';
   }
 
@@ -444,7 +452,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       username: user.username,
       headshot: `${site.origin('www')}/headshot-thumbnail/image?userId=${user.id}&width=150&height=150&format=png&v=${thumbnails.look(user.id)}`,
       newsItems: newsItems(),
-      newsUrl: news()[0]?.url ?? '/home',
+      newsUrl: '/info/blog',
       status: user.status,
       ...pages.homeValues(user),
       feedItems: '',
@@ -504,6 +512,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   }
 
   function logout(req, res, current) {
+    if (current?.user) games.signedOut(current.user.id);
     if (current.token) stmt.deleteSession.run(hashToken(current.token));
     addCookie(res, cookie(SESSION_COOKIE, '', 0));
     return json(res, 200, {});
@@ -612,10 +621,19 @@ export function createApp({ db, config, now = () => Date.now() }) {
     return notFound(res);
   }
 
+  function readJson(text) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return null;
+    }
+  }
+
   async function presenceHost(req, res, p) {
     if (req.method === 'POST' && p === '/v1/presence/users') {
       if (!csrfOk(req, res)) return;
-      const ids = (await body(req))?.userIds;
+      const asked = await body(req, MAX_BODY, true);
+      const ids = String(req.headers['content-type'] ?? '').includes('application/json') ? readJson(asked)?.userIds : new URLSearchParams(asked).getAll('userIds[]');
       const list = (Array.isArray(ids) ? ids : []).slice(0, 200).map(Number).filter(Number.isSafeInteger);
       return json(res, 200, { userPresences: list.map((id) => {
         const at = games.presence(id);
@@ -699,7 +717,6 @@ export function createApp({ db, config, now = () => Date.now() }) {
     realtime.upgrade(req, socket, session(req).user, url);
   }
 
-  const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
 
   async function gameRoute(req, res, url, sub) {
     const lp = url.pathname.toLowerCase();
@@ -717,8 +734,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
         res.end(place);
         return true;
       }
-      const found = products.picture(id);
-      return (found ? Promise.resolve(found) : assets.get(id)).then((data) => {
+      const found = products.icon(id);
+      return (found || products.find(id) ? Promise.resolve(found) : assets.get(id)).then((data) => {
         if (!data) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           res.end('');
@@ -814,7 +831,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         json(res, 200, { jobId: null, status: 4, joinScriptUrl: null, authenticationUrl: null, authenticationTicket: null, message: 'You are not signed in.' });
         return true;
       }
-      if (!loadPlace(path.join(config.gameDir, 'places'), placeId)) {
+      if (staff.takedown(placeId) || !loadPlace(path.join(config.gameDir, 'places'), placeId)) {
         json(res, 200, { jobId: null, status: 4, joinScriptUrl: null, authenticationUrl: null, authenticationTicket: null, message: 'This place is not available.' });
         return true;
       }
@@ -910,9 +927,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     log: (text) => console.error(text),
   });
   const wardrobeIds = new Set(WARDROBE.assets.map((a) => a.id));
-  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) });
+  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id), approved: (id) => review.state('product', id) === 'Completed' });
   const thumbnailRoutes = createThumbnailRoutes({
-    picture: (id) => products.picture(id),
+    held: (req, res, id, width, height) => review.held(req, res, products.find(id) ? 'product' : 'place', id, width, height),
+    picture: (id) => products.icon(id),
     productPlace: (id) => products.find(id)?.placeId ?? 0,
     thumbnails,
     origin: site.origin,
@@ -926,9 +944,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const groups = createGroups({ db, now, dir: config.emblemDir });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
-  const pages = createPages({ reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, token: (req) => session(req).token, info: catalogInfo });
+  const pages = createPages({ review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, token: (req) => session(req).token, info: catalogInfo });
   setInterval(() => pages.economy.settle(), 10000).unref();
+  setInterval(() => games.sweep(), 5000).unref();
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
+
+  const notApproved = createNotApproved({ staff, templates, html, json, csrfOk, version: PAGE_VERSION, now });
 
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
@@ -960,6 +981,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
       });
       return res.end();
     }
+    if (notApproved(req, res, sub, p, session(req).user)) return;
     if (['www', 'assetgame', 'api', 'avatar'].includes(sub) && (await thumbnailRoutes(req, res, url))) return;
     if (sub === 'avatar' && (await avatarRoutes(req, res, url)) !== false) return;
     if (await gameReports(req, res, url.pathname.replace(/\/{2,}/g, '/').toLowerCase())) return;

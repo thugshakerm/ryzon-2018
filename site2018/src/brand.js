@@ -2,7 +2,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 
 const TRADEMARK = /(?:Roblox|ROBLOX) Corporation\. Roblox, the Roblox logo[^<]*?trademarks in the U\.S\. and other countries\./g;
-const KEPT = /Roblox merchandise store|Roblox on (?:Amazon|App|Windows|Xbox|Google Play) Store|ROBLOX Mobile/g;
 const NAME = /(?<![\w$./@-])(?<!typeof\s*\(?\s*)(Roblox|ROBLOX)( Corporation)?(?![\w$-])(?!\.[A-Za-z_$])(?!\s*(?:\[|=|\|\||&&|\?\.))/g;
 const FILES = /\bRoblox(?=(?:Player|Studio)?\.(?:exe|dmg)\b)/g;
 const HOLD = '\u0000';
@@ -18,10 +17,6 @@ export function rename(text) {
   return text
     .replace(TRADEMARK, () => {
       kept.push('Ryzon. Not affiliated with Roblox Corporation.');
-      return `${HOLD}${kept.length - 1}${HOLD}`;
-    })
-    .replace(KEPT, (m) => {
-      kept.push(m);
       return `${HOLD}${kept.length - 1}${HOLD}`;
     })
     .replace(FILES, 'Ryzon')

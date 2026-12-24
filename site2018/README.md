@@ -113,6 +113,37 @@ The stock scale is only read when a limited is first added to the database. `nod
 
 The public address must have no port (`PUBLIC_PORT=80` or `443`, with a proxy in front): the 2018 engine only loads assets and thumbnails from addresses without one.
 
+## Admin panel
+
+Staff open `/admin` (the Admin link in the sidebar). It is its own page, not part of the 2018 shell, and its design is ours. Make the first owner from the command line, then use the Staff page:
+
+```bash
+node tools/staff.mjs <username> owner
+```
+
+| Role | Can do |
+| --- | --- |
+| Moderator | overview, analytics, users, reports, pending assets, bans, games |
+| Administrator | also Robux, items, membership, passwords, limiteds, news and pages, the staff log |
+| Owner | also staff roles |
+
+- Every user has a file with their profile, activity, punishments, reports, transactions, items, trades, friends, groups, games and sessions. Staff can only act on people below their own role.
+- A ban signs the user out of everything they do: the site shows the ban page (its wording is from a 2015 capture), and the RCC gets its own `EvictPlayer` request, so they leave the game at once.
+- News and the Terms, Privacy, About, Jobs, Parents and Help pages are written on News & Pages and kept in the news file.
+- Staff get Roblox's Administrator badge on their profile.
+
+## Pending assets
+
+Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.
+
+## Presence
+
+A user is in game while a game server says so, and online while a page of theirs is connected to `realtime` or for 2 minutes after their last request. Friends are told at once through the `PresenceNotifications` events that the 2018 home page listens for. In the 2018 code, offline has no icon.
+
+## Links
+
+No page links to or loads anything from Roblox. `src/links.js` points Roblox's blog, help, corporate and store links at local pages or removes them, and every page has a Content-Security-Policy that only allows this site's own domain.
+
 ## Hosts and endpoints
 
 | Host | Paths |

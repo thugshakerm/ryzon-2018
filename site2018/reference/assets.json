@@ -633,5 +633,15 @@
     "url": "https://static.rbxcdn.com/images/cssspecific/rbx2/head_bux.png",
     "source": "https://images.rbxcdn.com/a65931a25b2dec839012a81e5d217494.png",
     "sha256": "be6270026c8a56234443459408ec574e4f079748d05b22c24d49557318533ebb"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Thumbnails/icon-in-review.svg",
+    "source": "cssdata:https://css.rbxcdn.com/221ade875d1e8b815363ae697e20ceef32c90fffec39186f59d1cdc43f9b25c0-StyleGuide.css!.light-theme .icon-in-review",
+    "sha256": "3dc2b8b7a7653fc33e3a5f10305908c53580af98bfd6ae8735ccc53595f01ffb"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Thumbnails/icon-blocked.svg",
+    "source": "cssdata:https://css.rbxcdn.com/221ade875d1e8b815363ae697e20ceef32c90fffec39186f59d1cdc43f9b25c0-StyleGuide.css!.light-theme .icon-blocked",
+    "sha256": "de57da6997795407c7b0841a7bb74e94ca9664cfbc861f017b34300b68f4d667"
   }
 ]

@@ -35,7 +35,7 @@ export function loadTemplates(vendorDir, rewrite) {
   if (start < 0 || end < start) throw new Error('the login page has no content area');
   return {
     signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Ryzon</title>').replace(/<link rel="canonical"[^>]*>/, ''),
-    shell: read('shell.html'),
+    shell: read('shell.html').replace(/<li class=rbx-upgrade-now>/, '@@raw:staffLink@@$&'),
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),
     landing: read('landing.html'),
