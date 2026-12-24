@@ -460,5 +460,10 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
     return false;
   }
 
-  return { handle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
+  function followPlace(user, friendId) {
+    if (!Number.isSafeInteger(friendId) || friendId === user.id || !settings.canFollowIntoGame(user.id, friendId)) return 0;
+    return games.presence(friendId).placeId || 0;
+  }
+
+  return { handle, followPlace, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

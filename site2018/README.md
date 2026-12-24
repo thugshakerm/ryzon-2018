@@ -10,8 +10,10 @@ npm run build
 npm start
 ```
 
-Then open `http://www.ryzon18.test:8080`. Node 22.13 or later is needed (`node:sqlite`). `.test` names don't resolve by themselves: point `ryzon18.test` and its subdomains at 127.0.0.1 in `/etc/hosts` (`www`, `api`, `auth`, `assetgame`, `avatar`, `inventory`, `badges`, `friends`, `groups`, `games`, `catalog`, `realtime`, `notifications`, `presence`, `clientsettings.api`, and `static`, `js`, `images`, `ajax`, `t0` to `t7` under `cdn`). A real domain needs a wildcard DNS record for `*.<domain>`, `*.cdn.<domain>`, `*.api.<domain>` and `*.api.<domain>.<domain>`.
+The whole setup, with the game server and the web client, is in [SETUP.md](../SETUP.md). Settings go in `.env` (copied from `.env.example`), which `npm start`, `npm run check`, `npm run hosts` and `npm run staff` all read. Node 22.13 or later is needed (`node:sqlite`).
 
+- `npm run hosts` prints the `/etc/hosts` lines for a domain without DNS, such as `ryzon18.test`. `src/hostnames.js` is the list. A real domain needs wildcard DNS for `*.<domain>`, `*.cdn.<domain>` and `*.api.<domain>`, plus `versioncompatibility.api.<domain>.<domain>`.
+- `npm run check` tests every part of an installation and says what is missing.
 - `npm run fetch` downloads everything listed in `reference/` and checks each file against its pinned sha256. Nothing it downloads is committed: `vendor/` holds the captures, which contain other people's 2018 data.
 - `npm run build` turns the captures into `vendor/templates`. It fails if the shared shell no longer reproduces each capture exactly, or if a username, user id, profile link or thumbnail from a capture is left in a template.
 - `npm test` runs the tests. The app tests are skipped until fetch and build have run.
@@ -109,6 +111,8 @@ The stock scale is only read when a limited is first added to the database. `nod
 | `ASSET_CACHE_DIR` | `data/assets` | assets fetched from Roblox, in the version that was current at the end of 2018 |
 | `DB_PATH` | `data/site2018.sqlite` | accounts and everything else |
 | `SITE_SECRET` | random at each start | set it, or CSRF tokens change on every restart |
+| `TLS_PORT` | none | a second port, normally 443. The game server calls the site over https, and the site answers with its own certificate. Not needed behind a proxy that serves 443 |
+| `TRUST_PROXY` | off | `1` takes the visitor's address from `X-Forwarded-For`, for the signup limit. Only set it behind a proxy |
 | `RELAY_TLS_CERT`, `RELAY_TLS_KEY` | made in `KEYS_DIR` | the certificate the game client is given for https calls |
 
 The public address must have no port (`PUBLIC_PORT=80` or `443`, with a proxy in front): the 2018 engine only loads assets and thumbnails from addresses without one.
@@ -118,7 +122,7 @@ The public address must have no port (`PUBLIC_PORT=80` or `443`, with a proxy in
 Staff open `/admin` (the Admin link in the sidebar). It is its own page, not part of the 2018 shell, and its design is ours. Make the first owner from the command line, then use the Staff page:
 
 ```bash
-node tools/staff.mjs <username> owner
+npm run -s staff <username> owner
 ```
 
 | Role | Can do |
@@ -130,7 +134,7 @@ node tools/staff.mjs <username> owner
 - Every user has a file with their profile, activity, punishments, reports, transactions, items, trades, friends, groups, games and sessions. Staff can only act on people below their own role.
 - A ban signs the user out of everything they do: the site shows the ban page (its wording is from a 2015 capture), and the RCC gets its own `EvictPlayer` request, so they leave the game at once.
 - News and the Terms, Privacy, About, Jobs, Parents and Help pages are written on News & Pages and kept in the news file.
-- Staff get Roblox's Administrator badge on their profile.
+- Staff get Roblox's Administrator badge on their profile, and Roblox's admin icon in the in-game player list. The 2018 client gives that icon to members of Roblox's own admin group (1200769), so the site answers that one group check with the staff list. As on Roblox, it also colours their name in chat and lets them use the free camera (Shift+P).
 
 ## Pending assets
 
@@ -172,6 +176,7 @@ Shapes follow what the 2018 bundles read. CSRF works like Roblox's: an unsafe re
 
 Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy over SOAP (`RCC_URL`, default `http://127.0.0.1:64989/`):
 
+- Every way into a game opens the web client: `src/pages/play.js` replaces the desktop launcher's functions, and `/games/start?placeId=` or `?userId=` (join that player, if their privacy settings allow it) redirects to it.
 - `/Game/PlaceLauncher.ashx?request=RequestGame&placeId=` (signed in) starts a `GameServer` job for the place the first time (`OpenJobEx` with the JSON job the 0.366 RCC expects, `src/game.js`) on a free port from `GAME_PORTS` (53640-53700) and answers status 0 until the RCC has it, then status 2 with the join script URL.
 - `/Game/Join.ashx?jobId=` is the join script, signed like Roblox's (`--rbxsig%<sig>%` over `\r\n` + the JSON, SHA-1 with the 1024-bit key). Its `ClientTicket` is signed with the same key, the way the RCC checks it.
 - `/asset/?id=` serves places from `game/places/<id>.rbxlx`; `api` `/v1.1/avatar-fetch/` is the character appearance.

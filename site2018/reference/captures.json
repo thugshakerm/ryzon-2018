@@ -244,16 +244,16 @@
     "pageName": "",
     "captured": "2017",
     "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/terms.html",
-    "sha256": "e309683e32fb81decc3fa742d6aea7b46d7ccf805344ff372697517bcbfb3790",
-    "size": 121055
+    "sha256": "7e37b11d6670ba86f495f6d64d4d1405c0b32e8282af9ffe65473e0a50dc12fa",
+    "size": 120455
   },
   {
     "id": "privacy",
     "pageName": "",
     "captured": "2017",
     "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/privacy.html",
-    "sha256": "b7715255809f89a8afc84abe39b7b1cfe0897c27626d0673aee0c4ad68a27260",
-    "size": 97177
+    "sha256": "fec58a95e9190f6418590b0bf76c754cfc52649573dd5a03294916743e9d49de",
+    "size": 97049
   },
   {
     "id": "groups",

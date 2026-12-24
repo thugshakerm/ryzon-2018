@@ -26,9 +26,17 @@ def fetch_zlib():
     ref = json.load(open(os.path.join(ROOT, 'reference', 'zlib.json')))
     if os.path.exists(os.path.join(ZLIB, 'zlib.h')):
         return ref
-    data = urllib.request.urlopen(ref['url'], timeout=120).read()
-    if hashlib.sha256(data).hexdigest() != ref['sha256']:
-        raise SystemExit('zlib download does not match reference/zlib.json')
+    for url in ref['urls']:
+        try:
+            data = urllib.request.urlopen(url, timeout=120).read()
+        except OSError as e:
+            print(f'{url}: {e}')
+            continue
+        if hashlib.sha256(data).hexdigest() == ref['sha256']:
+            break
+        print(f'{url}: the file does not match reference/zlib.json')
+    else:
+        raise SystemExit('zlib could not be downloaded')
     os.makedirs(ZLIB, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
         prefix = f"zlib-{ref['version']}/"

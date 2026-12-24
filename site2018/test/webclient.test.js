@@ -47,6 +47,8 @@ test('serves the client with isolation headers and a signed-in config', async ()
     assert.equal((await get('/webclient/content/fonts/%2e%2e/%2e%2e/secret.txt')).status, 404);
     assert.equal((await get('/webclient/web/config?placeId=5')).status, 401);
     user = { id: 3, username: 'Builder' };
+    assert.equal((await get('/webclient/web/config?placeId=5')).status, 503);
+    for (const name of ['roblox.wasm', 'image.bin', 'content.json']) writeFileSync(path.join(dir, 'out', name), '');
     const cfg = JSON.parse((await get('/webclient/web/config?placeId=5')).body);
     assert.equal(cfg.placeId, 5);
     assert.deepEqual(cfg.user, { id: 3, name: 'Builder' });

@@ -9,6 +9,7 @@ const vendor = path.join(root, 'vendor');
 const readJson = async (name) => JSON.parse(await readFile(path.join(root, 'reference', name), 'utf8'));
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 const RETRY = new Set([429, 500, 502, 503, 504]);
+const WHITESPACE = new Set([0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x20]);
 const archives = new Map();
 
 async function exists(file) {
@@ -60,9 +61,10 @@ async function commonCrawl(source) {
   const end = start + Number(length) - 1;
   const record = gunzipSync(await get(`https://data.commoncrawl.org/${file}`, { Range: `bytes=${start}-${end}` }, 10));
   const http = record.indexOf('HTTP/1.');
-  const body = record.indexOf('\r\n\r\n', http) + 4;
+  let body = record.indexOf('\r\n\r\n', http) + 4;
   let stop = record.length;
-  while (stop > body && (record[stop - 1] === 0x0a || record[stop - 1] === 0x0d)) stop--;
+  while (stop > body && WHITESPACE.has(record[stop - 1])) stop--;
+  while (body < stop && WHITESPACE.has(record[body])) body++;
   return record.subarray(body, stop);
 }
 
@@ -90,6 +92,11 @@ export function zipMember(zip, name) {
     throw new Error(`unsupported zip method ${method} for ${name}`);
   }
   throw new Error(`${name} not in archive`);
+}
+
+export function withoutEmailKeys(buf) {
+  if (!buf.includes('/cdn-cgi/l/email-protection')) return buf;
+  return Buffer.from(buf.toString('latin1').replace(/(email-protection#|data-cfemail=")[0-9a-f]+/g, '$1'), 'latin1');
 }
 
 async function fromSource(source) {
@@ -134,7 +141,7 @@ async function main() {
   let downloaded = 0;
 
   for (const c of captures) {
-    if (await pinned(path.join(vendor, 'captures', `${c.id}.html`), c.sha256, () => fromSource(c.source))) downloaded++;
+    if (await pinned(path.join(vendor, 'captures', `${c.id}.html`), c.sha256, async () => withoutEmailKeys(await fromSource(c.source)))) downloaded++;
   }
   for (const item of [...bundles, ...libs]) {
     if (await pinned(cdnFile(item.url), item.sha256, () => get(item.url))) downloaded++;

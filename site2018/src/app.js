@@ -56,6 +56,8 @@ PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 
 PAGE_FILES['/pages/admin-background.svg'] = path.join(HERE, '..', 'vendor', 'brand', 'admin-background.svg');
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).filter((f) => !f.endsWith('.woff2') && fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
+const ROBLOX_ADMIN_GROUP = 1200769;
+const ADMIN_ROLE = { name: 'Admin', rank: 100 };
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_BODY = 64 * 1024;
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -132,6 +134,11 @@ export function robuxText(amount) {
   if (n < 1000000) return `${Math.floor(n / 1000)}K+`;
   if (n < 1000000000) return `${Math.floor(n / 1000000)}M+`;
   return `${Math.floor(n / 1000000000)}B+`;
+}
+
+export function visitorAddress(req, trustProxy) {
+  const forwarded = trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',').at(-1).trim() : '';
+  return forwarded || (req.socket.remoteAddress ?? '');
 }
 
 export function createApp({ db, config, now = () => Date.now() }) {
@@ -474,7 +481,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   }
 
   async function signup(req, res) {
-    const ip = req.socket.remoteAddress ?? '';
+    const ip = visitorAddress(req, config.trustProxy);
     if (windowCount(signupsByIp, ip, SIGNUP_WINDOW_MS) >= SIGNUP_MAX_PER_IP) {
       return json(res, 403, { reasons: ['TooManyAttempts'] });
     }
@@ -545,8 +552,9 @@ export function createApp({ db, config, now = () => Date.now() }) {
       return notFound(res);
     }
     if (req.method === 'GET' && p.toLowerCase() === '/games/start') {
-      const placeId = Number(url.searchParams.get('placeId'));
       if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      const friend = Number(url.searchParams.get('userId') ?? 0);
+      const placeId = url.searchParams.has('userId') ? pages.followPlace(user, friend) : Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
       return redirect(res, `/webclient/web/play.html?placeId=${placeId}`);
     }
@@ -765,7 +773,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
       res.writeHead(200, { 'Content-Type': 'text/xml; charset=utf-8' });
       const asked = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), Number(v)]));
       const player = asked.get('playerid') || 0;
-      const role = groups.roleOf(asked.get('groupid') || 0, player);
+      const groupId = asked.get('groupid') || 0;
+      const role = groupId === ROBLOX_ADMIN_GROUP && staff.rank(player) ? ADMIN_ROLE : groups.roleOf(groupId, player);
       const answer = (type, value) => res.end(`<Value Type="${type}">${value}</Value>`);
       if (method === 'isingroup') answer('boolean', Boolean(role));
       else if (method === 'isfriendswith' || method === 'isbestfriendswith') answer('boolean', gameServices.social.isFriend(player, asked.get('userid') || 0));

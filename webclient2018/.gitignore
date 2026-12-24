@@ -2,3 +2,4 @@ vendor/
 out/
 out-trace/
 __pycache__/
+.venv/

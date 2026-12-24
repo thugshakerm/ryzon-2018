@@ -1,0 +1,12 @@
+{
+	auto_https off
+}
+
+http://example.com, http://*.example.com, http://*.api.example.com, http://*.cdn.example.com, http://versioncompatibility.api.example.com.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+
+https://example.com, https://*.example.com, https://*.api.example.com, https://*.cdn.example.com, https://versioncompatibility.api.example.com.example.com {
+	tls /etc/caddy/site.crt /etc/caddy/site.key
+	reverse_proxy 127.0.0.1:8080
+}

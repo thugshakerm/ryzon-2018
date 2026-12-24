@@ -33,6 +33,9 @@
   if (launcher) {
     launcher.joinMultiplayerGame = function (placeId) { play(placeId); };
     launcher.joinGameInstance = function (placeId, jobId) { play(placeId, jobId); };
+    launcher.followPlayerIntoGame = function (userId) {
+      if (userId) window.location.href = '/games/start?userId=' + encodeURIComponent(userId);
+    };
     launcher.joinGameWithParty = function (placeId, partyId, jobId) {
       var go = function () { play(placeId, jobId); };
       if (Date.now() - pressed < 1000) go();

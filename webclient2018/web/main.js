@@ -45,13 +45,13 @@ function log(tid, fd, text) {
 
 async function main() {
   if (!crossOriginIsolated) {
-    setStatus('This page needs cross-origin isolation to run the game.');
+    setStatus(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
     return;
   }
   const params = new URLSearchParams(location.search);
   const configRes = await fetch(new URL(`config?placeId=${encodeURIComponent(params.get('placeId') ?? '0')}`, location.href), { credentials: 'include' });
   if (!configRes.ok) {
-    setStatus(configRes.status === 401 ? 'Sign in to play.' : 'This game cannot be started right now.');
+    setStatus({ 401: 'Sign in to play.', 503: 'The web client has not been built on this server yet.' }[configRes.status] ?? 'This game cannot be started right now.');
     return;
   }
   const config = await configRes.json();

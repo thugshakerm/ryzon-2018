@@ -4,6 +4,8 @@ A static recompilation of the 2018 Android Roblox client's engine (`libroblox.so
 
 Nothing from Roblox is committed. `tools/fetch.py` downloads the pinned APK and checks it, and every generated file goes under `out/`.
 
+The steps to build and run it are in [SETUP.md](../SETUP.md).
+
 ## Pipeline
 
 1. `python3 tools/fetch.py` downloads the APK named in `reference/apk.json` (archive.org's ultimaterobloxmobilearchive, checked by sha1). It extracts `libroblox.so` and the OBB into `vendor/`.

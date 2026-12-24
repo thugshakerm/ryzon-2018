@@ -15,7 +15,7 @@ if (process.env.LOG_REQUESTS === '1') {
 const secure = tls.createServer({ SNICallback: (_name, done) => done(null, server.secureContext) });
 secure.on('secureConnection', (socket) => server.emit('connection', socket));
 secure.on('tlsClientError', (_e, socket) => socket.destroy());
-const front = net.createServer({ pauseOnConnect: true }, (socket) => {
+const front = () => net.createServer({ pauseOnConnect: true }, (socket) => {
   socket.on('error', () => socket.destroy());
   socket.once('readable', () => {
     const head = socket.read(1);
@@ -27,6 +27,7 @@ const front = net.createServer({ pauseOnConnect: true }, (socket) => {
   socket.resume();
   socket.pause();
 });
-front.listen(config.port, config.host, () => {
+front().listen(config.port, config.host, () => {
   console.log(`2018 site on ${config.scheme}://www.${config.domain}${config.portSuffix} (listening on ${config.host}:${config.port})`);
 });
+if (config.tlsPort) front().listen(config.tlsPort, config.host, () => console.log(`also on ${config.host}:${config.tlsPort} for the game server`));

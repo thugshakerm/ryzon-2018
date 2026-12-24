@@ -75,6 +75,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const incoming = social.requests(user.id).some((f) => f.id === target.id);
     const sent = social.sent(user.id).some((f) => f.id === target.id);
     const playing = games.presence(target.id).placeId;
+    const joinable = !own && playing && settings.canFollowIntoGame(user.id, target.id);
     const worn = avatars.get(target.id).assets;
     const created = games.createdBy(target.id).filter((g) => !staff.takedown(g.id));
     const favorites = games.favoritesOf(target.id);
@@ -97,7 +98,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       friendCount: friends.length, followerCount: social.followers(target.id).length, followingCount: social.following(target.id).length,
       requestId: incoming ? target.id : 0, areFriends: bool(friend), requestIncoming: bool(incoming), requestSent: bool(sent),
       mayInvite: bool(!own && !friend && !incoming && !sent), mayFollow: bool(!own), isFollowing: bool(social.isFollowing(user.id, target.id)),
-      canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(!own && playing), canTrade: bool(!own && !market.economy.mayTrade(user.id, target.id)), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
+      canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(joinable), canTrade: bool(!own && !market.economy.mayTrade(user.id, target.id)), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
       isOwn: bool(own), statusUrl: '/home/updatestatus', statusText: target.status ?? '', playingPlaceId: playing || 0,
       headshot: image('headshot', target.id, 150), presence: presenceDot(target.id), chatDisabled: bool(settings.choice(user.id, 'app-chat-privacy') === 'NoOne'), avatarImage: image('avatar', target.id, 352),
       about: target.about ?? '', wornCount: worn.length, wornPages: pages.join(''), friends: section + liked,
@@ -243,7 +244,8 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     return {
       PlayerPresences: list.map((id) => {
         const p = games.presence(id);
-        return { UserId: id, IsOnline: Boolean(p.online), InGame: Boolean(p.placeId), InStudio: p.type === 3, LastLocation: p.location, AbsolutePlaceUrl: p.placeId ? `${www}/games/${p.placeId}/${slug(p.name)}` : null, AllowedToFollowInGame: Boolean(p.placeId), FollowToGameScript: p.placeId ? `Roblox.GameLauncher.followPlayerIntoGame(${id})` : '' };
+        const joinable = id !== user.id && Boolean(p.placeId) && settings.canFollowIntoGame(user.id, id);
+        return { UserId: id, IsOnline: Boolean(p.online), InGame: Boolean(p.placeId), InStudio: p.type === 3, LastLocation: p.location, AbsolutePlaceUrl: p.placeId ? `${www}/games/${p.placeId}/${slug(p.name)}` : null, AllowedToFollowInGame: joinable, FollowToGameScript: joinable ? `Roblox.GameLauncher.followPlayerIntoGame(${id})` : '' };
       }),
       PlayerRelationships: list.map((id) => ({ UserId: id, FriendshipStatus: names(id), IsFollowed: social.isFollowing(user.id, id) })),
     };

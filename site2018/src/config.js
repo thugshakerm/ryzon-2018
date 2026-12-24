@@ -18,6 +18,8 @@ export function loadConfig(env = process.env) {
     scheme,
     port,
     host: env.HOST ?? '127.0.0.1',
+    tlsPort: env.TLS_PORT ? Number(env.TLS_PORT) : null,
+    trustProxy: env.TRUST_PROXY === '1',
     portSuffix: publicPort && !defaultPort ? `:${publicPort}` : '',
     webclientDir: env.WEBCLIENT_DIR ?? path.join(root, '..', 'webclient2018'),
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),

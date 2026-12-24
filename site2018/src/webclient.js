@@ -1,4 +1,4 @@
-import { createReadStream } from 'node:fs';
+import { createReadStream, existsSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -25,6 +25,10 @@ export function under(root, relative) {
   const full = path.resolve(root, ...parts);
   const base = path.resolve(root);
   return full.startsWith(base + path.sep) ? full : null;
+}
+
+export function missingClientFiles(dir) {
+  return [...OUT_FILES, 'content'].filter((name) => !existsSync(path.join(dir, 'out', name)));
 }
 
 export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
@@ -66,6 +70,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
       if (!user) return json(res, 401, { error: 'signed out' });
       const placeId = Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId < 0) return json(res, 400, { error: 'bad place' });
+      if (missingClientFiles(dir).length) return json(res, 503, { error: 'not built' });
       return json(res, 200, {
         placeId,
         user: { id: user.id, name: user.username },

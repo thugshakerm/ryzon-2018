@@ -37,7 +37,10 @@ def page(source):
     crawl = re.fullmatch(r'commoncrawl:(\S+?)#(\d+)\+(\d+)', source)
     if not crawl:
         url = source if source.startswith('https://') else BASE + source
-        return url, '2017', get(url)
+        body = get(url)
+        if b'/cdn-cgi/l/email-protection' in body:
+            body = re.sub(rb'(email-protection#|data-cfemail=")[0-9a-f]+', rb'\1', body)
+        return url, '2017', body
     file, start, length = crawl[1], int(crawl[2]), int(crawl[3])
     args = ['curl', '-sS', '-f', '-m', '60', '-r', f'{start}-{start + length - 1}', f'https://data.commoncrawl.org/{file}']
     record = gzip.decompress(run(args))

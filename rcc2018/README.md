@@ -13,22 +13,27 @@ The 2018 game server is Roblox's own RCCService 0.366.0.264966 (gametest2, `vers
 
 1. `python3 tools/fetch.py`
 2. `python3 tools/patch.py ../site2018/data/keys <site domain>` puts the site's join keys in place of Roblox's ticket keys and makes the RCC trust the site's domain in place of robloxlabs.com (14 characters at most). It always starts from the RCCService.exe in `vendor/rcc.zip`, so it can be run again. It also turns off the RCC's client-version allowlist (two bytes in the security-key check), since the 2.366 Android client's key is SHA-1 of a version string we don't have; the ticket, protocol and other checks stay.
-3. Beside `RCCService.exe`, `AppSettings.xml`:
+3. On Linux, `python3 tools/shaders.py ../webclient2018/out/content/shaders` converts the 2.366 client's shaders to desktop OpenGL. Without them the pictures are plain blue.
+4. `tools/run.sh game` (port 64989) runs games, and `tools/run.sh pictures` (port 64990, on a virtual screen) draws avatars and places. Both use Wine and read `SITE_DOMAIN` and `RCC_ACCESS_KEY` from `../site2018/.env`. Start the website first: the RCC asks it for its settings and allowed versions once, when it starts, and later refuses every client with error 148 if that failed.
 
-   ```xml
-   <?xml version="1.0" encoding="UTF-8"?>
-   <Settings>
-   	<ContentFolder>content</ContentFolder>
-   	<BaseUrl>http://www.<site domain></BaseUrl>
-   	<SettingsKey>RCCService</SettingsKey>
-   </Settings>
-   ```
+`run.sh` does the following, which has to be done by hand on Windows:
 
-   The base URL must have no port: the RCC builds its API hosts from it (`versioncompatibility.api.<env>.<domain>` for `www.<env>.<domain>`), and a port breaks them. With `www.<domain>` it asks `versioncompatibility.api.<domain>.<domain>`, which the site answers like `versioncompatibility.api.<domain>`, so that name has to resolve to the site too.
-4. The settings key is also read from the registry: `HKLM\Software\ROBLOX Corporation\Roblox`, values `SettingsKey` (`RCCService`) and `AccessKey`, which must equal the site's `RCC_ACCESS_KEY`.
-5. `RCCService.exe -Console -Verbose -Port 64989` serves SOAP on that port. Its own log is in `%LOCALAPPDATA%\Roblox\logs`.
+- It writes `AppSettings.xml` beside `RCCService.exe`:
 
-It also runs under Wine (32-bit, `wine32`) on Linux. Start Wine with a clean environment (`env -i PATH=/usr/bin:/bin HOME=$HOME WINEPREFIX=… wine …`): with some environments `wine` aborts with `free(): invalid pointer` before it starts.
+  ```xml
+  <?xml version="1.0" encoding="UTF-8"?>
+  <Settings>
+  	<ContentFolder>content</ContentFolder>
+  	<BaseUrl>http://www.<site domain></BaseUrl>
+  	<SettingsKey>RCCService</SettingsKey>
+  </Settings>
+  ```
+
+  The file needs Windows line endings, or every place fails with "Trust check failed". The base URL must have no port: the RCC builds its API hosts from it (`versioncompatibility.api.<env>.<domain>` for `www.<env>.<domain>`). With `www.<domain>` it asks `versioncompatibility.api.<domain>.<domain>`, so that name has to resolve to the site too, and the site has to answer on both port 80 and port 443.
+- It sets `SettingsKey` (`RCCService`) and `AccessKey` (the site's `RCC_ACCESS_KEY`) in the registry, under `HKLM\Software\ROBLOX Corporation\Roblox`.
+- It runs `RCCService.exe -Console -Verbose -Port <port>` with a clean environment. With some environments Wine aborts with `free(): invalid pointer` before it starts.
+
+The SOAP ports take commands from anyone who can reach them, so keep them closed to the internet. The RCC's own log is in `%LOCALAPPDATA%\Roblox\logs`.
 
 ## What the join needs from the site
 
