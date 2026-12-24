@@ -773,5 +773,10 @@
     "url": "https://static.rbxcdn.com/images/UI/Catalog/dropdown.png",
     "source": "https://archive.hamblo.xyz/Unsorted/2022E%20cache/static.rbxcdn.com/images/ui/catalog/dropdown.png",
     "sha256": "75f5137fb2d8551c80062a7097cbbcc9e71315bd8619f2ff7c55ac8d7f17eb90"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Shared/thumbnail_status.svg",
+    "source": "https://static.rbxcdn.com/images/Shared/thumbnail_status.svg",
+    "sha256": "0b636218f15d363e32a61ead0eaff651fa792d3a38799a5d44601bfa07173ef1"
   }
 ]

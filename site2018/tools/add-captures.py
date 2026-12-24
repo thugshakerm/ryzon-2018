@@ -80,8 +80,9 @@ def main():
         name = re.search(r'data-internal-page-name=["\']?([A-Za-z]*)', html)
         entry = {'id': ident, 'pageName': name.group(1) if name else '', 'captured': date, 'source': url, 'sha256': digest(body), 'size': len(body)}
         captures = [c for c in captures if c['id'] != ident] + [entry]
-        found = [('js', n, f'https://js.rbxcdn.com/{n}.js{ext}') for n, ext in re.findall(r'js\.rbxcdn\.com/([0-9a-f]{32})\.js(\.gzip)?', html)]
+        found = [('js', n, f'https://js.rbxcdn.com/{n}.js{ext}') for n, ext in re.findall(r'js\.rbxcdn\.com/([0-9a-f]{64}|[0-9a-f]{32})\.js(\.gzip)?', html)]
         found += [('css', f'{n}_m.css', f'https://static.rbxcdn.com/css/{n}_m.css/fetch') for n in re.findall(r'static\.rbxcdn\.com/css/((?:page|leanbase|MainCSS)___[0-9a-f]{32})_m\.css/fetch', html)]
+        found += [('css', f'{n}.css', f'https://static.rbxcdn.com/css/{n}.css/fetch') for n in re.findall(r'static\.rbxcdn\.com/css/([0-9a-f]{64})\.css/fetch', html)]
         found = list(dict.fromkeys(found))
         with ThreadPoolExecutor(8) as pool:
             fetched = dict(zip([f[2] for f in found if f[1] not in known], pool.map(bundle, [f[2] for f in found if f[1] not in known])))

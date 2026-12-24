@@ -1,87 +1,25 @@
 import { readRaw } from './creator.js';
 import { slug } from './games.js';
+import { createGroupApi } from './groupapi.js';
 import { EMBLEM_MAX, PERMISSIONS } from './groups.js';
-import { escapeHtml, render } from './templates.js';
+import { escapeHtml } from './templates.js';
 
-const MEMBERS = 12;
 const ADMIN_MEMBERS = 10;
-const POSTS = 10;
 const RESULTS = 10;
-const WALL = 'ctl00$cphRoblox$GroupWallPane$GroupWallPager';
-const ROLES = 'ctl00$cphRoblox$rbxGroupRoleSetMembersPane';
 
-const stamp = (ms) => new Date(ms).toLocaleString('en-US', { timeZone: 'UTC' }).replace(/\u202f/g, ' ');
 const whole = (value) => Math.max(1, Math.floor(Number(value)) || 1);
 
-export function createGroupPages({ onShout = () => {}, review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, games, user: findUser, count }) {
+export function createGroupPages({ onShout = () => {}, membershipOf, setting, readBody, review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, user: findUser }) {
   const t = templates.pages.groups;
+  const details = templates.pages.groupdetails;
   const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}-${review.state('group', g.id)}`;
-  const groupUrl = (g) => `${www}/groups/${g.id}/${slug(g.name)}`;
-  const person = (u, size) => ({ username: u.username, profileUrl: profileUrl(u.id), picture: image('headshot', u.id, size) });
+  const address = (g) => `/groups/${g.id}/${slug(g.name)}`;
+  const groupUrl = (g) => `${www}${address(g)}`;
   const script = `<script src=/pages/groups.js?v=${version}></script>`;
 
-  function pager(name, panel, current, pages) {
-    if (pages < 2) return '';
-    const move = (to, side) => `<a class="pagerbtns ${side}" href="javascript:__doPostBack('${name}$${side}','${to}')"> </a>`;
-    return `<div class="FooterPager" onclick="handlePagerClick(event, '${panel}');"><span>${current > 1 ? move(current - 1, 'previous') : '<span class="pagerbtns previous"> </span>'}&nbsp;<div class="paging_wrapper"> Page <input name="${name}$PageTextBox" type="text" value="${current}" data-pages="${pages}" class="paging_input" /> of <div class="paging_pagenums_container">${count(pages)}</div></div>${current < pages ? move(current + 1, 'next') : '<span class="pagerbtns next"> </span>'}&nbsp;</span></div>`;
-  }
-
-  function controls(g, user, role, mine) {
-    if (!role) {
-      if (groups.requested(g.id, user.id)) return '<div class="JoinGroupDiv"><span class="btn-disabled-neutral btn-medium">Join Pending</span></div>';
-      return `<div class="JoinGroupDiv"><a id="ctl00_cphRoblox_JoinGroupWithCaptcha" class="btn-neutral btn-medium" style="cursor:pointer" data-group-id="${g.id}" data-join-endpoint="/group/join" data-redirect-endpoint="/my/groups.aspx?gid=${g.id}">Join Group</a></div>`;
-    }
-    const primary = mine.find((m) => m.id === g.id)?.isPrimary;
-    const manager = role.rank === 255 || ['CanInviteMembers', 'CanRemoveMembers', 'CanChangeRank'].some((name) => groups.can(g.id, user.id, name));
-    return [
-      manager ? render(t.adminControl, { groupId: g.id }) : '',
-      g.owner_id === null ? '<div><input type="submit" name="ctl00$cphRoblox$ClaimButton" value="Claim Ownership" class="btn-control btn-control-medium translate" /></div>' : '',
-      primary ? '<div id="ctl00_cphRoblox_ManagePrimaryGroup"><input type="submit" name="ctl00$cphRoblox$RemovePrimaryGroupButton" value="Remove Primary" id="ctl00_cphRoblox_RemovePrimaryGroupButton" class="btn-control btn-control-medium translate" /></div>' : t.primaryControl,
-      t.leaveControl,
-    ].join('');
-  }
-
-  function show(req, res, user, g, params, own) {
-    const role = groups.roleOf(g.id, user.id);
-    const mine = groups.of(user.id);
-    const allows = (name) => groups.can(g.id, user.id, name);
-    const roles = groups.roles(g.id);
-    const chosen = roles.find((r) => r.id === Number(params.get('roleset'))) ?? roles.find((r) => r.members) ?? roles[0];
-    const memberPages = Math.max(1, Math.ceil(chosen.members / MEMBERS));
-    const memberPage = Math.min(memberPages, whole(params.get('members')));
-    const listed = groups.members(g.id, { roleId: chosen.id, start: (memberPage - 1) * MEMBERS, count: MEMBERS });
-    const members = listed.rows.map((m, index) => {
-      const online = Boolean(games.presence(m.id).online);
-      return render(t.member, { ...person(m, 100), index, presence: online ? 'online' : 'offline', presenceText: `${m.username} is ${online ? 'online' : 'offline'}.` });
-    }).join('');
-    const wallTotal = allows('CanViewWall') ? groups.wall(g.id, 0, 0).total : 0;
-    const wallPages = Math.max(1, Math.ceil(wallTotal / POSTS));
-    const wallPage = Math.min(wallPages, whole(params.get('wall')));
-    const posts = wallTotal ? groups.wall(g.id, (wallPage - 1) * POSTS, POSTS).rows : [];
-    const button = (label, attributes) => `<a class="btn-control btn-control-small" style="cursor:pointer" ${attributes}>${label}</a> `;
-    const wallPosts = posts.map((w, index) => render(t.wallPost, {
-      ...person({ id: w.userId, username: w.username }, 100), index, parity: index % 2 ? 'Even' : 'Odd', postText: w.body, postDate: stamp(w.at),
-      postButtons: `${role && allows('CanDeletePosts') ? button('Delete', `data-delete-post="${w.id}"`) : ''}${role && w.userId !== user.id && allows('CanRemoveMembers') && groups.outranks(g.id, user.id, w.userId) ? button('Exile', `data-exile-user="${w.userId}"`) : ''}`,
-    })).join('');
-    const owner = g.owner_id === null ? null : findUser(g.owner_id);
-    const poster = g.status_by && findUser(g.status_by);
-    const content = render(t.content, {
-      groupId: g.id, myRoleId: role?.id ?? 0, groupName: g.name, groupDescription: g.description, emblem: emblem(g), memberCount: groups.memberCount(g.id),
-      columnClass: own ? '' : 'GroupsPage',
-      leftColumn: own ? render(t.leftColumn, { groupEntries: mine.map((m) => render(t.groupEntry, { groupName: m.name, groupUrl: `/my/groups.aspx?gid=${m.id}`, emblem: emblem(m), selected: m.id === g.id ? 'selected' : '' })).join('') }) : '',
-      owner: owner ? `<a style="font-style: italic;" href="${escapeHtml(profileUrl(owner.id))}">${escapeHtml(owner.username)}</a>` : 'No One!',
-      myRank: role ? render(t.myRank, { rankName: role.name }) : '',
-      statusView: g.status && poster && allows('CanViewStatus') ? render(t.statusView, { statusText: g.status, statusDate: stamp(g.status_at), username: poster.username, profileUrl: profileUrl(poster.id) }) : '',
-      statusControls: role && allows('CanPostToStatus') ? t.statusControls : '',
-      roleOptions: roles.map((r) => `<option value="${r.id}"${r.id === chosen.id ? ' selected="selected"' : ''}>${escapeHtml(r.name)}</option>`).join(''),
-      roleCount: chosen.members, roleId: chosen.id,
-      members: members ? `${members}${pager(ROLES, 'members', memberPage, memberPages)}` : '<div class="NoResults">No results found.</div>',
-      wallBox: role && allows('CanPostToWall') ? t.wallBox : '',
-      wallPosts: wallPosts || (allows('CanViewWall') ? 'Nobody has said anything yet...' : 'You do not have permission to view this wall.'),
-      wallPager: pager(WALL, 'wall', wallPage, wallPages),
-      controls: render(t.controls, { controlItems: controls(g, user, role, mine) }),
-    });
-    html(res, 200, page(req, user, { ...t, title: g.name, path: `/groups/${g.id}/${slug(g.name)}` }, `<form id=aspnetForm class=groups-form data-group-id=${g.id}>${content}</form>${script}`));
+  function show(req, res, user, g) {
+    const about = `${g.name} is a group on Ryzon with ${groups.memberCount(g.id)} members. ${g.description}`.slice(0, 300);
+    html(res, 200, page(req, user, { ...details, title: g.name, description: about, path: `/groups/${g.id}/${slug(g.name)}` }, details.content));
   }
 
   const frame = (heading, body) => `<style>#Body{padding:10px;width:970px;}</style><div id="Body" class="body-width">${heading}${body}</div>${script}`;
@@ -158,32 +96,12 @@ export function createGroupPages({ onShout = () => {}, review, groups, templates
     return true;
   }
 
-  async function postback(id, user, body) {
-    const target = body.get('target') ?? '';
-    const value = body.get('argument') ?? '';
-    const name = target.split('$').at(-1);
-    const acts = {
-      NewPostButton: () => groups.post(id, user.id, body.get('post')),
-      StatusSubmitButton: () => {
-        const done = groups.shout(id, user.id, body.get('shout'));
-        if (done) onShout(user.id, groups.get(id));
-        return done;
-      },
-      ctl00: () => groups.setPrimary(id, user.id, true),
-      RemovePrimaryGroupButton: () => groups.setPrimary(id, user.id, false),
-      ctl01: () => groups.leave(id, user.id),
-      ClaimButton: () => groups.claim(id, user.id),
-      DeletePost: () => groups.removePost(id, user.id, Number(value)),
-    };
-    return Object.hasOwn(acts, name) && Boolean(acts[name]());
-  }
-
   async function handle(req, res, lower, user, params) {
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (lower === '/my/groups.aspx') {
-        const id = Number(params.get('gid')) || groups.of(user.id)[0]?.id;
-        const g = id && groups.get(id);
-        if (g) show(req, res, user, g, params, Boolean(groups.roleOf(g.id, user.id)));
+        const mine = groups.of(user.id);
+        const g = groups.get(Number(params.get('gid'))) ?? mine.find((m) => m.isPrimary) ?? mine[0];
+        if (g) redirect(res, address(g));
         else noGroups(req, res, user);
         return true;
       }
@@ -204,7 +122,8 @@ export function createGroupPages({ onShout = () => {}, review, groups, templates
       }
       const view = /^\/groups\/(\d+)(?:\/.*)?$/.exec(lower) ?? (lower === '/groups/group.aspx' ? [null, params.get('gid')] : null);
       const g = view && groups.get(Number(view[1]));
-      if (g) show(req, res, user, g, params, false);
+      if (g && /^\/groups\/\d+\/./.test(lower)) show(req, res, user, g);
+      else if (g) redirect(res, address(g));
       return Boolean(g);
     }
     const done = (ok, error = 'Sorry, an error occurred.') => (json(res, 200, { success: ok, message: ok ? '' : error }), true);
@@ -212,21 +131,15 @@ export function createGroupPages({ onShout = () => {}, review, groups, templates
       if (!csrfOk(req, res)) return true;
       const made = groups.create(user.id, { name: params.get('name'), description: params.get('description'), approval: params.get('approval') === 'true' }, await readRaw(req, EMBLEM_MAX));
       if (!made.error) review.submit('group', made.id, user.id);
-      json(res, 200, made.error ? { success: false, message: made.error } : { success: true, url: `/my/groups.aspx?gid=${made.id}` });
+      json(res, 200, made.error ? { success: false, message: made.error } : { success: true, url: address(groups.get(made.id)) });
       return true;
     }
-    if (lower === '/group/join') {
-      if (!csrfOk(req, res)) return true;
-      const ok = groups.join(Number((await form(req)).get('id')), user.id);
-      json(res, ok ? 200 : 400, { success: ok, message: ok ? '' : 'You cannot join this group.' });
-      return true;
-    }
-    if (/^\/(?:my|groups(?:\/\d+)?)\/groups\.aspx\/exileuseranddeleteposts$/.test(lower) || lower === '/groups/exile') {
+    if (lower === '/groups/exile') {
       if (!csrfOk(req, res)) return true;
       const body = await form(req);
       return done(groups.exile(Number(body.get('selectedgroupid')), user.id, Number(body.get('userid')), body.get('deleteallpostsoption') === 'true'));
     }
-    const action = /^\/groups\/(\d+)\/(postback|change-role|answer-request|configure|emblem|owner|roles|add-role|remove-role)$/.exec(lower);
+    const action = /^\/groups\/(\d+)\/(change-role|answer-request|configure|emblem|owner|roles|add-role|remove-role)$/.exec(lower);
     if (!action) return false;
     if (!csrfOk(req, res)) return true;
     const id = Number(action[1]);
@@ -236,7 +149,6 @@ export function createGroupPages({ onShout = () => {}, review, groups, templates
       return done(!problem, problem);
     }
     const body = await form(req);
-    if (action[2] === 'postback') return done(await postback(id, user, body));
     if (action[2] === 'change-role') return done(groups.changeRole(id, user.id, Number(body.get('userid')), Number(body.get('roleid'))));
     if (action[2] === 'answer-request') return done(groups.answer(id, user.id, Number(body.get('userid')), body.get('accept') === 'true'));
     if (action[2] === 'configure') return done(groups.configure(id, user.id, { description: body.has('description') ? body.get('description') : undefined, approval: body.has('approval') ? body.get('approval') === 'true' : undefined }));
@@ -255,6 +167,7 @@ export function createGroupPages({ onShout = () => {}, review, groups, templates
   }
 
   return {
+    api: createGroupApi({ groups, membershipOf, setting, onShout, findUser, json, csrfOk, readBody, image, emblem, www }),
     emblem,
     handle,
     sendEmblem,

@@ -262,7 +262,7 @@ export function createPages({ roblox = createRoblox(), assets, onSetting = () =>
     return known.kind === 'asset' && market.inventory(userId).some((i) => i.items?.includes(known.id));
   });
   const feed = createFeed({ db, now });
-  const groupPages = createGroupPages({ ...common, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });
+  const groupPages = createGroupPages({ ...common, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, readBody, membershipOf: economy.membershipOf, setting: settings.choice, user: (id) => q.user.get(id) });
   const feedView = createFeedView({ template: templates.pages.home.groupFeedItem, www, headshot: (id) => image('headshot', id, 60), emblem: groupPages.emblem, picture: `${site.cdnOrigin('images')}/dcc8386a64c5e9917a5c0cee9f9f166a.png` });
   const real = createRealPages({ ...common, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
@@ -484,5 +484,5 @@ export function createPages({ roblox = createRoblox(), assets, onSetting = () =>
     return games.presence(friendId).placeId || 0;
   }
 
-  return { handle, followPlace, copied: copier.has, copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
+  return { handle, groupApi: groupPages.api, followPlace, copied: copier.has, copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

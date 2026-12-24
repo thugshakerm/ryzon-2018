@@ -206,7 +206,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const current = Math.max(1, Math.floor(Number(params.get('pagenumber')) || 1));
     const creator = String(params.get('creatorname') ?? '').trim();
     const creatorId = Number(params.get('creatorid')) || 0;
-    const mine = !(creator || creatorId) || creator.toLowerCase() === 'roblox' || creatorId === 1;
+    const mine = String(params.get('creatortype') ?? '').toLowerCase() !== 'group' && (!(creator || creatorId) || creator.toLowerCase() === 'roblox' || creatorId === 1);
     let list = mine ? market.all({ keyword, filter: wanted, collectible: category === 2 }) : [];
     if (Number(params.get('sorttype')) === 1) {
       const n = new Map(list.map((i) => [i, i.kind === 'asset' ? q.favorites.get(i.id).n : 0]));

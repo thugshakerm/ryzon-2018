@@ -52,6 +52,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
+const GROUP_HOSTS = new Set(['groups', 'thumbnails', 'accountsettings', 'captcha', 'games']);
 const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'nav.css', 'none.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
@@ -1053,6 +1054,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
       const wanted = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), Number(v)]));
       return json(res, 200, pages.recommendations(Number(similar[1]), wanted.get('contextassetid') || 0, Math.min(50, Math.max(1, wanted.get('numitems') || 7))));
     }
+    if (GROUP_HOSTS.has(sub)) return pages.groupApi(req, res, sub, url, session(req).user);
     if (sub === 'auth') return authHost(req, res, p);
     if (sub === 'notifications') return notificationsHost(req, res, p, session(req).user);
     if (sub === 'presence') return presenceHost(req, res, p);

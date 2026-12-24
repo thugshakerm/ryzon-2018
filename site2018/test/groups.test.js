@@ -56,7 +56,7 @@ test('the wall and shouts follow role permissions', (t) => {
   assert.equal(groups.shout(id, 2, 'hey'), false);
   assert.equal(groups.shout(id, 1, 'hey'), true);
   const [post] = groups.wall(id, 0, 10).rows;
-  assert.equal(groups.removePost(id, 2, post.id), false);
+  assert.equal(groups.removePost(id, 4, post.id), false);
   assert.equal(groups.removePost(id, 1, post.id), true);
 });
 

@@ -396,7 +396,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.GroupImage",
     "sources": [
@@ -426,7 +427,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "sources": [
       "EventTracker.js",
@@ -770,7 +772,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.PlaceImage",
     "sources": [
@@ -940,7 +943,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.AvatarImage",
     "sources": [
@@ -1321,7 +1325,8 @@
       "usersearch",
       "profile",
       "gamepass",
-      "library"
+      "library",
+      "groupdetails"
     ],
     "module": "Pages.Catalog",
     "sources": [
@@ -1385,7 +1390,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.HierarchicalDropdown",
     "sources": [
@@ -1417,7 +1423,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.DropdownMenu",
     "sources": [
@@ -1619,7 +1626,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Widgets.ItemImage",
     "sources": [
@@ -1781,7 +1789,8 @@
       "badge",
       "gamepass",
       "library",
-      "robloxbadges"
+      "robloxbadges",
+      "groupdetails"
     ]
   },
   {
@@ -1809,7 +1818,8 @@
       "gamepass",
       "library",
       "robloxbadges",
-      "group"
+      "group",
+      "groupdetails"
     ],
     "module": "Pages.CatalogShared",
     "sources": [
@@ -2090,7 +2100,8 @@
       "itemlimited",
       "itemshirt",
       "bundle",
-      "gamepass"
+      "gamepass",
+      "groupdetails"
     ]
   },
   {
@@ -3079,6 +3090,146 @@
     "size": 88505,
     "pages": [
       "chat"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "14b0465ae5e9af6da2a5360328273186",
+    "url": "https://js.rbxcdn.com/14b0465ae5e9af6da2a5360328273186.js.gzip",
+    "sha256": "5ab7c9a4666f1bc969feb0c790785d3ee30e1a349bd2871f41899d644fde63b1",
+    "size": 13510,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "b49d3f926fce76eee2051aa381ca945c",
+    "url": "https://js.rbxcdn.com/b49d3f926fce76eee2051aa381ca945c.js.gzip",
+    "sha256": "afd085d0fc5741a49539d4c9db4d547670fad11270c4e4fa0644515ff3744284",
+    "size": 333647,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "4ad460973d56d109a2980bea72969f5c",
+    "url": "https://js.rbxcdn.com/4ad460973d56d109a2980bea72969f5c.js.gzip",
+    "sha256": "62bf59b5dc93c91e3617f863a8b6029b18333ca6fc0b8c3cf99d66d2d1dce802",
+    "size": 301763,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "46dbb4245ad98a4f3873e89bb771028e",
+    "url": "https://js.rbxcdn.com/46dbb4245ad98a4f3873e89bb771028e.js.gzip",
+    "sha256": "7a2657b0db8c81f7f085180eca66f7be57cebb37e1b97fd8e40544057fd0bbb5",
+    "size": 63050,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "77903a1b798ad9203a186042308ab19adcdf776e20bef5687721fd6f63891d83",
+    "url": "https://js.rbxcdn.com/77903a1b798ad9203a186042308ab19adcdf776e20bef5687721fd6f63891d83.js",
+    "sha256": "7699ec83fa3f6f0bf3de6c6508cfaee4e338250d03470bdea7528248c3f895f4",
+    "size": 5983,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "e4757f8a515c91e5570b049fa12ffbea59ea4f36393b5940878e02685199f2f5",
+    "url": "https://js.rbxcdn.com/e4757f8a515c91e5570b049fa12ffbea59ea4f36393b5940878e02685199f2f5.js",
+    "sha256": "45ca1b79f448c3ee794ee5e6256ee3c4afbf2c62fcd1126f097e9b48eda2ed1a",
+    "size": 13118,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "23c8927bc792642142feeb71d9c5f5f422ecd2b135fbf005073c0db1ff490d9b",
+    "url": "https://js.rbxcdn.com/23c8927bc792642142feeb71d9c5f5f422ecd2b135fbf005073c0db1ff490d9b.js",
+    "sha256": "61b954fd36517f3d413770dc0e3bcb91be11052ff9acbd5d732456063502d0f5",
+    "size": 9201,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "js",
+    "name": "857bae8b89f3e43daf8872ce0efb57d897b116602f465ea780259eaa4d1f871a",
+    "url": "https://js.rbxcdn.com/857bae8b89f3e43daf8872ce0efb57d897b116602f465ea780259eaa4d1f871a.js",
+    "sha256": "43ce06d5a8e2e3efc611a55fa20bc23e95264de48905fcdaf6023f210b9906fa",
+    "size": 105180,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "leanbase___a0e05528852dfe039c080df94b81da87_m.css",
+    "url": "https://static.rbxcdn.com/css/leanbase___a0e05528852dfe039c080df94b81da87_m.css/fetch",
+    "sha256": "085f5cefe54b7376411214a87ae98f30ea360b2202e4fee5df8091c3c36d3634",
+    "size": 474317,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "page___0c2a246db0d589586c14ece26089472a_m.css",
+    "url": "https://static.rbxcdn.com/css/page___0c2a246db0d589586c14ece26089472a_m.css/fetch",
+    "sha256": "25fd8985fda9b9d856acd3d469fad264ce2c4b3207297ea4e0edaa38137ef5cb",
+    "size": 3251,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "2b64dfca634383afc2b544ea2c2a4936cc3a063fa14a2467fe62c62bbd29b6d0.css",
+    "url": "https://static.rbxcdn.com/css/2b64dfca634383afc2b544ea2c2a4936cc3a063fa14a2467fe62c62bbd29b6d0.css/fetch",
+    "sha256": "1e020b8a073b0aff3427adcd3c60afd259de19b13888ee2c0bd2c4305343e965",
+    "size": 4996,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "d802dfd15776e71aa0fe8a47d133f7820dbb27eb394fe79a21e5be07aee85ce7.css",
+    "url": "https://static.rbxcdn.com/css/d802dfd15776e71aa0fe8a47d133f7820dbb27eb394fe79a21e5be07aee85ce7.css/fetch",
+    "sha256": "16892c39b0276f202abbe1980aa8407a8c829fc398427e410c350e131eb7c2b4",
+    "size": 370,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "9602a8b35eb5ce7f03dbc4a8e15bfda3e5bd01ab98d9102488b87ce64e82f926.css",
+    "url": "https://static.rbxcdn.com/css/9602a8b35eb5ce7f03dbc4a8e15bfda3e5bd01ab98d9102488b87ce64e82f926.css/fetch",
+    "sha256": "ea507682891d9d009e7c5f3a7c7f86f61f55be1cacf4a9d5d7566349b3cc2a0c",
+    "size": 1680,
+    "pages": [
+      "groupdetails"
+    ]
+  },
+  {
+    "kind": "css",
+    "name": "77edc15614b6c5ee577152645b4eaf987628f256788d33ecf920a802240194b1.css",
+    "url": "https://static.rbxcdn.com/css/77edc15614b6c5ee577152645b4eaf987628f256788d33ecf920a802240194b1.css/fetch",
+    "sha256": "5367c456651ccc321eb1dfe3502907ee8cca0e5b1760f29ace943562fc08db1f",
+    "size": 45686,
+    "pages": [
+      "groupdetails"
     ]
   }
 ]

@@ -278,5 +278,13 @@
     "source": "https://archive.miikart.co/2017/2017.html_Files/JuneAccountSettings-a92111fac9056835.html",
     "sha256": "2d4d4471b06f0ea6a3120babad491f0a7ca91f236c7af5e7b703f67fc857b5c4",
     "size": 78290
+  },
+  {
+    "id": "groupdetails",
+    "pageName": "GroupDetails",
+    "captured": "2019-02-16",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2019-09/segments/1550247479967.16/warc/CC-MAIN-20190216065107-20190216091107-00421.warc.gz#968016677+15988",
+    "sha256": "36b5fa6dec6af90e2e487e4227f1b3f6f4e5c4c92bf2d9f1646ae638b912c809",
+    "size": 66002
   }
 ]

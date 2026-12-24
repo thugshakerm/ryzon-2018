@@ -1,13 +1,12 @@
 import { developContent } from './develop-page.mjs';
-import { groupContent } from './group-page.mjs';
 import { productContent } from './product-page.mjs';
 import { badgesContent, documentContent, errorContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
 const AD_BLOCK = /<div (?:class="?[\w -]*"? )?id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right)|GamePageAdDiv)"?[ >]/;
 const RECAPTCHA = /<script\b[^>]*recaptcha[^>]*>\s*<\/script>/g;
-const BUNDLE = /<script\b[^>]*src=["']?https:\/\/js\.rbxcdn\.com\/([0-9a-f]{32})\.js(\.gzip)?["']?[^>]*>\s*<\/script>/g;
-const PAGE_CSS = /https:\/\/static\.rbxcdn\.com\/css\/(?:page|MainCSS)___[0-9a-f]{32}_m\.css\/fetch/g;
+const BUNDLE = /<script\b[^>]*src=["']?https:\/\/js\.rbxcdn\.com\/([0-9a-f]{64}|[0-9a-f]{32})\.js(\.gzip)?["']?[^>]*>\s*<\/script>/g;
+const PAGE_CSS = /https:\/\/static\.rbxcdn\.com\/css\/(?:(?:page|MainCSS)___[0-9a-f]{32}_m|[0-9a-f]{64})\.css\/fetch/g;
 
 export function withoutAds(html) {
   let s = html;
@@ -152,6 +151,13 @@ function limitedContent(content, slots) {
   return s;
 }
 
+function groupDetails(content, slots, html) {
+  const urls = /Roblox\.EnvironmentUrls = (\{\s*abuseAppSite[\s\S]*?\})/.exec(html);
+  const from = content.indexOf('<div id="group-container"');
+  if (!urls || from < 0) throw new Error('pattern not found: group page');
+  return `<script>$.extend(Roblox.EnvironmentUrls, ${urls[1].replace(/\s+/g, ' ')});</script>${content.slice(from, elementEnd(content, from))}`;
+}
+
 const APP_PAGES = {
   itemgear: { content: limitedContent },
   profile: { content: profileContent },
@@ -174,7 +180,8 @@ const APP_PAGES = {
     content: (s) => replaceOnce(s.replace(/<script\b[^>]*gigya[^>]*>\s*<\/script>/, ''), /(__RequestVerificationToken" type="hidden" value=")[^"]*/, '$1', 'settings token')
       .replace('data-is-new-account-country-setting-enabled="true"', 'data-is-new-account-country-setting-enabled="false"'),
   },
-  groups: { older: true, root: '<div id="Body"', content: groupContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___97752159f1f172672c0c59de45cda89c'] },
+  groups: { older: true, root: '<div id="Body"', content: () => '', css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___97752159f1f172672c0c59de45cda89c'] },
+  groupdetails: { content: groupDetails, scripts: 5 },
   develop: { older: true, root: '<div id=Body', content: developContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___1e859b9dae24c5746abf8d028ea42a65'] },
   money: { older: true, root: '<div id="Body"', content: moneyContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___98fa5ae5259022e09d023eb90253ac78'] },
   robux2017: { older: true, content: robuxContent },
@@ -198,14 +205,14 @@ export function appPages(captures, templateBundles, angularBundles, languageStri
     const apps = all.filter((h) => !templateBundles.has(h));
     const r = contentRange(html, APP_PAGES[id].root);
     const slots = {};
-    const content = APP_PAGES[id].content(withoutAds(html.slice(r.innerStart, r.innerEnd)).replace(RECAPTCHA, ''), slots);
+    const content = APP_PAGES[id].content(withoutAds(html.slice(r.innerStart, r.innerEnd)).replace(RECAPTCHA, ''), slots, html);
     const title = /<title>([\s\S]*?)<\/title>/.exec(html)[1].trim().replace(/ - Roblox$/i, '');
     const css = (APP_PAGES[id].css?.map((name) => `https://static.rbxcdn.com/css/${name}_m.css/fetch`) ?? [...new Set(html.match(PAGE_CSS))]).map((u) => `<link rel=stylesheet href=${u}>`).join('');
     const pageName = /data-internal-page-name=["']?([A-Za-z]*)/.exec(html)[1] || (id === 'groupsearch' ? 'GroupSearch' : 'Page');
     return [id, {
       title, pageName, signedOutTemplates: !APP_PAGES[id].older || Boolean(APP_PAGES[id].signedOut), languageScript: APP_PAGES[id].older ? '' : `<script>${languageStrings.get(scripts[id].find((h) => languageStrings.has(h)))}</script>`, angularScript: APP_PAGES[id].older ? '' : tag(scripts[id].find((h) => angularBundles.has(h))), pageCss: css, pageEndpoints: '', content, ...slots,
       pageTemplates: all.filter((h) => templateBundles.has(h)).map(tag).join(''),
-      pageScripts: (APP_PAGES[id].older ? apps : apps.slice(-1)).map(tag).join(''),
+      pageScripts: (APP_PAGES[id].older ? apps : apps.slice(-(APP_PAGES[id].scripts ?? 1))).map(tag).join(''),
     }];
   }));
 }

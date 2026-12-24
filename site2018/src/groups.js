@@ -71,6 +71,7 @@ export function createGroups({ db, now, dir }) {
   const can = (id, userId, name) => Boolean(((roleOf(id, userId)?.permissions ?? VISITOR) >> NAMES.indexOf(name)) & 1);
   const memberCount = (id) => n('SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?', id);
   const outranks = (id, actor, target) => (roleOf(id, actor)?.rank ?? 0) > (roleOf(id, target)?.rank ?? OWNER);
+  const mayClear = (id, actor, target) => Boolean(roleOf(id, actor)) && can(id, actor, 'CanDeletePosts') && (!roleOf(id, target) || outranks(id, actor, target));
   const lowest = (id) => one('SELECT * FROM group_roles WHERE group_id = ? ORDER BY rank LIMIT 1', id);
   const emblemFile = (id) => path.join(dir, `${id}.png`);
 
@@ -100,6 +101,8 @@ export function createGroups({ db, now, dir }) {
     requests: (id, keyword = '') => all("SELECT u.id, u.username FROM group_requests q JOIN users u ON u.id = q.user_id WHERE q.group_id = ? AND u.username LIKE ? ESCAPE '\\' ORDER BY q.created_at LIMIT 100", id, like(keyword)),
     requested: (id, userId) => Boolean(one('SELECT 1 FROM group_requests WHERE group_id = ? AND user_id = ?', id, userId)),
     wall: (id, start, count) => ({ total: n('SELECT COUNT(*) AS n FROM group_wall WHERE group_id = ?', id), rows: all('SELECT w.id, w.body, w.created_at AS at, u.id AS userId, u.username FROM group_wall w JOIN users u ON u.id = w.user_id WHERE w.group_id = ? ORDER BY w.id DESC LIMIT ? OFFSET ?', id, count, start) }),
+    wallBefore: (id, before, count) => all('SELECT w.id, w.body, w.created_at AS at, u.id AS userId, u.username FROM group_wall w JOIN users u ON u.id = w.user_id WHERE w.group_id = ? AND (? = 0 OR w.id < ?) ORDER BY w.id DESC LIMIT ?', id, before, before, count),
+    pending: (userId) => all('SELECT g.* FROM group_requests q JOIN groups g ON g.id = q.group_id WHERE q.user_id = ? ORDER BY q.created_at', userId),
     search: (keyword, start, count) => ({
       total: n("SELECT COUNT(*) AS n FROM groups WHERE name LIKE ? ESCAPE '\\'", like(keyword)),
       rows: all("SELECT g.*, (SELECT COUNT(*) FROM group_members m WHERE m.group_id = g.id) AS members FROM groups g WHERE name LIKE ? ESCAPE '\\' ORDER BY name = ? COLLATE NOCASE DESC, members DESC, id LIMIT ? OFFSET ?", like(keyword), keyword, count, start),
@@ -162,7 +165,14 @@ export function createGroups({ db, now, dir }) {
       return true;
     },
     removePost(id, userId, postId) {
-      return can(id, userId, 'CanDeletePosts') && Boolean(run('DELETE FROM group_wall WHERE id = ? AND group_id = ?', postId, id).changes);
+      const post = one('SELECT user_id AS author FROM group_wall WHERE id = ? AND group_id = ?', postId, id);
+      if (!post || (post.author !== userId && !mayClear(id, userId, post.author))) return false;
+      return Boolean(run('DELETE FROM group_wall WHERE id = ? AND group_id = ?', postId, id).changes);
+    },
+    removePostsBy(id, actor, target) {
+      if (!mayClear(id, actor, target)) return false;
+      run('DELETE FROM group_wall WHERE group_id = ? AND user_id = ?', id, target);
+      return true;
     },
     exile(id, actor, target, wipe) {
       if (actor === target || !can(id, actor, 'CanRemoveMembers') || !outranks(id, actor, target)) return false;

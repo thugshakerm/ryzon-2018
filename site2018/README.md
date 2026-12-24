@@ -26,12 +26,13 @@ The whole setup, with the game server and the web client, is in [SETUP.md](../SE
 |---|---|---|
 | Home, Friends, Game detail | April 2018 | miikart archive, 2018 export |
 | Robux (app view) | December 2018 | miikart archive, 2018 export |
-| Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Group, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
-| Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, My Groups, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
+| Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
+| Group page (Roblox's new design, footer ©2018) with its own CSS and scripts | 16 February 2019, the earliest copy in any public archive. The crawls from November 2018 to January 2019 only have the older design | Common Crawl CC-MAIN-2019-09 |
+| Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
 
 `tools/add-captures.py` pins a new capture and the bundles it loads.
 
-These were not in any archive, so they are ours, in the style of the pages around them: Send New Message, Report Abuse, Create Group and the group Join button, Create New Place, Configure Place, and creating or configuring badges and game passes. `src/pages/nav.css` is also ours: Roblox's December 2018 stylesheet opens the left navigation only from 1688 pixels wide, and this opens it from 1145.
+These were not in any archive, so they are ours, in the style of the pages around them: Send New Message, Report Abuse, Create Group, Create New Place, Configure Place, and creating or configuring badges and game passes. `src/pages/nav.css` is also ours: Roblox's December 2018 stylesheet opens the left navigation only from 1688 pixels wide, and this opens it from 1145.
 
 - `reference/bundles.json` lists the 2018 JS and CSS bundles those pages load (all still on Roblox's CDN), each with the source files its header names.
 - `reference/libs.json` lists jQuery and jQuery Migrate from ajax.aspnetcdn.com.
@@ -81,7 +82,8 @@ The signed-out front page is ours, not Roblox's: a plain white page with a Log I
 |---|---|
 | `src/pages.js`, `realpages.js`, `collection.js` | routes and data for the captured pages |
 | `src/avatar.js`, `thumbnails.js`, `models.js` | avatar editor API, pictures and 3D models |
-| `src/groups.js`, `grouppages.js` | groups, ranks, wall, join requests |
+| `src/groups.js`, `grouppages.js` | groups, ranks, wall, join requests, Group Admin |
+| `src/groupapi.js` | Roblox's `groups`, `thumbnails` and related APIs, which the group page's own Angular app calls |
 | `src/products.js`, `productpages.js`, `productservices.js` | badges and game passes: storage, pages, in-game calls |
 | `src/creator.js` | Develop, places and uploads |
 | `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings and documents |

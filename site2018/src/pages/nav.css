@@ -12,3 +12,6 @@
   .container-main, .container-footer { padding-left: 187px; }
 }
 .content-no-ads .messages-container { float: none; margin: 0 auto; }
+@media (min-width: 1145px) and (max-width: 1360px) {
+  .container-main:has(#group-container) { padding-right: 12px; }
+}
