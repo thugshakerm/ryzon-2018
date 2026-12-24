@@ -87,43 +87,6 @@
   }
   if (live && live.getAttribute('data-busy') === '1') setTimeout(refresh, 1500);
 
-  var picking = null;
-  function boxes() {
-    return Array.from(picking.querySelectorAll('.pick input[type=checkbox]'));
-  }
-  function count() {
-    var all = boxes();
-    var on = all.filter(function (b) {
-      return b.checked;
-    }).length;
-    picking.querySelector('[data-picked]').textContent = on + ' selected';
-    picking.querySelector('[data-all]').checked = on === all.length;
-    picking.querySelector('button[type=submit]').disabled = !on;
-  }
-  function pick() {
-    picking = document.querySelector('.picking');
-    if (!picking || !picking.querySelector('[data-all]')) return;
-    picking.addEventListener('change', function (event) {
-      if (event.target.hasAttribute('data-all')) boxes().forEach(function (b) {
-        b.checked = event.target.checked;
-      });
-      count();
-    });
-    count();
-  }
-
-  var empty = document.querySelector('[data-fill]');
-  if (empty) {
-    fetch(empty.getAttribute('data-fill'), { credentials: 'same-origin' }).then(function (res) {
-      return res.json();
-    }).then(function (data) {
-      empty.innerHTML = data.html;
-      pick();
-    }).catch(function () {
-      empty.querySelector('.empty').textContent = "The search didn't work. Try again.";
-    });
-  }
-
   var tip = document.getElementById('tip');
   function show(event) {
     var bar = event.target.closest && event.target.closest('[data-tip]');

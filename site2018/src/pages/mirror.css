@@ -1,0 +1,68 @@
+.shop { color: #191919; font: 300 16px/1.4 'Source Sans Pro', Arial, sans-serif; max-width: 970px; }
+[hidden] { display: none !important; }
+a:focus-visible, button:focus-visible { outline: 2px solid #00a2ff; outline-offset: 2px; }
+.shop ul { margin: 0; padding: 0; list-style: none; }
+.search-bars { margin-bottom: 6px; }
+.mobile-menu-button { display: none; }
+.catalog-container .search-container { margin-bottom: 9px; }
+.dropdown-menu a { display: block; }
+.dropdown-menu.open { display: block; }
+.breadcrumbs { min-height: 38px; }
+.breadcrumbs .breadcrumb-container { float: left; margin-top: 9px; }
+.sort-menus { display: flex; justify-content: flex-end; gap: 6px; }
+.breadcrumbs::after { content: ''; display: table; clear: both; }
+[data-several] { width: 150px; }
+[aria-pressed=true][data-several] { border-color: #00a2ff; color: #00a2ff; }
+.item-card-container { display: block; color: inherit; }
+.item-card-container:hover { text-decoration: none; box-shadow: 0 1px 6px rgba(25, 25, 25, .3); }
+.item-card-container[aria-pressed=true] { box-shadow: 0 0 0 2px #00a2ff; }
+.item-cards-stackable .item-card { vertical-align: top; }
+.mark { position: absolute; z-index: 1; top: 5px; left: 0; max-width: 100%; }
+.here { padding: 2px 6px; overflow: hidden; border-radius: 0 3px 3px 0; background: #757575; color: #fff; font-size: 12px; font-weight: 400; line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
+.here-on { background: #017a3a; }
+.here-limited { background: #0074bd; }
+.here-bad { background: #b83b3b; }
+.catalog-container .spinner { position: static; margin: 18px auto; }
+.says { margin-top: 12px; padding: 12px; background: #fff; color: #5f6368; text-align: center; }
+.says button { margin-left: 10px; }
+.subcategory-menu a, .panel-heading { cursor: pointer; }
+.chosen { position: sticky; z-index: 3; bottom: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; clear: both; margin-top: 12px; padding: 12px; background: #fff; box-shadow: 0 1px 8px rgba(25, 25, 25, .35); }
+.chosen > span { flex: 1; }
+dialog { width: 400px; max-width: calc(100vw - 24px); max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; border: 0; background: none; color: inherit; }
+dialog::backdrop { background: rgba(0, 0, 0, .5); }
+dialog .modal-dialog { display: block; width: 100%; }
+dialog .close { float: right; padding: 0; border: 0; background: none; opacity: 1; }
+dialog h4 { max-width: calc(100% - 36px); overflow-wrap: anywhere; }
+.modal-dialog .modal-content .modal-body .modal-image-container { min-height: 0; }
+.modal-dialog .modal-content .modal-body .modal-thumb { height: 120px; margin: 0 auto 6px; }
+.modal-dialog .modal-content .modal-body .by { text-align: center; }
+.ways { padding: 9px 0 3px !important; }
+.ways .radio { margin: 0 0 6px; }
+.ways .radio label { font-weight: 400; }
+.ways label span { display: block; color: #5f6368; }
+.ways input:disabled + label { opacity: .45; }
+.boxes { display: flex; gap: 12px; }
+.boxes .form-group { flex: 1; margin: 6px 0 0; }
+.boxes .text-label { color: #5f6368; }
+.sell-note { min-height: 21px; margin-top: 6px; }
+dialog .modal-footer > * { min-width: 104px; }
+@media (min-width: 992px) { .item-cards-stackable .item-card { width: 134px; } }
+@media (max-width: 767px) {
+  .mobile-menu-button { display: block; float: right; padding: 3px; }
+  .mobile-menu-button .icon-menu-black { width: 30px; height: 30px; background-position: 0 -1590px; background-size: 60px auto; }
+  .catalog-container .search-container { display: block; float: none; clear: both; padding-top: 6px; }
+  .catalog-container .search-container .input-group .search-input { width: 100%; }
+  .catalog-container .search-container .category-options { display: none; }
+  .catalog-container .search-container .input-group .input-group-btn { width: 1%; }
+  .catalog-container .catalog-results { margin-top: 0; }
+  .breadcrumbs { display: block; padding: 0; }
+  .breadcrumbs .sort-dropdown { width: auto; flex: 1; }
+  .breadcrumbs .breadcrumb-container { float: none; margin: 0 0 6px; text-align: left; }
+  .mark { max-width: 89px; }
+  .search-options { float: none; width: 100%; padding-left: 8px; margin-bottom: 12px; }
+  .search-options .search-options-form { border: 0; }
+  .searching .search-options { display: block; }
+  .searching .catalog-results { display: none; }
+  .item-cards-stackable .item-card-container { min-height: 90px; }
+  .item-cards-stackable .item-card { margin-bottom: 6px; }
+}

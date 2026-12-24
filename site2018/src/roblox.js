@@ -6,10 +6,20 @@ const ECONOMY = 'https://economy.roblox.com';
 export const FILE_TYPES = { 1: 'Image', 3: 'Audio', 4: 'Mesh', 10: 'Model', 13: 'Decal', 24: 'Animation', 40: 'Mesh Part' };
 const BUNDLES = { 1: 'BodyParts', 2: 'AvatarAnimations' };
 const BUNDLE_NAMES = { BodyParts: 'Package', AvatarAnimations: 'Animation Package' };
-const PAGES = 4;
+const PAGES = 3;
+const FULL = 6;
+const FRESH = 10 * 60 * 1000;
+const STALE = 24 * 60 * 60 * 1000;
+const BUSY = 'Roblox is limiting how fast we can look things up. Try again in a minute.';
+const DOWN = "Roblox isn't answering right now. Try again in a minute.";
+const BY_PLAYERS = new Set(['clothing', 'shirts', 'tshirts', 'pants']);
 
 export const SEARCHES = {
   all: ['Everything', 1, 0],
+  collectibles: ['Collectibles', 1, 0],
+  clothing: ['Clothing', 3, 0],
+  body: ['Body Parts', 18, 0],
+  accessories: ['Accessories', 11, 0],
   hats: ['Hats', 11, 54],
   hair: ['Hair', 18, 20],
   faces: ['Faces', 18, 10],
@@ -27,8 +37,7 @@ export const SEARCHES = {
   packages: ['Packages', 18, 37],
   animations: ['Animation packages', 12, 38],
 };
-export const SALES = { any: 'Any', sale: 'On sale', off: 'Off sale', limited: 'Limited' };
-export const ORDERS = { 0: 'Relevance', 1: 'Most favorited', 2: 'Bestselling', 3: 'Newest', 4: 'Cheapest first', 5: 'Priciest first' };
+export const ORDERS = { 0: 'Relevance', 1: 'Most Favorited', 2: 'Bestselling', 3: 'Recently Updated', 4: 'Price (Low to High)', 5: 'Price (High to Low)' };
 
 const whole = (n) => (Number.isSafeInteger(n) && n >= 0 ? n : null);
 
@@ -49,7 +58,7 @@ function listing(d) {
   };
 }
 
-export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries = 3, patience = 8 } = {}) {
+export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries = 3, patience = 8, calm = 9000, db = null } = {}) {
   const urgent = [];
   const patient = [];
   let running = false;
@@ -69,7 +78,7 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
         last = 0;
       }
     }
-    throw new Error(last === 429 ? 'Roblox is limiting how fast we can look things up. Try again in a minute.' : "Roblox isn't answering right now. Try again in a minute.");
+    throw new Error(last === 429 ? BUSY : DOWN);
   }
 
   async function run() {
@@ -84,29 +93,102 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
     running = false;
   }
 
+  db?.exec('CREATE TABLE IF NOT EXISTS roblox_pages (url TEXT PRIMARY KEY, at INTEGER NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID');
+  const q = db && {
+    get: db.prepare('SELECT at, answer FROM roblox_pages WHERE url = ?'),
+    put: db.prepare('INSERT OR REPLACE INTO roblox_pages (url, at, answer) VALUES (?, ?, ?)'),
+    trim: db.prepare('DELETE FROM roblox_pages WHERE at < ? OR url IN (SELECT url FROM roblox_pages ORDER BY at DESC LIMIT -1 OFFSET 600)'),
+  };
+  const recent = new Map();
+  const going = new Map();
+  const kept = (url) => {
+    const row = q ? q.get.get(url) : recent.get(url);
+    return row && Date.now() - row.at < STALE ? { at: row.at, answer: q ? JSON.parse(row.answer) : row.answer } : null;
+  };
+  let touched = 0;
+
+  async function ask(url, turns) {
+    for (let attempt = 0; ; attempt++) {
+      let status = 0;
+      let reset = 0;
+      touched = Date.now();
+      try {
+        const r = await fetchImpl(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+        status = r.status;
+        if (r.ok) {
+          const answer = await r.json();
+          if (q) {
+            q.trim.run(Date.now() - STALE);
+            q.put.run(url, Date.now(), JSON.stringify(answer));
+          } else recent.set(url, { at: Date.now(), answer });
+          return answer;
+        }
+        reset = Number(r.headers?.get('retry-after') ?? r.headers?.get('x-ratelimit-reset')) || 0;
+        await r.body?.cancel();
+      } catch {
+        status = 0;
+      }
+      if (status && status !== 429 && status < 500) return null;
+      if (attempt >= turns) throw new Error(status === 429 ? BUSY : DOWN);
+      await pause(attempt < 2 ? wait * (attempt * 2 + 1) / 4 : Math.min(20000, Math.max(reset * 1000, wait * 2)));
+    }
+  }
+
+  function fetchPage(url, turns = tries) {
+    if (!going.has(url)) going.set(url, ask(url, turns).finally(() => going.delete(url)));
+    return going.get(url);
+  }
+
+  async function browse(url, signal) {
+    signal?.throwIfAborted();
+    const known = kept(url);
+    if (!known) return fetchPage(url);
+    if (Date.now() - known.at > FRESH) fetchPage(url, 0).catch(() => {});
+    return known.answer;
+  }
+
+  let warming = false;
+  async function warm(wishes) {
+    if (warming) return;
+    warming = true;
+    for (const wish of wishes) {
+      const url = address(wish).url;
+      if (kept(url)) continue;
+      do await pause(calm); while (Date.now() - touched < calm);
+      await fetchPage(url, 0).catch(() => {});
+    }
+    warming = false;
+  }
+
   const get = (url, now = true) => new Promise((done, fail) => {
     (now ? urgent : patient).push({ url, done, fail });
     run();
   });
 
-  async function search({ type = 'all', sale = 'any', order = 0, keyword = '', creator = '', min = null, max = null, old = false, cursor = '' }) {
+  function address({ type = 'all', sale = 'any', order = 0, keyword = '', creator = '', min = null, max = null, old = false, cursor = '' }) {
     const [, category, subcategory] = SEARCHES[type] ?? SEARCHES.all;
     const params = new URLSearchParams({ Category: category, Limit: 30, SortType: order });
     if (subcategory) params.set('Subcategory', subcategory);
     if (keyword) params.set('Keyword', keyword);
-    if (creator) params.set('CreatorName', creator);
+    const maker = creator || (old && !BY_PLAYERS.has(type) ? 'Roblox' : '');
+    if (maker) params.set('CreatorName', maker);
     if (min !== null) params.set('MinPrice', min);
     if (max !== null) params.set('MaxPrice', max);
     if (sale === 'limited') params.set('SalesTypeFilter', 2);
     if (sale === 'any' || sale === 'off') params.set('IncludeNotForSale', 'true');
-    const keep = { any: () => true, sale: (i) => !i.offSale && !i.limited, off: (i) => i.offSale, limited: (i) => i.limited }[sale];
+    if (cursor) params.set('Cursor', cursor);
+    return { params, url: `${CATALOG}/search/items/details?${params}` };
+  }
+
+  async function search(wish, signal) {
+    const { sale = 'any', old = false, cursor = '' } = wish;
+    const keep = { any: () => true, sale: (i) => !i.offSale, off: (i) => i.offSale, limited: (i) => i.limited }[sale];
     const items = [];
     let next = cursor;
-    for (let page = 0; page < PAGES && items.length < 15; page++) {
-      if (next) params.set('Cursor', next);
-      const answer = await get(`${CATALOG}/search/items/details?${params}`);
+    for (let page = 0; page < PAGES && items.length < FULL; page++) {
+      const answer = await browse(address({ ...wish, cursor: next }).url, signal);
       if (!answer) return { items, next: null, refused: true };
-      items.push(...(answer.data ?? []).map(listing).filter((i) => keep(i) && (!old || (i.created !== null && i.created < Date.UTC(2019, 0, 1)))));
+      items.push(...(answer.data ?? []).map(listing).filter((i) => i.usable && keep(i) && (!old || (i.created !== null && i.created < Date.UTC(2019, 0, 1)))));
       next = answer.nextPageCursor ?? null;
       if (!next) break;
     }
@@ -150,5 +232,5 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
     return found;
   }
 
-  return { search, item: (kind, id, now) => (kind === 'bundle' ? bundle(id, now) : asset(id, now)) };
+  return { search, warm, item: (kind, id, now) => (kind === 'bundle' ? bundle(id, now) : asset(id, now)) };
 }

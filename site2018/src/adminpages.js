@@ -87,7 +87,7 @@ export function createAdminPages({ copier, roblox, feed, review, gameDir, db, no
   const logRows = (list) => list.map((l) => [when(l.created_at), person(l.staff_id, l.username) || 'Console', e(l.action), e(l.target), e(l.detail)]);
   const LOG = ['Date', 'Staff', 'Action', 'Target', 'Details'];
 
-  const copyAdmin = createCopyAdmin({ copier, roblox, economy, www: site.origin('www'), log: (...entry) => staff.log(...entry), ui: { table, field, text, select, small, action, pager, person, when } });
+  const copyAdmin = createCopyAdmin({ version, cdn: site.cdnOrigin('static'), market, copier, roblox, economy, www: site.origin('www'), log: (...entry) => staff.log(...entry), ui: { table, field, text, select, small, action, pager, person, when } });
 
   const show = {
     '': (rank, params, me) => {
@@ -409,7 +409,14 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       return true;
     }
     if (id === 'copy/results' && rank >= 2) {
-      json(res, 200, { html: await copyAdmin.results(params) });
+      const left = new AbortController();
+      res.on('close', () => left.abort());
+      const found = await copyAdmin.results(params, left.signal);
+      if (!res.destroyed) json(res, 200, found);
+      return true;
+    }
+    if (id === 'copy/states' && rank >= 2) {
+      json(res, 200, copyAdmin.states(params));
       return true;
     }
     return section ? send(res, user, rank, id, ...show[id](rank, params, user)) : false;

@@ -152,16 +152,18 @@ npm run -s staff <username> owner
 
 ## Copying from Roblox
 
-Administrators and owners open Copy from Roblox in the admin panel. The page is ours, not a 2018 page.
+Administrators and owners open Copy from Roblox in the admin panel. It is a live mirror of Roblox's catalog, drawn with the 2018 catalog's own markup and stylesheets (`leanbase` and the catalog's `page` bundle, inside a shadow root so they don't mix with the panel's styles). The status tags, the Made In filter, Select Several and the box that opens on a click are ours.
 
-- Search Roblox looks through Roblox's public catalog by name, type, creator, price and sale state. Paste IDs or links takes item, package and file IDs.
-- An item keeps its Roblox ID, name, description, picture, price and limited state, or gets the sale type, price and stock chosen on the page. Its model, meshes and textures are downloaded with it.
-- Images, sounds, meshes, decals, models and animations are saved as files only, so games can use them under the same ID.
-- The queue copies one item at a time in the background and goes on after a restart. A copy that fails says why and can be tried again.
-- Copied items can be renamed, repriced, made limited or removed.
-- Roblox doesn't give out every file without an account, and items made for newer clients can't be shown in 2018. Those fail with that reason.
+- Click an item, choose On Sale, Offsale, Limited or Limited U, set the price and the quantity, and add it. Select Several does the same for many items at once.
+- A tag on each card shows how the item is sold here. Clicking it again changes that, for items that came with the site too. A limited stays limited, but it can be taken off sale and its price and quantity can change.
+- An empty price uses Roblox's. An empty quantity is a hundredth of Roblox's stock.
+- Only kinds of items that existed in 2018 are listed. An item whose 3D file is in a newer format is refused, and its box says why.
+- Paste IDs or links takes a list, Queue shows what is being added, and On Ryzon lists every copied item with its details.
+- Images, sounds, meshes, decals, models and animations can be pasted too. They are saved as files, so games can use them under the same ID.
+- The queue adds one item at a time and goes on after a restart. Roblox doesn't give out every file without an account, and those items fail with that reason.
+- Roblox allows about 12 searches a minute. Pages are kept for a day in the `roblox_pages` table and refreshed in the background, and the categories load quietly once the page is open.
 
-The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue) and `src/admincopy.js` (the pages).
+The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue), `src/admincopy.js` (the pages) and `src/pages/mirror.js` and `mirror.css` (the catalog in the browser).
 
 ## Pending assets
 

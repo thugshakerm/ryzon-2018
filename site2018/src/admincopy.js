@@ -1,14 +1,25 @@
 import { card, head, icon, pill } from './adminview.js';
 import { MODE_NAMES, parseItems } from './copier.js';
-import { ORDERS, SALES, SEARCHES } from './roblox.js';
+import { ORDERS, SEARCHES } from './roblox.js';
 import { escapeHtml as e } from './templates.js';
 
 const PAGE = 24;
 const JOBS = 50;
-const VIEWS = { search: 'Search Roblox', paste: 'Paste IDs or links', queue: 'Queue', copied: 'Copied items' };
+const VIEWS = { catalog: 'Catalog', paste: 'Paste IDs or links', queue: 'Queue', copied: 'On Ryzon' };
 const STATES = { '': 'All', sale: 'On sale', off: 'Off sale', limited: 'Limited', file: 'Files' };
 const JOB = { waiting: ['Waiting', ''], working: ['Copying', 'staff'], done: ['Copied', 'good'], failed: ['Failed', 'bad'] };
-const STANDING = { copied: ['Copied', 'good'], saved: ['Saved', 'good'], site: ['On the site', 'staff'] };
+const CATALOG_CSS = ['leanbase___49aad29dafc0d6c6966d24e041dc3b82_m.css', 'page___3f02a7d67e55f0304f767c0ea9eb36ef_m.css'];
+const MENU = [
+  ['all', 'View All Items', []],
+  ['collectibles', 'Collectibles', []],
+  ['clothing', 'Clothing', [['shirts', 'Shirts'], ['tshirts', 'T-Shirts'], ['pants', 'Pants']]],
+  ['body', 'Body Parts', [['heads', 'Heads'], ['faces', 'Faces'], ['packages', 'Packages']]],
+  ['gear', 'Gear', []],
+  ['accessories', 'Accessories', [['hats', 'Hats'], ['hair', 'Hair'], ['face', 'Face'], ['neck', 'Neck'], ['shoulder', 'Shoulder'], ['front', 'Front'], ['back', 'Back'], ['waist', 'Waist']]],
+  ['animations', 'Avatar Animations', []],
+];
+const short = (n) => (n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : n.toLocaleString('en-US'));
+const ITEM = /^(asset|bundle)-(\d{1,16})$/;
 
 const whole = (value) => (/^\d{1,12}$/.test(String(value ?? '').trim().replace(/,/g, '')) ? Number(String(value).trim().replace(/,/g, '')) : null);
 const many = (n, one, more = `${one}s`) => `${n.toLocaleString('en-US')} ${n === 1 ? one : more}`;
@@ -22,7 +33,7 @@ function cost(item) {
   return item.price ? robux(item.price) : 'Free';
 }
 
-export function createCopyAdmin({ copier, roblox, economy, www, log, ui }) {
+export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui, version = '', cdn = '' }) {
   const { table, field, text, select, small, action, pager, person, when } = ui;
   const picture = (kind, id, size = 150) => `${www}/${kind === 'bundle' ? 'bundle-thumbnail/image?bundleId' : 'asset-thumbnail/image?assetId'}=${id}&width=${size}&height=${size}&format=png`;
   const page = (kind, id) => `${www}/${kind === 'bundle' ? 'bundles' : 'catalog'}/${id}/item`;
@@ -55,51 +66,99 @@ export function createCopyAdmin({ copier, roblox, economy, www, log, ui }) {
     return { busy, html: `<div class=queue-head><b>${line || 'The queue is empty'}</b><div>${buttons}</div></div>${bar}${jobsTable()}` };
   }
 
-  const standing = (i) => {
-    const has = copier.standing(i.kind, i.id);
-    if (has) return pill(...STANDING[has]);
-    return i.usable ? '' : pill('Not in 2018', 'warn');
-  };
+  const HERE = { waiting: 'Waiting', working: 'Adding' };
 
-  function result(i) {
-    const state = standing(i);
-    const pick = state ? '' : `<input type=checkbox name="item-${i.kind}-${i.id}" value="${e(i.name)}" aria-label="Choose ${e(i.name)}">`;
-    const body = `<span class=shot><img alt="" loading=lazy src="${e(picture(i.kind, i.id))}">${pick}</span><span class=about><b>${e(i.name)}</b><small>${e(i.typeName)} by ${e(i.creator || 'Unknown')}</small><small>${i.created ? new Date(i.created).getUTCFullYear() : ''}</small><span class=cost>${cost(i)}</span>${state}</span>`;
-    return state ? `<li class="pick had">${body}</li>` : `<li class=pick><label>${body}</label></li>`;
+  function here(kind, id) {
+    const has = copier.standing(kind, id);
+    const limited = has === 'copied' || has === 'site' ? kind === 'asset' && economy.item(id) : null;
+    if (limited) return { state: has, mode: limited.unique ? 'limitedu' : 'limited', live: limited.onSale, price: limited.price, stock: limited.stock, sold: limited.sold };
+    const item = has === 'copied' || has === 'site' ? market.find(kind, id) : null;
+    if (item) return { state: has, mode: item.offSale ? 'off' : 'sale', price: item.offSale ? null : item.price };
+    if (has) return { state: has };
+    const job = copier.job(kind, id);
+    return job && job.state !== 'done' ? { state: job.state, note: job.note } : { state: '' };
+  }
+
+  function mark(h) {
+    if (h.state === 'failed') return ['Not added', 'bad'];
+    if (HERE[h.state]) return [`${HERE[h.state]}…`, 'busy'];
+    if (h.state === 'saved') return ['File saved', 'on'];
+    if (!h.state) return ['', ''];
+    if (h.mode === 'off') return ['Off sale here', 'off'];
+    if (h.mode === 'sale') return [h.price ? `${short(h.price)} here` : 'Free here', 'on'];
+    return [`${MODE_NAMES[h.mode]}: ${h.live ? `${short(h.stock - h.sold)} left` : h.sold >= h.stock ? 'sold out' : 'off sale'}`, 'limited'];
+  }
+
+  function status(h) {
+    const [label, tone] = mark(h);
+    return label ? `<div class="here here-${tone}">${e(label)}</div>` : '';
+  }
+
+  function amount(i) {
+    if (i.limited && !i.lowest) return '<span class=text-label>No Resellers</span>';
+    if (!i.limited && i.offSale) return '<span class=text-label>Offsale</span>';
+    const n = i.limited ? i.lowest : i.price;
+    return n ? `<span class="icon icon-robux"></span> <span class=text-robux>${n.toLocaleString('en-US')}</span>` : '<span class="text-label text-robux">Free</span>';
+  }
+
+  function tile(i) {
+    const h = here(i.kind, i.id);
+    const facts = { kind: i.kind, id: i.id, name: i.name, creator: i.creator, type: i.typeName, limited: i.limited, offSale: i.offSale, price: i.limited ? null : i.price, here: h };
+    const label = i.limited ? ` <span class=icon-${i.limited === 'limitedu' ? 'limited-unique' : 'limited'}-label></span>` : '';
+    return `<li class="list-item item-card"><a href="${e(page(i.kind, i.id))}" class=item-card-container data-item="${e(JSON.stringify(facts))}"><div class=mark>${status(h)}</div><div class=item-card-link><div class=item-card-thumb-container><img class=item-card-thumb alt="" loading=lazy src="${e(picture(i.kind, i.id))}">${label}</div></div><div class=item-card-caption><div class=item-card-name-link><div class="text-overflow item-card-name" title="${e(i.name)}">${e(i.name)}</div></div><div class="text-overflow item-card-price">${amount(i)}</div></div></a></li>`;
   }
 
   function wanted(params) {
     const given = (name) => (params.get(name) ?? '').trim().slice(0, 80);
-    const asked = params.has('type');
+    const robuxOf = (name) => (/^\d{1,9}$/.test(given(name)) ? Number(given(name)) : null);
+    const type = Object.hasOwn(SEARCHES, given('type')) ? given('type') : 'all';
     return {
-      asked,
-      keyword: given('q'), creator: given('creator'), min: whole(given('min')), max: whole(given('max')), cursor: (params.get('cursor') ?? '').slice(0, 2000),
-      type: Object.hasOwn(SEARCHES, given('type')) ? given('type') : 'all', sale: Object.hasOwn(SALES, given('sale')) ? given('sale') : 'any',
-      order: Object.hasOwn(ORDERS, given('order')) ? Number(given('order')) : 1, old: !asked || given('old') === '1',
+      keyword: given('q'), creator: '', min: robuxOf('min'), max: robuxOf('max'), cursor: (params.get('cursor') ?? '').slice(0, 2000), type,
+      sale: type === 'collectibles' ? 'limited' : given('unavailable') === 'hide' || robuxOf('min') !== null || robuxOf('max') !== null ? 'sale' : 'any',
+      order: Object.hasOwn(ORDERS, given('order')) ? Number(given('order')) : 1, old: given('old') !== '0',
     };
   }
 
-  function searchView(params) {
-    const w = wanted(params);
-    const form = `<form method=get action=/admin/copy class=search-roblox>${field('Name', text('q', w.keyword, 'placeholder="Any name"'))}${field('Type', select('type', Object.entries(SEARCHES).map(([k, v]) => [k, v[0]]), w.type))}${field('For sale', select('sale', Object.entries(SALES), w.sale))}${field('Sort by', select('order', Object.entries(ORDERS), w.order))}${field('Creator', text('creator', w.creator, 'placeholder=Anyone'))}${field('Price from', text('min', w.min ?? '', 'inputmode=numeric size=6'))}${field('to', text('max', w.max ?? '', 'inputmode=numeric size=6'))}<label class=tick><input type=checkbox name=old value=1${w.old ? ' checked' : ''}> Made before 2019</label><button type=submit class="btn blue">${icon('search', 15)}Search</button></form>`;
-    if (!w.asked) return card('', `${form}<p class=empty>Search the Roblox catalog, tick what you want and copy it here with its picture, files, price and description.</p>`);
-    return `${card('', form)}<div data-fill="${e(`/admin/copy/results?${new URLSearchParams([...params])}`)}">${card('', '<p class=empty role=status>Searching Roblox…</p>')}</div>`;
-  }
-
-  async function results(params) {
+  async function results(params, signal) {
     let found;
     try {
-      found = await roblox.search(wanted(params));
+      found = await roblox.search(wanted(params), signal);
     } catch (err) {
-      return card('', `<p class=empty role=alert>${e(err.message)}</p>`);
+      return { error: err.message };
     }
-    if (found.refused) return card('', `<p class=empty role=alert>Roblox didn't accept this search. Try fewer filters.</p>`);
-    const next = new URLSearchParams([...params]);
-    if (found.next) next.set('cursor', found.next);
-    const more = found.next ? `<div class=pages><a href="${e(`/admin/copy?${next}`)}">More results</a></div>` : '';
-    if (!found.items.length) return card('', `<p class=empty>Nothing on this page fits.${found.next ? ' There is more to look through.' : ' Try another name or fewer filters.'}</p>${more}`);
-    const open = found.items.filter((i) => i.usable && !copier.standing(i.kind, i.id)).length;
-    return `<form data-post=/admin/copy/add class="card wide picking">${open ? `<div class=bar>${terms('Copy selected', '<label class=tick><input type=checkbox data-all> Select all</label><output data-picked>0 selected</output>')}</div>` : ''}<ul class=picks>${found.items.map(result).join('')}</ul>${more}</form>`;
+    roblox.warm?.(MENU.flatMap(([id, , subs]) => [id, ...subs.map(([sub]) => sub)]).map((type) => wanted(new Map([['type', type]]))));
+    if (found.refused) return { error: "Roblox didn't accept this search. Try fewer filters." };
+    return { html: found.items.map(tile).join(''), count: found.items.length, next: found.next };
+  }
+
+  function states(params) {
+    const out = {};
+    for (const word of String(params.get('items') ?? '').split(',').slice(0, 200)) {
+      const m = ITEM.exec(word);
+      if (!m) continue;
+      const h = here(m[1], Number(m[2]));
+      out[word] = { here: h, html: status(h) };
+    }
+    return out;
+  }
+
+  function catalogView(params) {
+    const w = wanted(params);
+    const open = MENU.find(([id, , subs]) => id === w.type || subs.some(([sub]) => sub === w.type))?.[0];
+    const menu = MENU.map(([id, label, subs]) => `<li class="panel panel-default"><a href="#" class="small text menu-link panel-heading${id === w.type ? ' active' : ''}" data-type=${id}><span>${label}</span>${subs.length ? ` <span class="toggle-submenu icon-${id === open ? 'minus' : 'plus'}"></span>` : ''}</a>${subs.length ? `<div class="panel-collapse collapse${id === open ? ' in' : ''}"><ul class=subcategory-menu>${subs.map(([sub, name]) => `<li class=top-border><a href="#" class="small text menu-link${sub === w.type ? ' active' : ''}" data-type=${sub}>${name}</a></li>`).join('')}</ul></div>` : ''}</li>`).join('');
+    const radio = (name, value, label, on) => `<li class="radio top-border"><input type=radio name=${name} id=${name}-${value} value=${value}${on ? ' checked' : ''}> <label for=${name}-${value}>${label}</label></li>`;
+    const drop = (name, chosen, options, wide = '') => `<button type=button class="input-dropdown-btn${wide}" data-drop=${name} aria-haspopup=true aria-expanded=false><span class=rbx-selection-label>${chosen}</span> <span class=icon-down-16x16></span></button><ul class=dropdown-menu role=menu data-menu=${name}>${options.map(([v, label]) => `<li><a href="#" role=menuitem data-value=${v}>${label}</a></li>`).join('')}</ul>`;
+    const free = w.min === 0 && w.max === 0;
+    const ranged = !free && (w.min !== null || w.max !== null);
+    const price = (name, hint, n) => `<input class="form-control input-field input-number price-input" type=number min=0 name=${name} placeholder=${hint} aria-label="${hint} price" value="${ranged ? n ?? '' : ''}">`;
+    const ways = [['sale', 'On Sale', 'Anyone can buy it.'], ['off', 'Offsale', 'It is in the catalog, but nobody can buy it.'], ['limited', 'Limited', 'A set number of copies. Players can resell them.'], ['limitedu', 'Limited U', 'Like Limited, and each copy has a serial number.']]
+      .map(([v, label, about]) => `<li class="radio way"><input type=radio name=mode id=mode-${v} value=${v}> <label for=mode-${v}>${label}<span class="small text-secondary">${about}</span></label></li>`).join('');
+    const box = (name, label) => `<div class="form-group" data-box=${name}><label class=text-label for=sell-${name}>${label}</label><input type=text class="form-control input-field" id=sell-${name} name=${name} inputmode=numeric autocomplete=off></div>`;
+    const modal = `<dialog aria-labelledby=sell-name><form class=modal-dialog novalidate><div class=modal-content><div class=modal-header><button type=button class=close aria-label=Close><span class=icon-close></span></button><div class=modal-title><h4 id=sell-name></h4></div></div><div class=modal-body><div class=modal-image-container><img class=modal-thumb alt=""></div><p class="text-secondary by"></p><ul class=ways>${ways}</ul><div class=boxes>${box('price', 'Price in Robux')}${box('stock', 'Quantity')}</div><p class="small text-secondary sell-note"></p><p class=text-error role=alert hidden></p></div><div class=modal-footer><button type=submit class="btn-primary-md">Add to Ryzon</button> <a class="btn-control-md view" hidden>Item Page</a> <button type=button class="btn-control-md" data-remove hidden>Remove</button></div></div></form></dialog>`;
+    const css = [...CATALOG_CSS.map((f) => `${cdn}/css/${f}/fetch`), `/pages/mirror.css?v=${version}`].map((f) => `<link rel=stylesheet href="${e(f)}">`).join('');
+    const search = `<div class=input-group><input class="form-control input-field search-input" name=q placeholder=Search aria-label="Search Roblox" maxlength=50 value="${e(w.keyword)}"><div class=input-group-btn>${drop('type', MENU.find(([id]) => id === open)[1].replace('View All Items', 'All Categories'), MENU.map(([id, label]) => [id, label.replace('View All Items', 'All Categories')]), ' category-options')}<button class=input-addon-btn type=submit aria-label=Search><span class=icon-search></span></button></div></div>`;
+    const filters = `<h3 class="search-options-header filters-header">Filters</h3><div class="border-bottom filters-section"><div class=filter-label>Price</div><ul>${radio('price', 'any', 'Any Price', !free && !ranged)}<li class="radio top-border"><input type=radio name=price id=price-range value=range aria-label="Price range"${ranged ? ' checked' : ''}> <label for=price-range class=has-input>${price('min', 'Min', w.min)} ${price('max', 'Max', w.max)} <button type=button class="btn-secondary-xs btn-update-filter" data-go>Go</button></label></li>${radio('price', 'free', 'Free', free)}</ul><div class=filter-label>Unavailable Items</div><ul>${radio('unavailable', 'hide', 'Hide', params.get('unavailable') === 'hide')}${radio('unavailable', 'show', 'Show', params.get('unavailable') !== 'hide')}</ul><div class=filter-label>Made In</div><ul>${radio('old', '1', '2018 or Earlier', w.old)}${radio('old', '0', 'Any Year', !w.old)}</ul></div>`;
+    return `<div id=mirror data-type=${w.type} data-order=${w.order}><template shadowrootmode=open>${css}<div class="shop catalog-container"><div class="clearfix catalog-content c-version"><form class="clearfix search-bars" role=search><button type=button class="btn-generic-menu-black-sm mobile-menu-button" aria-label="Categories and filters"><span class=icon-menu-black></span></button><h1 class=heading>Catalog</h1><div class=search-container>${search}</div></form><div class=catalog-results><div class=breadcrumbs><ul class=breadcrumb-container></ul><div class=sort-menus><button type=button class=btn-control-md data-several aria-pressed=false>Select Several</button> <div class="input-group-btn sort-dropdown">${drop('order', ORDERS[w.order], Object.entries(ORDERS))}</div></div></div><div class=results-container><ul class="hlist item-cards-stackable" aria-label="Roblox catalog"></ul><div class="section-content-off says" role=status hidden></div><div class="spinner spinner-sm"></div></div></div><div class=search-options><div class="border-right search-options-form"><div class="border-bottom category-section"><h3 class=search-options-header>Category</h3><ul class=panel-group>${menu}</ul></div>${filters}</div></div></div><div class="section-content chosen" hidden><span class=font-bold role=status></span> <button type=button class=btn-control-md data-none>Clear</button> <button type=button class=btn-primary-md data-sell>Choose How to Sell</button></div>${modal}</div></template></div><script src=/pages/mirror.js?v=${version} defer></script>`;
   }
 
   const pasteView = () => card('', `<form data-post=/admin/copy/paste>${field('Roblox IDs or links, separated by spaces, commas or new lines', '<textarea name=ids rows=8 required placeholder="1365767&#10;https://www.roblox.com/catalog/48545806/Dominus-Frigidus&#10;https://www.roblox.com/bundles/192/Korblox-Deathspeaker"></textarea>')}${terms('Copy them')}</form><p class=note>Hats, gear, clothes, faces and packages go into the catalog. Images, sounds, meshes, decals, models and animations are saved with their files, so games here can use them under the same ID.</p>`);
@@ -126,14 +185,14 @@ export function createCopyAdmin({ copier, roblox, economy, www, log, ui }) {
   }
 
   function show(rank, params) {
-    const view = Object.hasOwn(VIEWS, params.get('view') ?? '') ? params.get('view') : 'search';
+    const view = Object.hasOwn(VIEWS, params.get('view') ?? '') ? params.get('view') : 'catalog';
     const c = copier.counts();
     const left = c.waiting + c.working;
-    const tabs = Object.entries(VIEWS).map(([id, label]) => `<a href="/admin/copy${id === 'search' ? '' : `?view=${id}`}"${id === view ? ' aria-current=page' : ''}>${label}${id === 'queue' && left ? ` <span>(${left})</span>` : ''}</a>`).join('');
+    const tabs = Object.entries(VIEWS).map(([id, label]) => `<a href="/admin/copy${id === 'catalog' ? '' : `?view=${id}`}"${id === view ? ' aria-current=page' : ''}>${label}${id === 'queue' && left ? ` <span>(${left})</span>` : ''}</a>`).join('');
     const now = view === 'queue' ? progress() : null;
     const [skipped, unknown] = ['skipped', 'unknown'].map((n) => whole(params.get(n)) ?? 0);
     const aside = [skipped ? `${many(skipped, 'item')} left out, already on the site or in the queue.` : '', unknown ? `${many(unknown, 'word')} left out, not a Roblox ID or link.` : ''].filter(Boolean).join(' ');
-    const body = view === 'paste' ? pasteView() : view === 'copied' ? copiedView(params) : view === 'queue' ? card('', `${aside ? `<p class=note role=status>${aside}</p>` : ''}<div data-live=/admin/copy/progress data-busy=${now.busy ? 1 : 0}>${now.html}</div>`, 'wide') : searchView(params);
+    const body = view === 'paste' ? pasteView() : view === 'copied' ? copiedView(params) : view === 'queue' ? card('', `${aside ? `<p class=note role=status>${aside}</p>` : ''}<div data-live=/admin/copy/progress data-busy=${now.busy ? 1 : 0}>${now.html}</div>`, 'wide') : catalogView(params);
     return ['Copy from Roblox', `${head('Copy from Roblox', 'Bring items over with their pictures, files, prices and limited status')}<div class="tabs switch">${tabs}</div>${body}`];
   }
 
@@ -160,16 +219,69 @@ export function createCopyAdmin({ copier, roblox, economy, www, log, ui }) {
     return ok(`${many(done.queued, 'item')} added to the queue.`, `${QUEUE}${done.skipped ? `&skipped=${done.skipped}` : ''}${unknown.length ? `&unknown=${unknown.length}` : ''}`);
   }
 
+  const priced = (n) => (n ? `R$${n.toLocaleString('en-US')}` : 'Free');
+
+  function change(kind, id, mode, { price, stock }, me) {
+    const h = here(kind, id);
+    const limited = mode.startsWith('limited');
+    if (h.mode?.startsWith('limited')) {
+      const item = economy.item(id);
+      if (mode === 'sale' || (limited && mode !== h.mode)) return no(`${item.name} is already ${MODE_NAMES[h.mode]}, and that can't be undone.`);
+      if (limited && (price === 0 || stock === 0)) return no('A limited needs a price and a quantity above 0.');
+      if (limited && stock !== null && stock <= item.sold) return no(`${many(item.sold, 'copy', 'copies')} already sold, so the quantity has to be higher.`);
+      economy.configure(id, limited ? { price: price ?? undefined, stock: stock ?? undefined, onSale: true } : { onSale: false });
+      const now = economy.item(id);
+      log(me.id, 'Changed limited', `${item.name} (${id})`, limited ? `R$${now.price}, ${now.stock} copies, on sale` : 'Off sale');
+      return ok('Saved.');
+    }
+    if (limited && kind === 'bundle') return no("Packages can't be limited.");
+    if (limited && (!(price ?? h.price) || !stock)) return no('A limited needs a price and a quantity above 0.');
+    const row = copier.adopt(kind, id, me.id);
+    if (!limited) {
+      const next = mode === 'off' ? null : price ?? row.price ?? row.source.price;
+      if (mode === 'sale' && next === null) return no(`${row.name} needs a price.`);
+      copier.edit(kind, id, { name: row.name, description: row.description, price: next });
+      log(me.id, 'Edited copied item', `${row.name} (${id})`, next === null ? 'Off sale' : priced(next));
+      return ok('Saved.');
+    }
+    const cost = price ?? row.price;
+    const made = copier.makeLimited(id, { unique: mode === 'limitedu', price: cost, stock });
+    if (made.error) return no(made.error);
+    log(me.id, 'Made limited', `${row.name} (${id})`, `${stock.toLocaleString('en-US')} copies for ${priced(cost)}`);
+    return ok('Saved.');
+  }
+
+  function set(f, me) {
+    const mode = f.get('mode');
+    if (!Object.hasOwn(MODE_NAMES, mode) || mode === 'same') return no('Choose how to sell it.');
+    const n = numbers(f, ['price', 'stock']);
+    if (!n) return no('Prices and quantities have to be whole numbers.');
+    const items = String(f.get('items') ?? '').split(',').map((word) => ITEM.exec(word)).filter(Boolean).map((m) => ({ kind: m[1], id: Number(m[2]) }));
+    if (!items.length) return no('Choose at least one item.');
+    if (mode.startsWith('limited') && (n.price === 0 || n.stock === 0)) return no('A limited needs a price and a quantity above 0.');
+    const fresh = [];
+    const problems = [];
+    let changed = 0;
+    for (const i of items) {
+      const h = here(i.kind, i.id);
+      if (h.mode) {
+        const done = change(i.kind, i.id, mode, n, me);
+        if (done.success) changed++;
+        else problems.push(done.message);
+      } else if (h.state === '' || h.state === 'failed') fresh.push(i);
+      else problems.push(h.state === 'saved' ? 'Its file is already saved.' : 'This item is already being added.');
+    }
+    if (fresh.length) {
+      const done = copier.enqueue(fresh, { mode, ...n }, me.id);
+      if (done.error) return no(done.error);
+      changed += done.queued;
+    }
+    return changed ? ok(problems[0] ?? '') : no(problems[0]);
+  }
+
   function post(lower, f, me) {
     const to = lower.slice('/admin/copy/'.length);
-    if (to === 'add') {
-      const items = [];
-      for (const [k, name] of f) {
-        const m = /^item-(asset|bundle)-(\d{1,16})$/.exec(k);
-        if (m) items.push({ kind: m[1], id: Number(m[2]), name });
-      }
-      return enqueue(items, f, me);
-    }
+    if (to === 'set') return set(f, me);
     if (to === 'paste') {
       const { items, unknown } = parseItems(f.get('ids'));
       return enqueue(items, f, me, unknown);
@@ -203,5 +315,5 @@ export function createCopyAdmin({ copier, roblox, economy, www, log, ui }) {
     return ok(`It's limited now.${made.owners ? ` ${many(made.owners, 'owner')} got a copy.` : ''}`, `/admin/copy?view=copied&q=${row.id}`);
   }
 
-  return { show, post, progress, results };
+  return { show, post, progress, results, states };
 }

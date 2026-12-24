@@ -87,6 +87,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     next: db.prepare("SELECT * FROM copy_jobs WHERE state = 'waiting' ORDER BY id LIMIT 1"),
     state: db.prepare('UPDATE copy_jobs SET state = ?, name = ?, note = ?, finished_at = ? WHERE id = ?'),
     jobs: db.prepare("SELECT j.id, j.kind, j.item_id AS itemId, j.state, j.name, j.note, j.by_id AS byId, j.created_at AS created, j.finished_at AS finished, u.username AS byName FROM copy_jobs j LEFT JOIN users u ON u.id = j.by_id ORDER BY CASE j.state WHEN 'working' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END, CASE WHEN j.state = 'waiting' THEN j.id ELSE -j.id END LIMIT ? OFFSET ?"),
+    latest: db.prepare('SELECT state, note FROM copy_jobs WHERE kind = ? AND item_id = ? ORDER BY id DESC LIMIT 1'),
     counts: db.prepare('SELECT state, COUNT(*) AS n FROM copy_jobs GROUP BY state'),
     retry: db.prepare("UPDATE copy_jobs SET state = 'waiting', note = '', finished_at = NULL WHERE state = 'failed'"),
     retryOne: db.prepare("UPDATE copy_jobs SET state = 'waiting', note = '', finished_at = NULL WHERE state = 'failed' AND id = ?"),
@@ -97,14 +98,14 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
 
   function publish(row) {
     if (row.kind === 'file') return;
-    market.put({ kind: row.kind, id: row.id, name: row.name, type: row.type, description: row.description, price: row.price, offSale: row.price === null, items: row.parts.map((p) => p.id), added: row.created });
+    market.put({ kind: row.kind, id: row.id, name: row.name, type: row.type, description: row.source?.site ? row.description || undefined : row.description, price: row.price, offSale: row.price === null, items: row.parts.map((p) => p.id), added: row.created });
   }
   for (const row of q.all.all()) publish(shape({ ...row, created: row.created_at }));
 
   const find = (kind, id) => shape(q.one.get(kind, id)) ?? (kind === 'asset' ? shape(q.one.get('file', id)) : null);
   const standing = (kind, id) => {
     const copied = find(kind, id);
-    if (copied) return copied.kind === 'file' ? 'saved' : 'copied';
+    if (copied) return copied.source.site ? 'site' : copied.kind === 'file' ? 'saved' : 'copied';
     return market.find(kind, id) ? 'site' : '';
   };
 
@@ -216,6 +217,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     find, standing, counts, start,
     idle: () => working ?? Promise.resolve(),
     has: (id) => Boolean(find('asset', id)),
+    job: (kind, id) => q.latest.get(kind, id) ?? null,
     jobs: (limit, offset) => q.jobs.all(limit, offset),
     list(word, state, limit, offset) {
       const like = word ? `%${word.replace(/[\\%_]/g, '\\$&')}%` : '';
@@ -240,6 +242,14 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
       if (queued) start();
       return { queued, skipped };
     },
+    adopt(kind, id, byId) {
+      const known = find(kind, id);
+      const item = known ? null : market.find(kind, id);
+      if (!item || item.limited) return known;
+      const facts = { site: true, price: item.price, offSale: Boolean(item.offSale), limited: '', original: null, average: null, lowest: null, quantity: null, favorites: null, created: null, files: 0, bytes: 0, missing: [] };
+      q.save.run(kind, id, item.name, String(item.type), item.description ?? '', 'ROBLOX', item.offSale ? null : item.price, '', JSON.stringify((item.items ?? []).map((part) => ({ id: part }))), JSON.stringify(facts), byId, now());
+      return find(kind, id);
+    },
     edit(kind, id, { name, description, price }) {
       const row = find(kind, id);
       if (!row) return false;
@@ -252,6 +262,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     remove(kind, id) {
       const row = find(kind, id);
       if (!row) return 'This item is not here anymore.';
+      if (row.source.site) return "This item came with the site, so it can't be removed. Take it off sale instead.";
       if (row.limited && !economy.withdraw(id)) return "Players own copies of this limited, so it can't be removed. Take it off sale instead.";
       q.drop.run(row.kind, id);
       market.take(kind, id);

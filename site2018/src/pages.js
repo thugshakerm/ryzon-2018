@@ -37,7 +37,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ roblox = createRoblox(), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
+export function createPages({ db, roblox = createRoblox({ db }), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
