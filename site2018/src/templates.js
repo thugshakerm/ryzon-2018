@@ -22,14 +22,14 @@ export function render(template, values) {
   });
 }
 
-export function loadTemplates(vendorDir, rewrite) {
+export function loadTemplates(vendorDir, rewrite, backdrop = '') {
   const dir = path.join(vendorDir, 'templates');
   const read = (file) => rewrite(readFileSync(path.join(dir, file), 'utf8'));
   const page = (id) => {
     const json = JSON.parse(readFileSync(path.join(dir, 'pages', `${id}.json`), 'utf8'));
     return Object.fromEntries(Object.entries(json).map(([k, v]) => [k, typeof v === 'string' ? rewrite(v) : v]));
   };
-  const login = read('login.html');
+  const login = read('login.html').replace('</head>', () => `${backdrop}</head>`);
   const start = login.indexOf('<div class="content');
   const end = login.indexOf('<footer class="container-footer"');
   if (start < 0 || end < start) throw new Error('the login page has no content area');

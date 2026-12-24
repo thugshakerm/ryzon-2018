@@ -1,0 +1,7 @@
+html body#rbx-body { background: #f2f4f5; }
+html:root { background: none; }
+#rbx-body::before { content: ''; position: fixed; inset: 40px 0 0; z-index: -1; background: url(/pages/admin-background.svg) center / cover no-repeat; pointer-events: none; }
+#rbx-body .container-main > .content, #rbx-body .container-main { background: none; }
+@media (min-width: 1145px) {
+  #rbx-body:has(.rbx-left-col)::before { left: 175px; }
+}
