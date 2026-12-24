@@ -185,6 +185,8 @@
     item.here = state.here;
     tile.setAttribute('data-item', JSON.stringify(item));
     tile.querySelector('.mark').innerHTML = state.html;
+    if (state.here.name) tile.querySelector('.item-card-name').textContent = state.here.name;
+    if (state.here.name) tile.querySelector('.item-card-name').title = state.here.name;
   }
 
   function refresh(names) {
@@ -206,7 +208,7 @@
     if (!busy.length) return;
     timer = setTimeout(function () {
       refresh(busy).then(watch, watch);
-    }, 1200);
+    }, 250);
   }
 
   function send(url, body) {
@@ -272,7 +274,7 @@
     image.hidden = !one;
     if (one) image.src = tileOf(key(one)).querySelector('.item-card-thumb').src;
     image.parentElement.hidden = !one;
-    sell.querySelector('h4').textContent = one ? one.name : items.length + ' items';
+    sell.querySelector('h4').textContent = one ? here.name || one.name : items.length + ' items';
     sell.querySelector('.by').textContent = one ? one.type + ' by ' + (one.creator || 'Roblox') : 'They all get the same choice.';
     sell.querySelectorAll('[name=mode]').forEach(function (radio) {
       var limited = radio.value.indexOf('limited') === 0;
@@ -282,6 +284,9 @@
     var first = here.mode ? (fixed && !here.live ? 'off' : here.mode) : one ? one.limited || (one.offSale ? 'off' : 'sale') : 'sale';
     if (bundle && first.indexOf('limited') === 0) first = 'off';
     if (!locked) sell.querySelector('[name=mode][value=' + first + ']').checked = true;
+    sell.querySelector('.words').hidden = !one || locked;
+    sell.elements.name.value = one ? here.name || one.name : '';
+    sell.elements.description.value = one ? (here.name ? here.about : one.about) : '';
     sell.elements.price.value = here.mode ? (here.price === null ? '' : here.price) : one && one.price !== null && !one.limited ? one.price : '';
     sell.elements.stock.value = here.stock || '';
     submit.textContent = here.mode ? 'Save' : one ? 'Add to Ryzon' : 'Add ' + items.length + ' to Ryzon';
@@ -293,6 +298,7 @@
     settle();
     if (locked) sell.querySelector('.sell-note').textContent = here.state === 'saved' ? 'Its file is already saved.' : 'It is being added right now.';
     else if (here.state === 'failed') fail(here.note);
+    if (one && !here.mode && !locked) fetch('/admin/copy/ready?item=' + key(one), { credentials: 'same-origin' }).catch(function () {});
     dialog.showModal();
   }
 
@@ -318,6 +324,11 @@
     var body = new URLSearchParams({ items: names.join(','), mode: way });
     if (way !== 'off') body.set('price', price.value.replace(/[\s,.]/g, ''));
     if (limited) body.set('stock', stock.value.replace(/[\s,.]/g, ''));
+    if (one) {
+      if (!sell.elements.name.value.trim()) return fail('It needs a name.');
+      body.set('name', sell.elements.name.value);
+      body.set('description', sell.elements.description.value);
+    }
     submit.disabled = true;
     fail('');
     send('/admin/copy/set', body).then(function (data) {

@@ -41,6 +41,9 @@ dialog h4 { max-width: calc(100% - 36px); overflow-wrap: anywhere; }
 .ways .radio label { font-weight: 400; }
 .ways label span { display: block; color: #5f6368; }
 .ways input:disabled + label { opacity: .45; }
+.words .form-group { margin: 6px 0 0; }
+.words textarea { height: auto; min-height: 66px; padding: 6px 12px; resize: vertical; }
+.words .text-label { color: #5f6368; }
 .boxes { display: flex; gap: 12px; }
 .boxes .form-group { flex: 1; margin: 6px 0 0; }
 .boxes .text-label { color: #5f6368; }

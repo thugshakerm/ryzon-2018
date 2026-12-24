@@ -962,6 +962,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   const places = path.join(config.gameDir, 'places');
   const thumbnails = createThumbnails({
     missing: assets.failures,
+    assetFile: assets.get,
     dir: config.thumbnailDir,
     rcc: config.thumbnailRccUrl ? createRcc(config.thumbnailRccUrl, { timeoutMs: 60000 }) : null,
     avatars,
@@ -974,6 +975,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   const wardrobeIds = new Set(WARDROBE.assets.map((a) => a.id));
   const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id), approved: (id) => review.state('product', id) === 'Completed' });
   const thumbnailRoutes = createThumbnailRoutes({
+    itemOf: (kind, id) => pages.item(kind, id),
     held: (req, res, id, width, height) => review.held(req, res, products.find(id) ? 'product' : 'place', id, width, height),
     picture: (id) => products.icon(id),
     productPlace: (id) => products.find(id)?.placeId ?? 0,
@@ -998,6 +1000,9 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
     placeImage: (id) => pages.placeImage(id, 100, 100),
   });
   setInterval(() => pages.economy.settle(), 10000).unref();
+  const prepare = () => thumbnails.prepare(pages.items());
+  setTimeout(prepare, 20000).unref();
+  setInterval(prepare, 10 * 60 * 1000).unref();
   setInterval(() => games.sweep(), 5000).unref();
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 

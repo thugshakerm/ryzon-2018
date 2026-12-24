@@ -1,3 +1,4 @@
+import { hasModel } from './thumbnails.js';
 import { escapeHtml, render } from './templates.js';
 import { ASSET_TYPES, PACKAGE_BASE as BUNDLE_PRODUCT } from './avatar.js';
 import { slug } from './games.js';
@@ -170,11 +171,11 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const avatar = site.origin('avatar');
     const worn = bundle ? parts.length > 0 && parts.every((p) => wearing.has(p.id)) : wearing.has(item.id);
     const resale = item.limited && !item.onSale ? market.economy.resellers(item.id, 0, 1)[0] ?? null : null;
-    const content = render(t.content, {
+    const content = render(hasModel(item) ? t.content : t.content.replace(/<button class="enable-three-dee[^>]*><\/button>/, ''), {
       itemId: item.id, itemName: item.name, assetType: bundle ? 'Bundle' : item.typeName, assetTypeId: item.type, productId: productId(item), price: resale ? resale.price : item.price ?? 0,
       creatorName: resale ? resale.owner : 'RYZON', creatorId: resale ? resale.userId : 1, creatorUrl: profileUrl(1), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
       wearUrl: `${avatar}/v1/avatar/${bundle ? 'bundles' : 'assets'}/${item.id}/wear`, removeUrl: `${avatar}/v1/avatar/assets/${item.id}/remove`,
-      itemUrl: link(item), itemImage: picture(item, 420), thumbnailUrl: picture(item, 420), threeDeeUrl: '', menuShown: ' menu-shown', menu: itemMenu(user, item, copies, owned, worn),
+      itemUrl: link(item), itemImage: picture(item, 420), thumbnailUrl: picture(item, 420), threeDeeUrl: hasModel(item) ? `${www}/${item.kind}-thumbnail-3d/json?${item.kind}Id=${item.id}` : '', menuShown: ' menu-shown', menu: itemMenu(user, item, copies, owned, worn),
       equipped: worn ? ' equipped' : '', isUnique: bool(item.unique), bestAssetId: resale?.id ?? '', membership: market.economy.membershipOf(user.id),
       restriction: item.unique ? 'Serialized limited release, resellable.' : 'Discontinued item, resellable.', restrictionTag: item.unique ? 'limited-unique' : 'limited',
       priceBox: priceBox(item, item.limited ? copies : owned, resale, resale?.userId === user.id), itemDescription: item.description ?? '', typeName: typeLabel(item), favorites: total, favoritesText: short(total),

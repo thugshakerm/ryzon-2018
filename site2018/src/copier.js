@@ -9,7 +9,7 @@ const OTHERS = { 5: 'script', 9: 'place', 21: 'badge', 34: 'game pass', 38: 'plu
 const MAX_PRICE = 999999999;
 const MAX_STOCK = 1000000;
 const MAX_WAITING = 2000;
-const SHOTS = [110, 150, 250, 420];
+const WORKERS = 4;
 const LINK = /rbxassetid:\/\/(\d{1,16})|\/asset\/?\?(?:[^"'<>\s]*&(?:amp;)?)?id=(\d{1,16})/gi;
 
 export function parseItems(text) {
@@ -159,8 +159,12 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     if (used(id) && kind === 'asset') throw new Error(`This ID already belongs to ${used(id)} on this site.`);
     if (standing(kind, id) === 'site') throw new Error('This item is already on the site.');
     if (standing(kind, id)) throw new Error('This item was already copied.');
-    const source = await roblox.item(kind, id, false);
+    const seen = roblox.known?.(kind, id);
+    const unpriced = seen?.limited && options.price == null && options.mode !== 'off';
+    const source = seen && !unpriced && options.mode !== 'same' ? { ...seen } : await roblox.item(kind, id, true);
     if (!source) throw new Error('Roblox has no item with this ID.');
+    if (options.name) source.name = options.name;
+    if (typeof options.description === 'string') source.description = options.description;
     heard(source.name);
     const plain = kind === 'asset' && Object.hasOwn(FILE_TYPES, source.type);
     if (!plain && !wearable(kind, source.type)) throw new Error(OTHERS[source.type] ? `This is a ${OTHERS[source.type]}. Only catalog items and files can be copied.` : "This kind of item didn't exist in 2018, so the client can't show it.");
@@ -174,7 +178,6 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     } else saved = await save([id], true);
     if (!plain) {
       if (kind === 'asset') info.put('asset', id, { id, name: source.name, type: source.type });
-      for (const size of SHOTS) await thumbnails.asset(id, size, kind === 'bundle');
     }
     const created = now();
     const facts = { price: source.price, offSale: source.offSale, limited: source.limited, original: source.original ?? null, average: source.average ?? null, lowest: source.lowest, quantity: source.quantity, favorites: source.favorites, created: source.created, files: saved.files, bytes: saved.bytes, missing: saved.missing };
@@ -182,6 +185,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     if (deal.limited && !economy.add({ id, name: row.name, type: row.type, unique: deal.limited === 'limitedu', description: row.description, price: deal.price, stock: deal.stock })) throw new Error('This limited is already on the site.');
     q.save.run(row.kind, id, row.name, String(row.type), row.description, row.creator, row.price, row.limited, JSON.stringify(parts), JSON.stringify(facts), byId, created);
     publish(row);
+    if (!plain) Promise.resolve(thumbnails.item(market.find(kind, id), 150)).catch(() => {});
     const sold = plain ? 'File only' : deal.limited ? `${MODE_NAMES[deal.limited]}, ${deal.stock.toLocaleString('en-US')} copies for R$${deal.price.toLocaleString('en-US')}` : deal.price === null ? 'Off sale' : deal.price ? `R$${deal.price.toLocaleString('en-US')}` : 'Free';
     log(byId, 'Copied from Roblox', `${row.name} (${id})`, sold);
     return { name: row.name, note: `${sold}${saved.missing.length ? `. ${saved.missing.length} linked ${saved.missing.length === 1 ? 'file' : 'files'} couldn't be saved` : ''}` };
@@ -204,7 +208,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
     }
   }
   const start = () => {
-    working ??= work().catch(() => {}).finally(() => {
+    working ??= Promise.all(Array.from({ length: WORKERS }, () => work().catch(() => {}))).finally(() => {
       working = null;
       if (q.next.get()) start();
     });
@@ -225,7 +229,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
       return { rows: q.list.all(like, id, state, limit, offset).map(shape), total: q.count.get(like, id, state).n };
     },
     enqueue(items, options, byId) {
-      const { mode = 'same', price = null, stock = null } = options;
+      const { mode = 'same', price = null, stock = null, name = '', description = null } = options;
       if (!MODES.includes(mode)) return { error: 'Choose how to sell it.' };
       if (price !== null && !(Number.isSafeInteger(price) && price >= 0 && price <= MAX_PRICE)) return { error: 'The price has to be a whole number.' };
       if (stock !== null && !(Number.isSafeInteger(stock) && stock > 0 && stock <= MAX_STOCK)) return { error: 'The stock has to be a whole number above 0.' };
@@ -235,7 +239,7 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
       for (const i of items) {
         if (standing(i.kind, i.id) || q.pending.get(i.kind, i.id) || tally.waiting + queued >= MAX_WAITING) skipped++;
         else {
-          q.queue.run(i.kind, i.id, JSON.stringify({ mode, price, stock }), String(i.name ?? '').slice(0, 200), byId, now());
+          q.queue.run(i.kind, i.id, JSON.stringify({ mode, price, stock, name, description }), String(name || (i.name ?? '')).slice(0, 200), byId, now());
           queued++;
         }
       }
@@ -249,6 +253,11 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
       const facts = { site: true, price: item.price, offSale: Boolean(item.offSale), limited: '', original: null, average: null, lowest: null, quantity: null, favorites: null, created: null, files: 0, bytes: 0, missing: [] };
       q.save.run(kind, id, item.name, String(item.type), item.description ?? '', 'ROBLOX', item.offSale ? null : item.price, '', JSON.stringify((item.items ?? []).map((part) => ({ id: part }))), JSON.stringify(facts), byId, now());
       return find(kind, id);
+    },
+    async ready(kind, id) {
+      if (standing(kind, id)) return;
+      const parts = kind === 'bundle' ? ((await info.bundle(id))?.items ?? []).map((p) => p.id) : [id];
+      await save(parts, false);
     },
     edit(kind, id, { name, description, price }) {
       const row = find(kind, id);

@@ -40,6 +40,8 @@ export function createReports({ db, now }) {
   };
 }
 
+const labelled = (label, text) => (text ? `${label}:\n${text}` : '');
+
 export function createReportPages({ reports, page, json, html, form, csrfOk, version, subject, transcript = () => '' }) {
   return async function handle(req, res, lower, user, params) {
     const kind = /^\/abusereport\/([a-z]{1,32})$/.exec(lower)?.[1];
@@ -56,7 +58,7 @@ export function createReportPages({ reports, page, json, html, form, csrfOk, ver
       const comment = String(body.get('comment') ?? '').trim();
       if (!reason) json(res, 400, { success: false, message: 'Please choose a category.' });
       else if (comment.length > MAX_COMMENT) json(res, 400, { success: false, message: `Please keep your comment under ${MAX_COMMENT} characters.` });
-      else if (!reports.add(user.id, kind, id, reason, [comment, conversation ? transcript(user.id, conversation) : ''].filter(Boolean).join('\n\nChat:\n'))) json(res, 429, { success: false, message: 'You have sent too many reports. Please try again later.' });
+      else if (!reports.add(user.id, kind, id, reason, [comment, labelled('Reported text', target.text), labelled('Chat', conversation && transcript(user.id, conversation))].filter(Boolean).join('\n\n'))) json(res, 429, { success: false, message: 'You have sent too many reports. Please try again later.' });
       else json(res, 200, { success: true, message: 'Thanks for your report! We\'ve received your report and will review it.' });
       return true;
     }

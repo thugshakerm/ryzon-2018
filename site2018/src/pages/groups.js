@@ -40,8 +40,8 @@ $(function () {
     $.get(base + 'joinrequests-html', { keyword: $('#JoinRequestSearchText').val() }, function (rows) { $('#JoinRequestsList').html(rows); });
   }
   admin.on('click', '.verticaltab', function () {
-    $('.verticaltab', admin).removeClass('selected');
-    $(this).addClass('selected');
+    $('.verticaltab', admin).removeClass('active');
+    $(this).addClass('active');
     $('.GroupAdminContent', admin).hide();
     $('#' + this.id.replace(/Tab$/, '')).show();
   });
@@ -51,7 +51,6 @@ $(function () {
   admin.on('click', '#JoinRequestSearchButton', loadRequests);
   admin.on('click', '#JoinRequestSearchReset', function () { $('#JoinRequestSearchText').val(''); loadRequests(); });
   admin.on('click', '[data-member-page]', function () { memberPage = $(this).data('member-page'); loadMembers(); });
-  admin.on('click', '.gear', function () { $(this).next('.dropdown-list').toggle(); });
   admin.on('change', '[data-change-role]', function () {
     send('change-role', { userId: $(this).data('change-role'), roleId: this.value }).done(function (result) {
       $('.ChangeRoleSetSuccess').toggle(result.success);
@@ -61,8 +60,8 @@ $(function () {
   });
   admin.on('click', '[data-kick-user]', function () {
     var id = $(this).data('kick-user');
-    Roblox.GenericConfirmation.open({
-      titleText: 'Warning!', bodyContent: 'Are you sure you want to exile this user?', acceptText: 'Exile', declineText: 'Cancel', acceptColor: Roblox.GenericConfirmation.green, allowHtmlContentInFooter: true, fieldValidationRequired: true,
+    Roblox.Dialog.open({
+      titleText: 'Warning!', bodyContent: 'Are you sure you want to exile this user?', acceptText: 'Exile', declineText: 'Cancel', allowHtmlContentInFooter: true, fieldValidationRequired: true,
       footerText: "<input type='checkbox' id='kick-delete-posts'/> Also delete all posts by this user.",
       onAccept: function () {
         $.post('/groups/exile', { selectedGroupId: admin.data('group-id'), userId: id, deleteAllPostsOption: $('#kick-delete-posts').is(':checked') }).done(function (result) { if (report(result)) loadMembers(); });
@@ -87,8 +86,8 @@ $(function () {
   admin.on('click', '#GroupSettingsUpdateButton', function () { save('configure', { approval: $('[name=ApprovalRequired]:checked').val() }); });
   admin.on('click', '#ChangeOwnerButton', function () {
     var username = $('#ChangeOwnerTextBox').val();
-    Roblox.GenericConfirmation.open({
-      titleText: 'Change Group Owner', bodyContent: 'Make ' + username + ' the owner of this group?', acceptText: 'Make Owner', declineText: 'Cancel', acceptColor: Roblox.GenericConfirmation.green,
+    Roblox.Dialog.open({
+      titleText: 'Change Group Owner', bodyContent: 'Make ' + username + ' the owner of this group?', acceptText: 'Make Owner', declineText: 'Cancel',
       onAccept: function () {
         send('owner', { username: username }).done(function (result) {
           if (result.success) window.location.href = '/my/groups.aspx?gid=' + admin.data('group-id');
@@ -97,11 +96,9 @@ $(function () {
       },
     });
   });
-  admin.on('click', '#ViewAllPerms', function () { $('.RolesDescriptions').hide(); $('.RolesAllPermissions').show(); });
-  admin.on('click', '#ViewDesc', function () { $('.RolesAllPermissions').hide(); $('.RolesDescriptions').show(); });
   admin.on('click', '[data-remove-role]', function () { save('remove-role', { roleId: $(this).data('remove-role') }); });
   admin.on('click', '#SaveRoles', function () {
-    var roles = $('#rolesetTable tbody tr').map(function () {
+    var roles = $('[data-role]', admin).map(function () {
       var row = $(this);
       var field = function (name) { return row.find('[data-field=' + name + ']').val(); };
       return { id: row.data('role'), name: field('name'), description: field('description'), rank: field('rank'), permissions: row.find('[data-permission]:checked').map(function () { return $(this).data('permission'); }).get() };
@@ -109,9 +106,10 @@ $(function () {
     save('roles', { roles: JSON.stringify(roles) });
   });
   admin.on('click', '#CreateNewRolesetButton', function () {
-    var body = "<table style='width:100%'><tr><td class='form-label' align='right'>Name:</td><td><input type='text' id='new-role-name' maxlength='100'></td></tr><tr><td class='form-label' align='right'>Description:</td><td><input type='text' id='new-role-description' maxlength='999'></td></tr><tr><td class='form-label' align='right'>Rank (1-254):</td><td><input type='text' id='new-role-rank' maxlength='3'></td></tr></table>";
-    Roblox.GenericConfirmation.open({
-      titleText: 'Create New Roleset', allowHtmlContentInBody: true, fieldValidationRequired: true, bodyContent: body, acceptText: 'Create', declineText: 'Cancel', acceptColor: Roblox.GenericConfirmation.green,
+    var field = function (id, label, max) { return "<div class='form-group'><label class='text-label' for='" + id + "'>" + label + "</label><input type='text' class='form-control input-field' id='" + id + "' maxlength='" + max + "'></div>"; };
+    var body = field('new-role-name', 'Name', 100) + field('new-role-description', 'Description', 999) + field('new-role-rank', 'Rank (1-254)', 3);
+    Roblox.Dialog.open({
+      titleText: 'Create New Roleset', allowHtmlContentInBody: true, fieldValidationRequired: true, bodyContent: body, acceptText: 'Create', declineText: 'Cancel',
       onAccept: function () { save('add-role', { name: $('#new-role-name').val(), description: $('#new-role-description').val(), rank: $('#new-role-rank').val() }); },
     });
   });

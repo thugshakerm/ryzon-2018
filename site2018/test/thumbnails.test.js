@@ -14,7 +14,7 @@ const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'thumbs-'));
 function fakeRcc(result = `<ns1:value>${PNG.toString('base64')}</ns1:value>`) {
   const jobs = [];
   const closed = [];
-  return { jobs, closed, openJob: async (job) => (jobs.push(JSON.parse(job.script)), result), closeJob: async (id) => void closed.push(id) };
+  return { jobs, closed, batchJob: async (job) => (jobs.push(JSON.parse(job.script)), result), closeJob: async (id) => void closed.push(id) };
 }
 
 function setup(rcc, look = { n: 1 }, fetchImpl) {
@@ -47,11 +47,11 @@ test('a failed render is not cached and later ones still run', async () => {
 test('a picture drawn while files were missing is shown but not kept', async () => {
   const rcc = fakeRcc();
   let failures = 0;
-  const openJob = rcc.openJob;
-  rcc.openJob = (job) => (failures++, openJob(job));
+  const batchJob = rcc.batchJob;
+  rcc.batchJob = (job) => (failures++, batchJob(job));
   const t = createThumbnails({ dir: temp(), rcc, avatars: { forGame: () => ({}) }, domain: 'a.test', apiOrigin: 'http://api.a.test', wwwOrigin: 'http://www.a.test', placesDir: temp(), missing: () => failures });
   assert.ok((await t.avatar(5, 100)).equals(SMALL));
-  rcc.openJob = openJob;
+  rcc.batchJob = batchJob;
   await t.avatar(5, 100);
   await t.avatar(5, 100);
   assert.equal(rcc.jobs.length, 2);
@@ -106,4 +106,22 @@ test('shrinking a picture averages its pixels without darkening see-through edge
   assert.deepEqual([small.width, small.height], [2, 2]);
   assert.deepEqual([...small.data], [200, 100, 50, 255, 200, 100, 50, 64, 0, 0, 0, 0, 0, 0, 0, 0]);
   assert.throws(() => decodePng(Buffer.alloc(40)), /not a PNG/);
+});
+
+test('items are drawn by the engine once, shrunk for every size, and fall back when their file is missing', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'items-'));
+  const side = 1680;
+  const image = encodePng({ width: side, height: side, channels: 4, data: Buffer.alloc(side * side * 4, 200) });
+  const jobs = [];
+  const rcc = { batchJob: async (job) => (jobs.push(JSON.parse(job.script).Settings), `<ns1:value>${image.toString('base64')}</ns1:value>`), closeJob: async () => {} };
+  const thumbs = createThumbnails({ dir, rcc, avatars: {}, domain: 'x.test', apiOrigin: 'http://api.x.test', wwwOrigin: 'http://www.x.test', assetFile: async (id) => (id === 9 ? null : Buffer.from('a')) });
+  const hat = { kind: 'asset', id: 5, type: 8 };
+  assert.equal(decodePng(await thumbs.item(hat, 110)).width, 110);
+  assert.equal(decodePng(await thumbs.item(hat, 420)).width, 420);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].Type, 'Hat');
+  assert.equal(await thumbs.item({ kind: 'asset', id: 9, type: 8 }, 110), null);
+  await thumbs.item({ kind: 'bundle', id: 3, items: [5, 9, 6] }, 150);
+  assert.deepEqual([jobs[1].Type, jobs[1].Arguments[0]], ['Package', 'http://www.x.test/asset/?id=5;http://www.x.test/asset/?id=6']);
+  fs.rmSync(dir, { recursive: true });
 });

@@ -181,7 +181,15 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const u = r.kind === 'message' ? null : q.user.get(r.target_id);
       if (u) return person(u.id, u.username);
     }
-    if (r.kind === 'group') return groups.get(r.target_id) ? `<a href="/groups/${r.target_id}">${e(groups.get(r.target_id).name)}</a>` : `Group ${r.target_id}`;
+    if (r.kind === 'groupwallpost') {
+      const post = groups.wallPost(r.target_id);
+      return post ? `Group wall post by ${person(post.userId, post.username)} in <a href="/groups/${post.groupId}">${e(groups.get(post.groupId)?.name ?? 'a group')}</a><div class=quote>${e(post.body)}</div>` : 'Deleted group wall post';
+    }
+    if (r.kind === 'groupstatus') {
+      const g = groups.get(r.target_id);
+      return g ? `Shout in <a href="/groups/${g.id}">${e(g.name)}</a><div class=quote>${e(g.status)}</div>` : 'Deleted group shout';
+    }
+    if (r.kind === 'group' || r.kind === 'grouproleset') return groups.get(r.target_id) ? `<a href="/groups/${r.target_id}">${e(groups.get(r.target_id).name)}</a>` : `Group ${r.target_id}`;
     const g = games.game(r.target_id);
     if (r.kind === 'asset' && g) return `<a href="/games/${g.id}/${g.slug}">${e(g.name)}</a>`;
     return e(`${r.kind} ${r.target_id}`);
@@ -413,6 +421,10 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       res.on('close', () => left.abort());
       const found = await copyAdmin.results(params, left.signal);
       if (!res.destroyed) json(res, 200, found);
+      return true;
+    }
+    if (id === 'copy/ready' && rank >= 2) {
+      json(res, 200, copyAdmin.ready(params));
       return true;
     }
     if (id === 'copy/states' && rank >= 2) {

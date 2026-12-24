@@ -52,6 +52,7 @@ export function createRcc(baseUrl, { timeoutMs = 120000, controlMs = 10000 } = {
     call,
     version: async () => (await call('GetVersion', '')).match(/<ns1:GetVersionResult>([^<]*)</)?.[1] ?? null,
     openJob: (job) => call('OpenJobEx', openJobBody(job)),
+    batchJob: (job) => call('BatchJobEx', openJobBody(job)),
     execute: (id, name, script) => call('ExecuteEx', `<jobID>${xmlEscape(id)}</jobID><script><name>${xmlEscape(name)}</name><script>${xmlEscape(script)}</script><arguments></arguments></script>`),
     closeJob: (id) => call('CloseJob', `<jobID>${xmlEscape(id)}</jobID>`),
     jobIds: async () => [...(await call('GetAllJobsEx', '')).matchAll(/<(?:\w+:)?id>([^<]*)</g)].map((m) => m[1]),

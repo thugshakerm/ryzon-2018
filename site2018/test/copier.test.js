@@ -32,7 +32,7 @@ function setup() {
     search: async () => ({ items: [{ kind: 'asset', id: 10, typeName: 'Hat', usable: true, creator: 'ROBLOX', created: 0, lowest: null, ...ITEMS[10] }], next: 'more' }),
   };
   const make = () => createCopier({
-    db, now, roblox, market, economy, assets: { get: async (id) => FILES[id] ?? null }, thumbnails: { asset: async (id, size) => shots.push([id, size]) },
+    db, now, roblox, market, economy, assets: { get: async (id) => FILES[id] ?? null }, thumbnails: { item: async (item, size) => shots.push([item.id, size]) },
     info: { put() {}, bundle: async () => null }, log: (...x) => logged.push(x), used: (id) => (id === 77 ? 'My Place' : null),
   });
   return { db, economy, market, copier: make(), make, logged, shots, roblox };

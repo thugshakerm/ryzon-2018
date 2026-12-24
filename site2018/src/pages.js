@@ -283,9 +283,13 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
       const u = q.user.get(id);
       return u && { name: u.username, url: profileUrl(id) };
     }
-    if (kind === 'group') {
-      const g = groups.get(id);
-      return g && { name: g.name, url: `${www}/groups/${id}` };
+    if (kind === 'groupwallpost') {
+      const post = groups.wallPost(id);
+      return post && { name: post.username, url: profileUrl(post.userId), text: post.body };
+    }
+    if (kind === 'group' || kind === 'groupstatus' || kind === 'grouproleset') {
+      const g = groups.get(kind === 'grouproleset' ? groups.groupOfRole(id) : id);
+      return g && { name: g.name, url: `${www}/groups/${g.id}`, text: kind === 'groupstatus' ? g.status : '' };
     }
     if (kind !== 'asset') return null;
     const g = games.game(id);
@@ -484,5 +488,5 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
     return games.presence(friendId).placeId || 0;
   }
 
-  return { handle, groupApi: groupPages.api, followPlace, copied: copier.has, copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
+  return { handle, groupApi: groupPages.api, followPlace, copied: copier.has, item: market.find, items: () => market.all({}), copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

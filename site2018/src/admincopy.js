@@ -19,6 +19,7 @@ const MENU = [
   ['animations', 'Avatar Animations', []],
 ];
 const short = (n) => (n >= 1e6 ? `${Math.floor(n / 1e5) / 10}M` : n >= 1e4 ? `${Math.floor(n / 1e3)}K` : n.toLocaleString('en-US'));
+const ABOUT = 1000;
 const ITEM = /^(asset|bundle)-(\d{1,16})$/;
 
 const whole = (value) => (/^\d{1,12}$/.test(String(value ?? '').trim().replace(/,/g, '')) ? Number(String(value).trim().replace(/,/g, '')) : null);
@@ -66,14 +67,15 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     return { busy, html: `<div class=queue-head><b>${line || 'The queue is empty'}</b><div>${buttons}</div></div>${bar}${jobsTable()}` };
   }
 
+  let preparing = 0;
   const HERE = { waiting: 'Waiting', working: 'Adding' };
 
   function here(kind, id) {
     const has = copier.standing(kind, id);
     const limited = has === 'copied' || has === 'site' ? kind === 'asset' && economy.item(id) : null;
-    if (limited) return { state: has, mode: limited.unique ? 'limitedu' : 'limited', live: limited.onSale, price: limited.price, stock: limited.stock, sold: limited.sold };
+    if (limited) return { state: has, name: limited.name, about: limited.description ?? '', mode: limited.unique ? 'limitedu' : 'limited', live: limited.onSale, price: limited.price, stock: limited.stock, sold: limited.sold };
     const item = has === 'copied' || has === 'site' ? market.find(kind, id) : null;
-    if (item) return { state: has, mode: item.offSale ? 'off' : 'sale', price: item.offSale ? null : item.price };
+    if (item) return { state: has, name: item.name, about: item.description ?? '', mode: item.offSale ? 'off' : 'sale', price: item.offSale ? null : item.price };
     if (has) return { state: has };
     const job = copier.job(kind, id);
     return job && job.state !== 'done' ? { state: job.state, note: job.note } : { state: '' };
@@ -103,7 +105,7 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
 
   function tile(i) {
     const h = here(i.kind, i.id);
-    const facts = { kind: i.kind, id: i.id, name: i.name, creator: i.creator, type: i.typeName, limited: i.limited, offSale: i.offSale, price: i.limited ? null : i.price, here: h };
+    const facts = { kind: i.kind, id: i.id, name: i.name, creator: i.creator, about: (i.description ?? '').slice(0, ABOUT), type: i.typeName, limited: i.limited, offSale: i.offSale, price: i.limited ? null : i.price, here: h };
     const label = i.limited ? ` <span class=icon-${i.limited === 'limitedu' ? 'limited-unique' : 'limited'}-label></span>` : '';
     return `<li class="list-item item-card"><a href="${e(page(i.kind, i.id))}" class=item-card-container data-item="${e(JSON.stringify(facts))}"><div class=mark>${status(h)}</div><div class=item-card-link><div class=item-card-thumb-container><img class=item-card-thumb alt="" loading=lazy src="${e(picture(i.kind, i.id))}">${label}</div></div><div class=item-card-caption><div class=item-card-name-link><div class="text-overflow item-card-name" title="${e(i.name)}">${e(i.name)}</div></div><div class="text-overflow item-card-price">${amount(i)}</div></div></a></li>`;
   }
@@ -131,6 +133,15 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     return { html: found.items.map(tile).join(''), count: found.items.length, next: found.next };
   }
 
+  function ready(params) {
+    const m = ITEM.exec(params.get('item') ?? '');
+    if (m && preparing < 6) {
+      preparing++;
+      copier.ready(m[1], Number(m[2])).catch(() => {}).finally(() => preparing--);
+    }
+    return {};
+  }
+
   function states(params) {
     const out = {};
     for (const word of String(params.get('items') ?? '').split(',').slice(0, 200)) {
@@ -154,7 +165,7 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     const ways = [['sale', 'On Sale', 'Anyone can buy it.'], ['off', 'Offsale', 'It is in the catalog, but nobody can buy it.'], ['limited', 'Limited', 'A set number of copies. Players can resell them.'], ['limitedu', 'Limited U', 'Like Limited, and each copy has a serial number.']]
       .map(([v, label, about]) => `<li class="radio way"><input type=radio name=mode id=mode-${v} value=${v}> <label for=mode-${v}>${label}<span class="small text-secondary">${about}</span></label></li>`).join('');
     const box = (name, label) => `<div class="form-group" data-box=${name}><label class=text-label for=sell-${name}>${label}</label><input type=text class="form-control input-field" id=sell-${name} name=${name} inputmode=numeric autocomplete=off></div>`;
-    const modal = `<dialog aria-labelledby=sell-name><form class=modal-dialog novalidate><div class=modal-content><div class=modal-header><button type=button class=close aria-label=Close><span class=icon-close></span></button><div class=modal-title><h4 id=sell-name></h4></div></div><div class=modal-body><div class=modal-image-container><img class=modal-thumb alt=""></div><p class="text-secondary by"></p><ul class=ways>${ways}</ul><div class=boxes>${box('price', 'Price in Robux')}${box('stock', 'Quantity')}</div><p class="small text-secondary sell-note"></p><p class=text-error role=alert hidden></p></div><div class=modal-footer><button type=submit class="btn-primary-md">Add to Ryzon</button> <a class="btn-control-md view" hidden>Item Page</a> <button type=button class="btn-control-md" data-remove hidden>Remove</button></div></div></form></dialog>`;
+    const modal = `<dialog aria-labelledby=sell-name><form class=modal-dialog novalidate><div class=modal-content><div class=modal-header><button type=button class=close aria-label=Close><span class=icon-close></span></button><div class=modal-title><h4 id=sell-name></h4></div></div><div class=modal-body><div class=modal-image-container><img class=modal-thumb alt=""></div><p class="text-secondary by"></p><div class=words><div class=form-group><label class=text-label for=sell-name-text>Name</label><input type=text class="form-control input-field" id=sell-name-text name=name maxlength=100 autocomplete=off></div><div class=form-group><label class=text-label for=sell-description>Description</label><textarea class="form-control input-field" id=sell-description name=description rows=3 maxlength=${ABOUT}></textarea></div></div><ul class=ways>${ways}</ul><div class=boxes>${box('price', 'Price in Robux')}${box('stock', 'Quantity')}</div><p class="small text-secondary sell-note"></p><p class=text-error role=alert hidden></p></div><div class=modal-footer><button type=submit class="btn-primary-md">Add to Ryzon</button> <a class="btn-control-md view" hidden>Item Page</a> <button type=button class="btn-control-md" data-remove hidden>Remove</button></div></div></form></dialog>`;
     const css = [...CATALOG_CSS.map((f) => `${cdn}/css/${f}/fetch`), `/pages/mirror.css?v=${version}`].map((f) => `<link rel=stylesheet href="${e(f)}">`).join('');
     const search = `<div class=input-group><input class="form-control input-field search-input" name=q placeholder=Search aria-label="Search Roblox" maxlength=50 value="${e(w.keyword)}"><div class=input-group-btn>${drop('type', MENU.find(([id]) => id === open)[1].replace('View All Items', 'All Categories'), MENU.map(([id, label]) => [id, label.replace('View All Items', 'All Categories')]), ' category-options')}<button class=input-addon-btn type=submit aria-label=Search><span class=icon-search></span></button></div></div>`;
     const filters = `<h3 class="search-options-header filters-header">Filters</h3><div class="border-bottom filters-section"><div class=filter-label>Price</div><ul>${radio('price', 'any', 'Any Price', !free && !ranged)}<li class="radio top-border"><input type=radio name=price id=price-range value=range aria-label="Price range"${ranged ? ' checked' : ''}> <label for=price-range class=has-input>${price('min', 'Min', w.min)} ${price('max', 'Max', w.max)} <button type=button class="btn-secondary-xs btn-update-filter" data-go>Go</button></label></li>${radio('price', 'free', 'Free', free)}</ul><div class=filter-label>Unavailable Items</div><ul>${radio('unavailable', 'hide', 'Hide', params.get('unavailable') === 'hide')}${radio('unavailable', 'show', 'Show', params.get('unavailable') !== 'hide')}</ul><div class=filter-label>Made In</div><ul>${radio('old', '1', '2018 or Earlier', w.old)}${radio('old', '0', 'Any Year', !w.old)}</ul></div>`;
@@ -221,7 +232,12 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
 
   const priced = (n) => (n ? `R$${n.toLocaleString('en-US')}` : 'Free');
 
-  function change(kind, id, mode, { price, stock }, me) {
+  function words(f) {
+    if (!f.has('name')) return { name: '', description: null };
+    return { name: f.get('name').replace(/\s+/g, ' ').trim().slice(0, 100), description: String(f.get('description') ?? '').replace(/\r\n?/g, '\n').trim().slice(0, ABOUT) };
+  }
+
+  function change(kind, id, mode, { price, stock, name, description }, me) {
     const h = here(kind, id);
     const limited = mode.startsWith('limited');
     if (h.mode?.startsWith('limited')) {
@@ -229,6 +245,8 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
       if (mode === 'sale' || (limited && mode !== h.mode)) return no(`${item.name} is already ${MODE_NAMES[h.mode]}, and that can't be undone.`);
       if (limited && (price === 0 || stock === 0)) return no('A limited needs a price and a quantity above 0.');
       if (limited && stock !== null && stock <= item.sold) return no(`${many(item.sold, 'copy', 'copies')} already sold, so the quantity has to be higher.`);
+      if (name && copier.find(kind, id)) copier.edit(kind, id, { name, description, price: null });
+      else if (name) economy.describe(id, { name, description });
       economy.configure(id, limited ? { price: price ?? undefined, stock: stock ?? undefined, onSale: true } : { onSale: false });
       const now = economy.item(id);
       log(me.id, 'Changed limited', `${item.name} (${id})`, limited ? `R$${now.price}, ${now.stock} copies, on sale` : 'Off sale');
@@ -240,10 +258,11 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     if (!limited) {
       const next = mode === 'off' ? null : price ?? row.price ?? row.source.price;
       if (mode === 'sale' && next === null) return no(`${row.name} needs a price.`);
-      copier.edit(kind, id, { name: row.name, description: row.description, price: next });
+      copier.edit(kind, id, { name: name || row.name, description: description ?? row.description, price: next });
       log(me.id, 'Edited copied item', `${row.name} (${id})`, next === null ? 'Off sale' : priced(next));
       return ok('Saved.');
     }
+    if (name) copier.edit(kind, id, { name, description, price: row.price });
     const cost = price ?? row.price;
     const made = copier.makeLimited(id, { unique: mode === 'limitedu', price: cost, stock });
     if (made.error) return no(made.error);
@@ -258,6 +277,10 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     if (!n) return no('Prices and quantities have to be whole numbers.');
     const items = String(f.get('items') ?? '').split(',').map((word) => ITEM.exec(word)).filter(Boolean).map((m) => ({ kind: m[1], id: Number(m[2]) }));
     if (!items.length) return no('Choose at least one item.');
+    if (items.length === 1 && f.has('name')) {
+      Object.assign(n, words(f));
+      if (!n.name) return no('It needs a name.');
+    }
     if (mode.startsWith('limited') && (n.price === 0 || n.stock === 0)) return no('A limited needs a price and a quantity above 0.');
     const fresh = [];
     const problems = [];
@@ -315,5 +338,5 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
     return ok(`It's limited now.${made.owners ? ` ${many(made.owners, 'owner')} got a copy.` : ''}`, `/admin/copy?view=copied&q=${row.id}`);
   }
 
-  return { show, post, progress, results, states };
+  return { show, post, progress, results, states, ready };
 }

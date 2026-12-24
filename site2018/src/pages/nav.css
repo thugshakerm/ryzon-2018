@@ -15,3 +15,45 @@
 @media (min-width: 1145px) and (max-width: 1360px) {
   .container-main:has(#group-container) { padding-right: 12px; }
 }
+#group-container .group-details-container-desktop-and-tablet { float: none; display: flow-root; }
+.page-content.compose-page { max-width: 970px; margin-left: auto; margin-right: auto; }
+.create-group-row { display: flex; align-items: center; justify-content: space-between; }
+.group-admin { max-width: 970px; margin: 0 auto; }
+.group-admin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.group-admin-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 0 16px; align-items: start; }
+.group-admin-body .menu-vertical { width: auto; background-color: #fff; }
+.group-admin-body .menu-vertical a { display: block; padding: 10px 12px; }
+.group-admin-body .section { width: auto; float: none; }
+.group-admin-body .group-role { margin-bottom: 12px; }
+.group-admin .container-header h3 { float: none; }
+.group-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.group-tools .form-control { flex: 1 1 180px; width: auto; }
+.group-tools .rbx-select-group { flex: 0 1 180px; }
+.group-people { list-style: none; margin: 0; padding: 0; }
+.group-people li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #e3e3e3; }
+.group-people .avatar { flex: none; float: none; }
+.group-people .text-name { flex: 1; min-width: 0; }
+.group-people .rbx-select-group { width: 170px; }
+.group-info-edit { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
+.group-info-edit::before, .group-info-edit::after { display: none; }
+.group-info-edit img { width: 200px; height: 200px; margin-bottom: 8px; }
+.group-info-edit input[type=file] { width: 100%; }
+.group-info-edit textarea { margin-bottom: 12px; }
+.role-fields { display: flex; gap: 12px; margin-bottom: 8px; }
+.role-fields label { flex: 1 1 160px; min-width: 0; }
+.role-fields .role-description { flex-grow: 2; }
+.role-fields .role-rank { flex: 0 0 100px; }
+.group-role summary { cursor: pointer; }
+.group-role > .btn-control-sm { margin-top: 8px; }
+.role-permissions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 8px; }
+.create-group-row .create-group-button { flex: none; }
+#GamesPageLeftColumn { width: 100%; }
+#TabsContentContainer .TabContent, #TabsContentContainer .TabContent .table { width: 100%; }
+#BCPageContainer .left-column { float: none; margin: 0 auto; }
+@media (max-width: 767px) {
+  .group-admin-body, .group-info-edit { grid-template-columns: minmax(0, 1fr); }
+  .role-fields { flex-wrap: wrap; }
+  .group-people li { flex-wrap: wrap; }
+  .group-people .text-name { flex: 1 0 calc(100% - 70px); }
+  .group-people .rbx-select-group { flex: 1; }
+}

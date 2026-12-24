@@ -99,6 +99,7 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
     put: db.prepare('INSERT OR REPLACE INTO roblox_pages (url, at, answer) VALUES (?, ?, ?)'),
     trim: db.prepare('DELETE FROM roblox_pages WHERE at < ? OR url IN (SELECT url FROM roblox_pages ORDER BY at DESC LIMIT -1 OFFSET 600)'),
   };
+  const facts = new Map();
   const recent = new Map();
   const going = new Map();
   const kept = (url) => {
@@ -192,6 +193,11 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
       next = answer.nextPageCursor ?? null;
       if (!next) break;
     }
+    for (const i of items) {
+      facts.delete(`${i.kind}:${i.id}`);
+      facts.set(`${i.kind}:${i.id}`, i);
+      if (facts.size > 5000) facts.delete(facts.keys().next().value);
+    }
     const seen = new Set();
     return { items: items.filter((i) => !seen.has(`${i.kind}:${i.id}`) && seen.add(`${i.kind}:${i.id}`)), next };
   }
@@ -232,5 +238,5 @@ export function createRoblox({ fetchImpl = fetch, gap = 600, wait = 2500, tries 
     return found;
   }
 
-  return { search, warm, item: (kind, id, now) => (kind === 'bundle' ? bundle(id, now) : asset(id, now)) };
+  return { search, warm, known: (kind, id) => facts.get(`${kind}:${id}`) ?? null, item: (kind, id, now) => (kind === 'bundle' ? bundle(id, now) : asset(id, now)) };
 }

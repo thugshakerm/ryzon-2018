@@ -154,14 +154,16 @@ npm run -s staff <username> owner
 
 Administrators and owners open Copy from Roblox in the admin panel. It is a live mirror of Roblox's catalog, drawn with the 2018 catalog's own markup and stylesheets (`leanbase` and the catalog's `page` bundle, inside a shadow root so they don't mix with the panel's styles). The status tags, the Made In filter, Select Several and the box that opens on a click are ours.
 
-- Click an item, choose On Sale, Offsale, Limited or Limited U, set the price and the quantity, and add it. Select Several does the same for many items at once.
+- Click an item, choose On Sale, Offsale, Limited or Limited U, set the name, description, price and quantity, and add it. Select Several does the same for many items at once, with their own names.
 - A tag on each card shows how the item is sold here. Clicking it again changes that, for items that came with the site too. A limited stays limited, but it can be taken off sale and its price and quantity can change.
 - An empty price uses Roblox's. An empty quantity is a hundredth of Roblox's stock.
 - Only kinds of items that existed in 2018 are listed. An item whose 3D file is in a newer format is refused, and its box says why.
 - Paste IDs or links takes a list, Queue shows what is being added, and On Ryzon lists every copied item with its details.
 - Images, sounds, meshes, decals, models and animations can be pasted too. They are saved as files, so games can use them under the same ID.
-- The queue adds one item at a time and goes on after a restart. Roblox doesn't give out every file without an account, and those items fail with that reason.
+- Opening an item's box already downloads its files, so adding it takes well under a second in most cases. The queue adds four items at a time and goes on after a restart. Roblox doesn't give out every file without an account, and those items fail with that reason.
 - Roblox allows about 12 searches a minute. Pages are kept for a day in the `roblox_pages` table and refreshed in the background, and the categories load quietly once the page is open.
+
+Items are drawn by the pictures RCCService with its own scripts (`Hat`, `Gear`, `Shirt`, `Pants`, `Head`, `Decal`, `Package`), once at 1680 pixels and then shrunk for every size (`item` in `src/thumbnails.js`). `/asset-thumbnail-3d/json` and `/bundle-thumbnail-3d/json` are the 3D views. The site draws the catalog in the background 20 seconds after it starts. Until a picture is ready, and for single body parts and T-shirts, Roblox's own picture is shown. Jobs use `BatchJobEx`: with `OpenJobEx` the engine crashed after a few dozen renders.
 
 The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue), `src/admincopy.js` (the pages) and `src/pages/mirror.js` and `mirror.css` (the catalog in the browser).
 

@@ -4,6 +4,7 @@ import { toEra } from './assetcompat.js';
 
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_VERSION_PROBES = 24;
+const FIRST_PROBES = [1, 2, 4, 8, 16];
 const TRIES = 4;
 const TIMEOUT = 60000;
 
@@ -51,7 +52,17 @@ export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.c
     let low = 0;
     let high = 0;
     let best = null;
-    for (let i = 0, step = 1; i < MAX_VERSION_PROBES && !(high && high - low <= 1); i++) {
+    for (const [n, found] of (await Promise.all(FIRST_PROBES.map((v) => request(id, v)))).entries()) {
+      if (found && found.date < cutoff && !high) {
+        await best?.r.body?.cancel();
+        best = found;
+        low = FIRST_PROBES[n];
+      } else {
+        await found?.r.body?.cancel();
+        high ||= FIRST_PROBES[n];
+      }
+    }
+    for (let i = 0, step = FIRST_PROBES.at(-1); i < MAX_VERSION_PROBES && !(high && high - low <= 1); i++) {
       const version = high ? (low + high) >> 1 : low + step;
       const found = await request(id, version);
       if (found && found.date < cutoff) {

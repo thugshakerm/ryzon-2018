@@ -104,3 +104,37 @@ export function shrinkPng(file, factor) {
   }
   return encodePng({ width: w, height: h, channels, data: out });
 }
+
+export function resizePng(file, size) {
+  const { width, height, channels, data } = decodePng(file);
+  if (size >= width) return file;
+  const w = size;
+  const h = Math.max(1, Math.round((height * size) / width));
+  const out = Buffer.alloc(w * h * channels);
+  for (let y = 0; y < h; y++) {
+    const top = (y * height) / h;
+    const bottom = ((y + 1) * height) / h;
+    for (let x = 0; x < w; x++) {
+      const left = (x * width) / w;
+      const right = ((x + 1) * width) / w;
+      const sum = [0, 0, 0];
+      let weight = 0;
+      let area = 0;
+      for (let j = Math.floor(top); j < Math.min(height, Math.ceil(bottom)); j++) {
+        const tall = Math.min(j + 1, bottom) - Math.max(j, top);
+        for (let i = Math.floor(left); i < Math.min(width, Math.ceil(right)); i++) {
+          const share = tall * (Math.min(i + 1, right) - Math.max(i, left));
+          const at = (j * width + i) * channels;
+          const alpha = (channels === 4 ? data[at + 3] : 255) * share;
+          for (let k = 0; k < 3; k++) sum[k] += data[at + k] * alpha;
+          weight += alpha;
+          area += share;
+        }
+      }
+      const to = (y * w + x) * channels;
+      if (weight) for (let k = 0; k < 3; k++) out[to + k] = Math.round(sum[k] / weight);
+      if (channels === 4) out[to + 3] = Math.round(weight / area);
+    }
+  }
+  return encodePng({ width: w, height: h, channels, data: out });
+}

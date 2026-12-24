@@ -38,3 +38,15 @@ test('in-game reports are only taken from game servers', async () => {
   assert.equal(res.status, 200);
   assert.deepEqual([reports.list()[0].reporter, reports.list()[0].target_id], ['Ann', 2]);
 });
+
+test('group wall posts, shouts and roles can be reported, and the text is kept', async () => {
+  const reports = setup();
+  const seen = [];
+  const handle = createReportPages({
+    reports, json: () => {}, form: async (req) => new URLSearchParams(req.form), csrfOk: () => true,
+    subject: (kind, id) => (seen.push(kind), id === 4 ? { name: 'Bob', url: '/users/2/profile', text: 'rude words' } : null),
+  });
+  for (const kind of ['groupwallpost', 'groupstatus', 'grouproleset']) assert.equal(await handle({ method: 'POST', form: { reason: '0', comment: 'look' } }, {}, `/abusereport/${kind}`, { id: 1 }, new Map([['id', '4']])), true);
+  assert.deepEqual(seen, ['groupwallpost', 'groupstatus', 'grouproleset']);
+  assert.equal(reports.list()[0].comment, 'look\n\nReported text:\nrude words');
+});
