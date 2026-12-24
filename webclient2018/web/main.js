@@ -2,7 +2,9 @@ import { createScreen } from './screen.js';
 import { createAudioBuffer } from '../host/audio-table.mjs';
 import { createAudioOut } from './audio-out.js';
 import { createField } from './field.js';
+import { createLoading } from './loading.js';
 import { createTouch } from './touch.js';
+import { PRELOAD } from './preload.js';
 
 const KEYCODES = {
   Digit0: 7, Digit1: 8, Digit2: 9, Digit3: 10, Digit4: 11, Digit5: 12, Digit6: 13, Digit7: 14, Digit8: 15, Digit9: 16,
@@ -27,15 +29,13 @@ const SCANCODES = {
 };
 
 const ROOT = new URL('../', import.meta.url);
-const statusEl = document.getElementById('status');
 const canvasEl = document.getElementById('screen');
 const fieldEl = document.getElementById('field');
 const logs = [];
 
-function setStatus(text) {
-  statusEl.textContent = text;
-  statusEl.hidden = !text;
-}
+const query = new URLSearchParams([...new URLSearchParams(location.search)].map(([k, v]) => [k.toLowerCase(), v]));
+let leaveUrl = '/home';
+const loading = createLoading(document.getElementById('loading'), () => location.assign(leaveUrl));
 
 function log(tid, fd, text) {
   logs.push(`[${tid}] ${text}`);
@@ -43,23 +43,59 @@ function log(tid, fd, text) {
   (fd === 2 ? console.warn : console.log)(`[${tid}] ${text}`);
 }
 
+const HAVE_ENGINE = 'rbx18-engine';
+
+async function loadEngine(url, size) {
+  let known = null;
+  try {
+    known = localStorage.getItem(HAVE_ENGINE);
+  } catch {
+    known = null;
+  }
+  if (known === url.search) return WebAssembly.compileStreaming(fetch(url));
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`the engine answered ${res.status}`);
+  let got = 0;
+  let shown = -1;
+  const counted = res.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      got += chunk.length;
+      const percent = Math.min(100, Math.floor((got / size) * 100));
+      if (percent !== shown) loading.message(`Downloading ${(shown = percent)}%`);
+      controller.enqueue(chunk);
+    },
+  }));
+  const module = await WebAssembly.compileStreaming(new Response(counted, { headers: { 'Content-Type': 'application/wasm' } }));
+  try {
+    localStorage.setItem(HAVE_ENGINE, url.search);
+  } catch {
+    return module;
+  }
+  return module;
+}
+
 async function main() {
   if (!crossOriginIsolated) {
-    setStatus(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
+    loading.error(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
     return;
   }
-  const params = new URLSearchParams(location.search);
-  const configRes = await fetch(new URL(`config?placeId=${encodeURIComponent(params.get('placeId') ?? '0')}`, location.href), { credentials: 'include' });
+  const configRes = await fetch(new URL(`config?placeId=${encodeURIComponent(query.get('placeid') ?? '0')}`, import.meta.url), { credentials: 'include' });
   if (!configRes.ok) {
-    setStatus({ 401: 'Sign in to play.', 503: 'The web client has not been built on this server yet.' }[configRes.status] ?? 'This game cannot be started right now.');
+    loading.error({ 401: 'Sign in to play.', 404: 'This game does not exist.', 503: 'The web client has not been built on this server yet.' }[configRes.status] ?? 'This game cannot be started right now.');
     return;
   }
   const config = await configRes.json();
-  setStatus('Downloading the engine');
+  leaveUrl = config.leaveUrl;
+  document.title = config.place.name;
+  loading.place(config.place);
+  const versions = config.versions;
+  const file = (name) => new URL(`out/${name}?v=${versions[name]}`, ROOT);
+  fetch(file('image.bin'), { priority: 'high' }).then((r) => r.arrayBuffer()).catch(() => {});
+  for (const path of PRELOAD) fetch(new URL(`content/${path}?v=${versions['content.json']}`, ROOT), { priority: 'low' }).then((r) => r.arrayBuffer()).catch(() => {});
   const [module, layout, manifest] = await Promise.all([
-    WebAssembly.compileStreaming(fetch(new URL('out/roblox.wasm', ROOT))),
-    fetch(new URL('out/layout.json', ROOT)).then((r) => r.json()),
-    fetch(new URL('out/content.json', ROOT)).then((r) => r.json()),
+    loadEngine(file('roblox.wasm'), config.engineSize),
+    fetch(file('layout.json')).then((r) => r.json()),
+    fetch(file('content.json')).then((r) => r.json()),
   ]);
   const memory = new WebAssembly.Memory({ initial: 4096, maximum: 65536, shared: true });
   const audio = createAudioOut();
@@ -68,15 +104,13 @@ async function main() {
   let net = null;
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvasEl.width = Math.round(innerWidth * dpr);
-  canvasEl.height = Math.round(innerHeight * dpr);
   config.dpiScale = dpr;
   config.touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   config.audioTable = createAudioBuffer();
-  config.size = new SharedArrayBuffer(8);
+  config.size = new SharedArrayBuffer(12);
   const size = new Int32Array(config.size);
-  size[0] = canvasEl.width;
-  size[1] = canvasEl.height;
+  size[0] = Math.round(innerWidth * dpr);
+  size[1] = Math.round(innerHeight * dpr);
   const screen = createScreen(canvasEl);
 
   let handleField = () => {};
@@ -85,25 +119,32 @@ async function main() {
     if (left) return;
     left = true;
     if (message) {
-      setStatus(message);
+      loading.error(message);
       return;
     }
     engine.terminate();
     for (const w of threads.values()) w.terminate();
-    location.assign(config.leaveUrl ?? '/home');
+    if (loading.showing()) {
+      loading.error('This game could not be started. Please try again in a moment.');
+      return;
+    }
+    location.assign(leaveUrl);
   }
 
   function onMessage(ev) {
     const m = ev.data;
     if (m.op === 'frame') {
       screen.show(m);
-      setStatus('');
+    } else if (m.op === 'drawn') loading.handOver(screen.sample);
+    else if (m.op === 'canvas') {
+      const canvas = screen.offer(m.width, m.height);
+      ev.target.postMessage({ op: 'canvas', canvas }, [canvas]);
     } else if (m.op === 'leave') leave(m.message);
     else if (m.op === 'log') log(m.tid, m.fd, m.text);
-    else if (m.op === 'status') setStatus(m.text);
+    else if (m.op === 'status') loading.message('');
     else if (m.op === 'fatal') {
       log('engine', 2, m.text);
-      setStatus('The game stopped because of an error.');
+      loading.error('The game stopped because of an error.');
     } else if (m.op === 'field') handleField(m);
     else if (m.op === 'audio') audio.handle(m.cmd, m.data);
     else if (m.op === 'spawn') spawnThread(m.tid, m.stackTop);
@@ -180,10 +221,10 @@ async function main() {
   window.addEventListener('resize', () => {
     send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
   });
-  window.rbx18 = { logs, threads };
+  window.rbx18 = { logs, threads, frames: () => Atomics.load(size, 2) };
 }
 
 main().catch((e) => {
   log('page', 2, String(e?.stack ?? e));
-  setStatus('The game could not be started.');
+  loading.error('The game could not be started.');
 });

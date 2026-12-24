@@ -5,7 +5,6 @@ uint32_t rt_data_end;
 typedef struct { GuestFn fn; uint32_t arg; } HostFn;
 static HostFn hostfns[RT_HOSTFN_MAX];
 static uint32_t hostfn_count;
-uint32_t rt_hostfn_arg;
 
 uint32_t rt_hostfn(GuestFn fn, uint32_t arg) {
     if (hostfn_count >= RT_HOSTFN_MAX) rt_fatal("too many host functions\n");
@@ -44,11 +43,30 @@ static void kuser(Cpu *c, uint32_t a) {
     }
 }
 
+#define FN_BLOCK 6
+static uint32_t *fn_index;
+static uint32_t fn_first, fn_blocks;
+
+void rt_index_functions(void) {
+    if (!rt_fn_count) return;
+    fn_first = rt_fn_table[0].addr >> FN_BLOCK;
+    uint32_t last = rt_fn_table[rt_fn_count - 1].addr >> FN_BLOCK;
+    uint32_t blocks = last - fn_first + 1;
+    uint32_t *index = (uint32_t *)HP(rt_malloc(4 * blocks));
+    uint32_t i = 0;
+    for (uint32_t b = 0; b < blocks; b++) {
+        while (i < rt_fn_count && (rt_fn_table[i].addr >> FN_BLOCK) < fn_first + b) i++;
+        index[b] = i;
+    }
+    fn_blocks = blocks;
+    __atomic_store_n(&fn_index, index, __ATOMIC_RELEASE);
+}
+
 void rt_call(Cpu *c, uint32_t addr) {
     uint32_t a = addr & ~1u;
     if (a >= RT_HOSTFN_BASE && a < RT_HOSTFN_BASE + hostfn_count * RT_HOSTFN_STRIDE) {
         HostFn *h = &hostfns[(a - RT_HOSTFN_BASE) / RT_HOSTFN_STRIDE];
-        rt_hostfn_arg = h->arg;
+        c->hostarg = h->arg;
         h->fn(c);
         return;
     }
@@ -56,15 +74,14 @@ void rt_call(Cpu *c, uint32_t addr) {
         rt_import_table[(a - RT_IMPORT_BASE) / RT_IMPORT_STRIDE].fn(c);
         return;
     }
-    uint32_t lo = 0, hi = rt_fn_count;
-    while (lo < hi) {
-        uint32_t mid = (lo + hi) >> 1;
-        uint32_t m = rt_fn_table[mid].addr;
-        if (m == a) {
-            rt_fn_table[mid].fn(c);
-            return;
+    uint32_t block = (a >> FN_BLOCK) - fn_first;
+    if (block < fn_blocks) {
+        for (uint32_t i = fn_index[block]; i < rt_fn_count && rt_fn_table[i].addr <= a; i++) {
+            if (rt_fn_table[i].addr == a) {
+                rt_fn_table[i].fn(c);
+                return;
+            }
         }
-        if (m < a) lo = mid + 1; else hi = mid;
     }
     if (a >= 0xffff0f00u) {
         kuser(c, a);

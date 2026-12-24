@@ -1,10 +1,11 @@
+import dgram from 'node:dgram';
 import assert from 'node:assert/strict';
 import { createVerify } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { clientTicket, createGameServers, gameServerJob, loadPlace } from '../src/game.js';
+import { answers, clientTicket, createGameServers, gameServerJob, loadPlace, placeForEra } from '../src/game.js';
 import { createJoinKeys } from '../src/joinkeys.js';
 import { envelope, openJobBody, parseFault } from '../src/rcc.js';
 
@@ -45,6 +46,43 @@ test('jobs start once per place and report waiting until the RCC answers', async
   assert.equal(servers.find(a.job.id), a.job);
   assert.equal(servers.request(2).job.port, 53641);
   assert.equal(servers.request(3).status, 6);
+});
+
+test('a game is only joinable once its server answers, and a failure is reported', async () => {
+  let up = false;
+  const servers = createGameServers({ rcc: { openJob: async () => {}, closeJob: async () => {} }, baseUrl: 'd', address: '127.0.0.1', apiKey: 'k', ports: [53640, 53641], ready: async () => up, readyMs: 60, readyEveryMs: 5 });
+  servers.request(1);
+  servers.request(2);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(servers.request(1).status, 0);
+  up = true;
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(servers.request(1).status, 2);
+  const broken = createGameServers({ rcc: { openJob: async () => {}, closeJob: async () => {} }, baseUrl: 'd', address: '127.0.0.1', apiKey: 'k', ports: [53640, 53641], ready: async () => false, readyMs: 20, readyEveryMs: 5 });
+  broken.request(1);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(broken.request(1).status, 4);
+});
+
+test('the readiness check hears a game server that is listening', async () => {
+  const magic = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
+  const server = dgram.createSocket('udp4');
+  server.on('message', (data, from) => data.includes(magic) && server.send(Buffer.concat([Buffer.from([6]), magic]), from.port, from.address));
+  await new Promise((r) => server.bind(0, '127.0.0.1', r));
+  const { port } = server.address();
+  assert.equal(await answers('127.0.0.1', port), true);
+  await new Promise((r) => server.close(r));
+  assert.equal(await answers('127.0.0.1', port), false);
+});
+
+test('places are converted for the 2018 engine and read again when they change', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'places-'));
+  const file = path.join(dir, '4.rbxlx');
+  fs.writeFileSync(file, '<roblox><url>http://www.roblox.com/asset/?id=5</url></roblox>');
+  assert.match(String(placeForEra(dir, 4)), /rbxassetid:\/\/5/);
+  fs.writeFileSync(file, '<roblox>changed!</roblox>');
+  assert.match(String(placeForEra(dir, 4)), /changed!/);
+  assert.equal(placeForEra(dir, 5), null);
 });
 
 test('client tickets are signed with the join key', () => {

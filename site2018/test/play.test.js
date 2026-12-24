@@ -1,3 +1,4 @@
+import dgram from 'node:dgram';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -34,11 +35,14 @@ test('Play and Join Game open the web client, and staff count as admins in game'
     req.on('end', () => res.end('<a></a>'));
   });
   await new Promise((r) => rcc.listen(0, '127.0.0.1', r));
+  const game = dgram.createSocket('udp4');
+  game.on('message', (data, from) => game.send(data, from.port, from.address));
+  await new Promise((r) => game.bind(0, '127.0.0.1', r));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-'));
   fs.mkdirSync(path.join(dir, 'places'));
   fs.writeFileSync(path.join(dir, 'places', '7.rbxlx'), '<roblox></roblox>');
   const db = openDb(':memory:');
-  const config = loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, RCC_ACCESS_KEY: 'key', RCC_URL: `http://127.0.0.1:${rcc.address().port}/` });
+  const config = loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, RCC_ACCESS_KEY: 'key', GAME_PORTS: `${game.address().port}-${game.address().port}`, RCC_URL: `http://127.0.0.1:${rcc.address().port}/` });
   const server = createApp({ db, config });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const now = Date.now();
@@ -58,7 +62,7 @@ test('Play and Join Game open the web client, and staff count as admins in game'
   });
   try {
     assert.match((await get('www', '/games/start?placeId=7')).to, /\/newlogin\?returnUrl=%2Fgames%2Fstart%3FplaceId%3D7/);
-    assert.match((await get('www', '/games/start?placeId=7', 1)).to, /\/webclient\/web\/play\.html\?placeId=7$/);
+    assert.match((await get('www', '/games/start?placeId=7', 1)).to, /\/play\?placeId=7$/);
     const inAdmins = async (id) => (await get('assetgame', `/Game/LuaWebService/HandleSocialRequest.ashx?method=IsInGroup&playerid=${id}&groupid=1200769`)).body;
     assert.equal(await inAdmins(1), '<Value Type="boolean">false</Value>');
     db.prepare('INSERT INTO staff (user_id, rank, added_at) VALUES (1, 1, 0)').run();
@@ -72,12 +76,13 @@ test('Play and Join Game open the web client, and staff count as admins in game'
     }
     assert.equal(job.status, 2);
     await get('api', `/presence/register-game-presence?visitorId=2&placeId=7&gameId=${job.jobId}`);
-    assert.match((await get('www', '/games/start?userId=2', 1)).to, /\/webclient\/web\/play\.html\?placeId=7$/);
+    assert.match((await get('www', '/games/start?userId=2', 1)).to, /\/play\?placeId=7$/);
     assert.equal((await get('www', '/games/start?userId=2', 3)).status, 404);
     assert.equal((await get('www', '/games/start?userId=2', 2)).status, 404);
   } finally {
     server.close();
     server.closeAllConnections?.();
+    game.close();
     rcc.close();
   }
 });

@@ -1,6 +1,34 @@
 import { randomUUID } from 'node:crypto';
+import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
+import { toEra } from './assetcompat.js';
+
+const OFFLINE = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
+const HELLO = Buffer.concat([Buffer.from([5]), OFFLINE, Buffer.from([5]), Buffer.alloc(400)]);
+const RETRY_FAILED_MS = 10000;
+const KEEP_PLACES = 6;
+
+export function answers(address, port, timeoutMs = 800) {
+  return new Promise((resolve) => {
+    const socket = dgram.createSocket(address.includes(':') ? 'udp6' : 'udp4');
+    const done = (value) => {
+      clearTimeout(timer);
+      socket.removeAllListeners();
+      socket.on('error', () => {});
+      socket.close();
+      resolve(value);
+    };
+    const timer = setTimeout(() => done(false), timeoutMs);
+    socket.on('error', () => done(false));
+    socket.on('message', (m) => {
+      if (m.includes(OFFLINE)) done(true);
+    });
+    socket.send(HELLO, port, address, (err) => {
+      if (err) done(false);
+    });
+  });
+}
 
 const STATUS = { waiting: 0, loading: 1, joining: 2, failed: 4, full: 6 };
 
@@ -33,7 +61,7 @@ export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, max
   });
 }
 
-export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {}, players = () => null, onClosed = () => {}, idleMs = 5 * 60 * 1000, checkMs = 5000 }) {
+export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {}, players = () => null, onClosed = () => {}, idleMs = 5 * 60 * 1000, checkMs = 5000, ready = null, readyMs = 180000, readyEveryMs = 250 }) {
   const jobs = new Map();
   const used = new Set();
   const cleared = Promise.resolve(rcc.closeAllJobs?.())
@@ -43,6 +71,21 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
     for (let p = ports[0]; p <= ports[1]; p++) if (!used.has(p)) return p;
     return null;
   };
+  async function listening(job) {
+    let asked = Date.now();
+    while (!(await ready(address, job.port))) {
+      if (Date.now() - job.started > readyMs) {
+        rcc.closeJob(job.id).catch(() => {});
+        throw new Error(`the game server did not answer on UDP ${address}:${job.port} within ${Math.round(readyMs / 1000)} seconds`);
+      }
+      if (rcc.jobIds && Date.now() - asked > 1500) {
+        asked = Date.now();
+        const alive = await rcc.jobIds().catch(() => null);
+        if (alive && !alive.includes(job.id)) throw new Error('the game server could not load this place; its own log says why');
+      }
+      await new Promise((r) => setTimeout(r, readyEveryMs));
+    }
+  }
   function start(placeId) {
     const port = freePort();
     if (port === null) return null;
@@ -52,9 +95,14 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
     const script = gameServerJob({ id: job.id, placeId, port, baseUrl, address, apiKey });
     cleared
       .then(() => rcc.openJob({ id: job.id, expiration, name: job.id, script, args: [] }))
-      .then(() => { job.state = 'running'; log(`game job ${job.id} place ${placeId} on ${port}`); })
+      .then(() => ready && listening(job))
+      .then(() => {
+        job.state = 'running';
+        log(`game job ${job.id} place ${placeId} on ${port}, ready after ${((Date.now() - job.started) / 1000).toFixed(1)} s`);
+      })
       .catch((e) => {
         job.state = 'failed';
+        job.failedAt = Date.now();
         job.error = e.message;
         used.delete(port);
         log(`game job ${job.id} place ${placeId} failed: ${e.message}`);
@@ -106,6 +154,7 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
     verify,
     request(placeId) {
       let job = jobs.get(placeId);
+      if (job?.state === 'failed' && ready && Date.now() - job.failedAt < RETRY_FAILED_MS) return { status: STATUS.failed, job };
       if (!job || job.state === 'failed') job = start(placeId);
       if (!job) return { status: STATUS.full, job: null };
       return { status: job.state === 'running' ? STATUS.joining : STATUS.waiting, job };
@@ -140,6 +189,27 @@ export function loadPlace(dir, placeId) {
   for (const ext of ['rbxlx', 'rbxl']) {
     try {
       return fs.readFileSync(path.join(dir, `${placeId}.${ext}`));
+    } catch {}
+  }
+  return null;
+}
+
+const converted = new Map();
+
+export function placeForEra(dir, placeId) {
+  if (!Number.isSafeInteger(placeId) || placeId <= 0) return null;
+  for (const ext of ['rbxlx', 'rbxl']) {
+    const file = path.join(dir, `${placeId}.${ext}`);
+    try {
+      const { mtimeMs, size } = fs.statSync(file);
+      const tag = `${mtimeMs}-${size}`;
+      const known = converted.get(file);
+      if (known?.tag === tag) return known.data;
+      const data = toEra(fs.readFileSync(file));
+      converted.delete(file);
+      converted.set(file, { tag, data });
+      if (converted.size > KEEP_PLACES) converted.delete(converted.keys().next().value);
+      return data;
     } catch {}
   }
   return null;

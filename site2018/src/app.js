@@ -1,6 +1,6 @@
 import { MEMBERSHIPS } from './economy.js';
 import { createJoinKeys } from './joinkeys.js';
-import { clientTicket, createGameServers, loadPlace } from './game.js';
+import { answers, clientTicket, createGameServers, loadPlace, placeForEra } from './game.js';
 import { createGameServices, placeInfo } from './gameservices.js';
 import { createGames } from './games.js';
 import { createPages } from './pages.js';
@@ -23,6 +23,7 @@ import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { createGameReportRoute, createReports } from './reports.js';
+import { createPlaceholders } from './placeholders.js';
 import { createAssetReview } from './assetreview.js';
 import { brandFiles, rename } from './brand.js';
 import { contentPolicy, stayHome } from './links.js';
@@ -53,7 +54,7 @@ const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
-PAGE_FILES['/pages/admin-background.svg'] = path.join(HERE, '..', 'vendor', 'brand', 'admin-background.svg');
+for (const name of ['backdrop-marks.svg', 'backdrop-wordmark.svg']) PAGE_FILES[`/pages/${name}`] = path.join(HERE, '..', 'vendor', 'brand', name);
 const PAGE_VERSION = hashToken(Object.values(PAGE_FILES).filter((f) => !f.endsWith('.woff2') && fs.existsSync(f)).map((f) => fs.readFileSync(f, 'utf8')).join('\n')).slice(0, 12);
 const GUEST_COOKIE = 'rbxcsrf';
 const ROBLOX_ADMIN_GROUP = 1200769;
@@ -156,6 +157,10 @@ export function createApp({ db, config, now = () => Date.now() }) {
     publicKeys: joinKeys.publicKeys,
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
     origins: { base: site.host('www'), api: site.origin('api'), domain: config.domain },
+    placeOf(id) {
+      const g = games.game(id);
+      return g && { name: g.name, creator: g.creatorName, icon: `/asset-thumbnail/image?assetId=${id}&width=576&height=324&format=png`, leaveUrl: `/games/${id}/${g.slug}` };
+    },
   });
   const GAME_SESSION_MS = 6 * 60 * 60 * 1000;
   const mintGameToken = (userId) => {
@@ -163,7 +168,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     stmt.insertSession.run(hashToken(token), userId, now() + GAME_SESSION_MS);
     return token;
   };
-  const assets = createAssetCache({ dir: path.join(config.assetCacheDir, '2018') });
+  const assets = createAssetCache({ dir: path.join(config.assetCacheDir, '2018'), log: (text) => console.error(text) });
   const staff = createStaff({ db, now });
   const PLACEHOLDER_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAEklEQVR4nGNYvGjpf2TMQLoAACcGLpEKiqLnAAAAAElFTkSuQmCC', 'base64');
   const review = createAssetReview({ db, now, vendorDir: config.vendorDir, placeholder: PLACEHOLDER_PNG });
@@ -192,6 +197,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     address: config.gameAddress,
     apiKey: 'RCCService',
     ports: config.gamePorts,
+    ready: answers,
     log: (m) => console.log(m),
   });
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
@@ -556,7 +562,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
       const friend = Number(url.searchParams.get('userId') ?? 0);
       const placeId = url.searchParams.has('userId') ? pages.followPlace(user, friend) : Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
-      return redirect(res, `/webclient/web/play.html?placeId=${placeId}`);
+      return redirect(res, `/play?placeId=${placeId}`);
+    }
+    if (req.method === 'GET' && /^\/play\/?$/i.test(p)) {
+      if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (await webclient(req, res, new URL('/webclient/web/play.html', url), user, mintGameToken)) return;
+      return notFound(res);
     }
     if (user) {
       games.touch(user.id);
@@ -754,7 +765,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (lp === '/asset/' || lp === '/asset' || lp === '/v1/asset/' || lp === '/v1/asset') {
       const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
       const id = Number(query.get('id') ?? query.get('assetversionid'));
-      const place = loadPlace(path.join(config.gameDir, 'places'), id);
+      const place = placeForEra(path.join(config.gameDir, 'places'), id);
       if (place) {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
         res.end(place);
@@ -876,7 +887,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
         joinScriptUrl,
         authenticationUrl: `${site.origin('www')}/Login/Negotiate.ashx`,
         authenticationTicket: joinScriptUrl ? 'session' : null,
-        message: null,
+        message: status === 4 ? 'This game could not be started.' : null,
       });
       return true;
     }
@@ -949,6 +960,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, recent: (userId, kind) => pages.recentItems(userId, kind), json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
   const places = path.join(config.gameDir, 'places');
   const thumbnails = createThumbnails({
+    missing: assets.failures,
     dir: config.thumbnailDir,
     rcc: config.thumbnailRccUrl ? createRcc(config.thumbnailRccUrl, { timeoutMs: 60000 }) : null,
     avatars,
@@ -966,7 +978,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     productPlace: (id) => products.find(id)?.placeId ?? 0,
     thumbnails,
     origin: site.origin,
-    placeholder: PLACEHOLDER_PNG,
+    placeholder: createPlaceholders({ vendorDir: config.vendorDir, png: PLACEHOLDER_PNG }),
     json,
     isPlace: (id) => Boolean(placeInfo(places, id)),
     userExists: (id) => Boolean(userExists.get(id)),
@@ -999,6 +1011,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
     if (sub === 'ecsv2') return pixel(res);
+    if (sub === 'games.api' && /^\/v[\d.]+\/refresh\/?$/i.test(p)) return json(res, 200, {});
     if (sub === 'ephemeralcounters.api' || sub === 'ephemeralcounters') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       return res.end('{}');

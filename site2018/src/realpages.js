@@ -190,12 +190,12 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
   const currentPrice = (item) => (item.limited && !item.onSale ? item.best : item.offSale ? null : item.price ?? 0);
   function cardPrice(item) {
     if (item.limited && !item.onSale) return { Price: item.original ?? item.price, BestPrice: item.best, NoPriceText: item.best === null ? 'No Resellers' : null, HasSecondaryInfo: Boolean(item.best !== null && (item.original ?? item.price)), Remaining: null };
-    return { Price: item.price ?? 0, BestPrice: null, NoPriceText: item.price ? null : 'Free', HasSecondaryInfo: Boolean(item.limited), Remaining: item.limited ? item.remaining : null };
+    return { Price: item.price ?? 0, BestPrice: null, NoPriceText: item.offSale ? 'Offsale' : item.price ? null : 'Free', HasSecondaryInfo: Boolean(item.limited), Remaining: item.limited ? item.remaining : null };
   }
 
   const listed = (item) => ({
     Name: item.name, AbsoluteUrl: link(item), Thumbnail: { Final: true, Url: picture(item, 150), RetryUrl: null }, ...cardPrice(item),
-    Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price,
+    Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price && !item.offSale,
   });
 
   function catalogItems(params) {
@@ -213,6 +213,8 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       list = [...list].sort((a, b) => n.get(b) - n.get(a));
     }
     const sort = Number(params.get('sorttype'));
+    if (String(params.get('includenotforsale') ?? '').toLowerCase() !== 'true') list = list.filter((i) => !i.offSale);
+    if (sort === 3) list = [...list].sort((a, b) => (b.added ?? 0) - (a.added ?? 0));
     const minimum = Number(params.get('pxmin')) || 0;
     const maximum = Number(params.get('pxmax')) || 0;
     const kind = Number(params.get('currencytype')) || 0;

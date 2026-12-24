@@ -2,21 +2,43 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<base href="/webclient/web/">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>RYZON</title>
+<link rel="preload" as="image" href="../content/content/textures/loading/robloxTilt.png">
 <style>
-html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
-#screen { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
-@font-face { font-family: "Game Text"; font-weight: 700; src: url(../content/content/fonts/SourceSansPro-Bold.ttf); }
-#field { position: fixed; box-sizing: border-box; margin: 0; padding: 0 4px; border: 0; outline: none; overflow: hidden; resize: none; color: #1b1b1b; background: rgba(255, 255, 255, 0.85); font: 700 14px "Game Text", Arial, sans-serif; }
-#field[hidden] { display: none; }
-#status { position: fixed; left: 50%; bottom: 48px; transform: translateX(-50%); color: #fff; font: 16px "Source Sans Pro", Arial, sans-serif; background: rgba(0, 0, 0, 0.6); padding: 8px 16px; border-radius: 4px; }
+@font-face { font-family: "Source Sans"; font-weight: 300; src: url(../content/content/fonts/SourceSansPro-Light.ttf); }
+@font-face { font-family: "Source Sans"; font-weight: 400; src: url(../content/content/fonts/SourceSansPro-Regular.ttf); }
+@font-face { font-family: "Source Sans"; font-weight: 700; src: url(../content/content/fonts/SourceSansPro-Bold.ttf); }
+html, body { margin: 0; height: 100%; background: #2d2d2d; overflow: hidden; }
+.view { position: fixed; inset: 0; width: 100vw; height: 100vh; }
+#screen { position: fixed; inset: 0; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+#field { position: fixed; box-sizing: border-box; margin: 0; padding: 0 4px; border: 0; outline: none; overflow: hidden; resize: none; color: #1b1b1b; background: rgba(255, 255, 255, 0.85); font: 700 14px "Source Sans", Arial, sans-serif; }
+[hidden] { display: none !important; }
+#loading { position: fixed; inset: 0; background: #2d2d2d; color: #fff; font-family: "Source Sans", Arial, sans-serif; cursor: default; user-select: none; }
+#place-info { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 25px; }
+#place-icon { flex: none; opacity: 0; object-fit: cover; }
+#place-icon.shown { opacity: 1; }
+.label { flex: none; display: flex; justify-content: center; text-align: center; overflow: hidden; }
+.label span { display: block; max-width: 100%; overflow-wrap: break-word; }
+#place-name { align-items: flex-end; }
+#place-creator, #ui-message { align-items: center; font-weight: 300; }
+#ui-message { margin: 5px 0; }
+#spinner { position: absolute; right: 5%; bottom: 5%; }
+#loading-close { position: absolute; top: 5px; right: 5px; width: 32px; height: 32px; padding: 0; border: 0; background: url(../content/content/textures/loading/cancelButton.png) center / 100% 100%; opacity: 0; visibility: hidden; transition: opacity 0.59s linear; }
+#loading-close.shown { opacity: 1; visibility: visible; }
+#loading-error { position: fixed; top: 36px; left: 25%; width: 50%; height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; background: #fd4448; color: #fff; font: 700 14px "Source Sans", Arial, sans-serif; }
 </style>
 </head>
 <body>
-<canvas id="screen" tabindex="0"></canvas>
+<div id="screen" tabindex="0"></div>
 <textarea id="field" hidden autocomplete="off" autocapitalize="sentences" enterkeyhint="send" aria-label="Game text"></textarea>
-<div id="status">Starting</div>
+<div id="loading">
+<div id="place-info"><img id="place-icon" alt=""><div id="place-name" class="label"><span></span></div><div id="place-creator" class="label"><span></span></div><div id="ui-message" class="label" role="status"><span></span></div></div>
+<img id="spinner" alt="Loading" src="../content/content/textures/loading/robloxTilt.png">
+<button id="loading-close" type="button" aria-label="Leave"></button>
+</div>
+<div id="loading-error" role="alert" hidden><span></span></div>
 <script type="module" src="main.js"></script>
 </body>
 </html>

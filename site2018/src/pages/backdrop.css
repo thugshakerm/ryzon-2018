@@ -1,7 +1,12 @@
-html body#rbx-body { background: #f2f4f5; }
+html body#rbx-body { background: linear-gradient(#fff, #eff0f1) fixed; }
 html:root { background: none; }
-#rbx-body::before { content: ''; position: fixed; inset: 40px 0 0; z-index: -1; background: url(/pages/admin-background.svg) center / cover no-repeat; pointer-events: none; }
+#rbx-body::before, #rbx-body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+#rbx-body::before { inset: -1000px 0 0 -1000px; background: url(/pages/backdrop-marks.svg) 0 0 / 1000px 1000px; animation: backdrop-drift 80s linear infinite; }
+#rbx-body::after { inset: 40px 0 0 0; background: url(/pages/backdrop-wordmark.svg) center / min(62%, 900px) auto no-repeat; animation: backdrop-float 14s ease-in-out infinite alternate; }
 #rbx-body .container-main > .content, #rbx-body .container-main { background: none; }
 @media (min-width: 1145px) {
-  #rbx-body:has(.rbx-left-col)::before { left: 175px; }
+  #rbx-body:has(.rbx-left-col)::after { left: 175px; }
 }
+@keyframes backdrop-drift { to { transform: translate(1000px, 1000px); } }
+@keyframes backdrop-float { from { transform: translateY(-10px); } to { transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { #rbx-body::before, #rbx-body::after { animation: none; } }

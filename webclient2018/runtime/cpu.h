@@ -26,6 +26,7 @@ struct Cpu {
         int64_t sd[32];
     } x;
     void *host;
+    uint32_t hostarg;
 };
 
 typedef void (*GuestFn)(Cpu *);

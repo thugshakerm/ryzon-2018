@@ -11,3 +11,4 @@
 @media (min-width: 1145px) and (max-width: 1687px) {
   .container-main, .container-footer { padding-left: 187px; }
 }
+.content-no-ads .messages-container { float: none; margin: 0 auto; }

@@ -5,16 +5,18 @@ const CLOCK_BASE = 1700000000000;
 import { createAudio } from './audio.mjs';
 import { netClient } from './net-worker.mjs';
 
+const NO_SURFACE = { getCanvas: () => null, getSize: () => [1280, 720], canvas() {}, present() {} };
+
 export class GuestAbort extends Error {}
 
 const decoder = new TextDecoder();
 const math1 = [Math.sin, Math.cos, Math.tan, Math.asin, Math.acos, Math.atan, Math.exp, Math.log, Math.log10, Math.sinh, Math.cosh, Math.tanh, (v) => 2 ** v, Math.log2, Math.cbrt];
 const math2 = [Math.pow, Math.atan2, (a, b) => a % b];
 
-export function createEnv({ memory, config, write, spawn, log, loadFile, getCanvas = () => null, onFrame, audioSink, netPort }) {
+export function createEnv({ memory, config, write, spawn, log, loadFile, surface = NO_SURFACE, audioSink, netPort }) {
   let x;
   const java = createJava(() => x, config, log);
-  const glHost = createGL({ memory, getExports: () => x, getCanvas, log, onFrame });
+  const glHost = createGL({ memory, getExports: () => x, getCanvas: surface.getCanvas, getSize: surface.getSize, log });
   const audio = createAudio({ memory, getExports: () => x, log, sink: audioSink, buffer: config.audioTable });
   const net = netClient(memory, netPort);
   const env = {
@@ -22,6 +24,8 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, getCanv
     js_jni_call: java.js_jni_call,
     js_jni_field: java.js_jni_field,
     js_gl: glHost.js_gl,
+    js_canvas: surface.canvas,
+    js_present: surface.present,
     js_fmod: audio.js_fmod,
     js_net: net.js_net,
     js_write(fd, ptr, len) {

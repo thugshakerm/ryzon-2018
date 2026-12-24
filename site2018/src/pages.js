@@ -252,7 +252,7 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
   const market = createMarket({ db, now, wardrobe, prices, economy });
   avatars.restrict((userId, item) => {
     const known = market.find(item.kind ?? 'asset', item.id);
-    if (!known || (!known.limited && !known.price) || market.owns(userId, known)) return true;
+    if (!known || (!known.limited && !known.price && !known.offSale) || market.owns(userId, known)) return true;
     return known.kind === 'asset' && market.inventory(userId).some((i) => i.items?.includes(known.id));
   });
   const groupPages = createGroupPages({ ...common, review, groups, templates, redirect, sendFile, www, image, profileUrl, games, count, user: (id) => q.user.get(id) });

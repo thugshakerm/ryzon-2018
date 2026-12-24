@@ -76,6 +76,12 @@ static int64_t qaddsub(int64_t x, int64_t y, int es, int sgn, int sub) {
     return a + b < a ? -1 : (int64_t)(a + b);
 }
 
+static uint32_t polymul(uint32_t x, uint32_t y) {
+    uint32_t r = 0;
+    for (int i = 0; i < 8; i++) if (y >> i & 1) r ^= x << i;
+    return r;
+}
+
 static uint32_t recip_step(double a) {
     double r = 512.0 / ((double)(int)(a * 512.0) + 0.5);
     return (uint32_t)(256.0 * r + 0.5);
@@ -105,7 +111,7 @@ static uint32_t rsqrte32(uint32_t x) {
     return ((380 - exp) / 2) << 23 | (s & 0xff) << 15;
 }
 
-void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int scalar, int nbytes) {
+void nv3_slow(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int scalar, int nbytes) {
     uint8_t a[16], b[16], dst[16], out[32];
     int nb = nbytes ? nbytes : bytes;
     __builtin_memcpy(a, R8(c, n), (size_t)nb);
@@ -162,7 +168,7 @@ void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int sc
             int64_t acc = get(dst + i * es * 2, es * 2, sgn);
             int64_t r;
             switch (op) {
-            case NV_MULL: r = x * y; break;
+            case NV_MULL: r = et == 'p' ? (int64_t)polymul((uint32_t)x, (uint32_t)y) : x * y; break;
             case NV_MLAL: r = acc + x * y; break;
             case NV_MLSL: r = acc - x * y; break;
             case NV_ADDL: case NV_ADDW: r = x + y; break;
@@ -210,7 +216,7 @@ void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int sc
                 switch (op) {
                 case NV_ADD: r = x + y; break;
                 case NV_SUB: r = x - y; break;
-                case NV_MUL: r = x * y; break;
+                case NV_MUL: r = et == 'p' ? (int64_t)polymul((uint32_t)x, (uint32_t)y) : x * y; break;
                 case NV_MLA: r = z + x * y; break;
                 case NV_MLS: r = z - x * y; break;
                 case NV_MAX: r = x > y ? x : y; break;
@@ -250,7 +256,7 @@ void nv3(Cpu *c, int op, char et, int es, int d, int n, int m, int bytes, int sc
     __builtin_memcpy(R8(c, d), out, (size_t)bytes);
 }
 
-void nv2(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) {
+void nv2_slow(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) {
     uint8_t a[16], out[16], dd[16];
     __builtin_memcpy(a, R8(c, m), (size_t)mbytes);
     __builtin_memcpy(dd, R8(c, d), (size_t)dbytes);
@@ -359,7 +365,7 @@ void nv2(Cpu *c, int op, char et, int es, int d, int m, int dbytes, int mbytes) 
     __builtin_memcpy(R8(c, d), out, (size_t)dbytes);
 }
 
-void nvs(Cpu *c, int op, char et, int es, int d, int m, int imm, int dbytes, int mbytes) {
+void nvs_slow(Cpu *c, int op, char et, int es, int d, int m, int imm, int dbytes, int mbytes) {
     uint8_t a[16], out[16], dd[16];
     __builtin_memcpy(a, R8(c, m), (size_t)mbytes);
     __builtin_memcpy(dd, R8(c, d), (size_t)dbytes);
@@ -404,15 +410,15 @@ void nvs(Cpu *c, int op, char et, int es, int d, int m, int imm, int dbytes, int
     __builtin_memcpy(R8(c, d), out, (size_t)dbytes);
 }
 
-void nv_dup_r(Cpu *c, int d, int bytes, int es, uint32_t v) {
+void nv_dup_r_slow(Cpu *c, int d, int bytes, int es, uint32_t v) {
     for (int i = 0; i < bytes; i += es) put(R8(c, d + i), es, v);
 }
 
-void nv_dup_r64(Cpu *c, int d, int bytes, uint64_t v) {
+void nv_dup_r64_slow(Cpu *c, int d, int bytes, uint64_t v) {
     for (int i = 0; i < bytes; i += 8) put(R8(c, d + i), 8, (int64_t)v);
 }
 
-void nv_imm(Cpu *c, int d, int bytes, int es, uint32_t v, int kind) {
+void nv_imm_slow(Cpu *c, int d, int bytes, int es, uint32_t v, int kind) {
     for (int i = 0; i < bytes; i += es) {
         uint64_t x = (uint64_t)get(R8(c, d + i), es, 0);
         if (kind == 0) x |= v;
@@ -422,13 +428,13 @@ void nv_imm(Cpu *c, int d, int bytes, int es, uint32_t v, int kind) {
     }
 }
 
-void nv_dup(Cpu *c, int d, int bytes, int es, int src) {
+void nv_dup_slow(Cpu *c, int d, int bytes, int es, int src) {
     uint8_t e[8];
     __builtin_memcpy(e, R8(c, src), (size_t)es);
     for (int i = 0; i < bytes; i += es) __builtin_memcpy(R8(c, d + i), e, (size_t)es);
 }
 
-void nv_ext(Cpu *c, int d, int n, int m, int bytes, int shift) {
+void nv_ext_slow(Cpu *c, int d, int n, int m, int bytes, int shift) {
     uint8_t cat[32];
     __builtin_memcpy(cat, R8(c, n), (size_t)bytes);
     __builtin_memcpy(cat + bytes, R8(c, m), (size_t)bytes);
@@ -447,7 +453,7 @@ void nv_tbl(Cpu *c, int d, int tbl, int len, int m, int extend) {
     __builtin_memcpy(R8(c, d), out, 8);
 }
 
-void nv_cvt(Cpu *c, const char *kind, int d, int m, int bytes, int fbits) {
+void nv_cvt_slow(Cpu *c, const char *kind, int d, int m, int bytes, int fbits) {
     double scale = 1;
     for (int i = 0; i < fbits; i++) scale *= 2;
     for (int i = 0; i < bytes; i += 4) {
@@ -464,7 +470,7 @@ void nv_cvt(Cpu *c, const char *kind, int d, int m, int bytes, int fbits) {
     }
 }
 
-void nv_ldst(Cpu *c, uint32_t addr, int k, int es, const uint16_t *regs, int nregs, int mode, int lane, int store) {
+void nv_ldst_slow(Cpu *c, uint32_t addr, int k, int es, const uint16_t *regs, int nregs, int mode, int lane, int store) {
     if (mode == 0) {
         if (k == 1) {
             for (int r = 0; r < nregs; r++) {
@@ -500,7 +506,7 @@ void nv_ldst(Cpu *c, uint32_t addr, int k, int es, const uint16_t *regs, int nre
     }
 }
 
-void nv_cmpz(Cpu *c, int op, char et, int es, int d, int m, int bytes) {
+void nv_cmpz_slow(Cpu *c, int op, char et, int es, int d, int m, int bytes) {
     uint8_t out[16];
     const uint8_t *src = R8(c, m);
     for (int i = 0; i < bytes; i += es) {

@@ -64,6 +64,7 @@ void rt_invoke(Cpu *c, uint32_t addr, int nargs, const uint32_t *args);
 uint32_t rt_guest_call(Cpu *c, uint32_t addr, int nargs, ...);
 uint32_t rt_guest_calla(Cpu *c, uint32_t addr, int nargs, const uint32_t *args);
 void rt_jni_init(void);
+void rt_index_functions(void);
 int rt_wait(uint32_t *addr, uint32_t expected, int64_t timeout_ns);
 uint32_t rt_wake(uint32_t *addr, uint32_t count);
 uint32_t rt_futex(Cpu *c, uint32_t addr, uint32_t op, uint32_t val, uint32_t ts);
@@ -71,7 +72,6 @@ uint32_t rt_futex(Cpu *c, uint32_t addr, uint32_t op, uint32_t val, uint32_t ts)
 #define RT_HOSTFN_BASE 0x00f00000u
 #define RT_HOSTFN_STRIDE 8u
 #define RT_HOSTFN_MAX 4096u
-extern uint32_t rt_hostfn_arg;
 uint32_t rt_hostfn(GuestFn fn, uint32_t arg);
 
 extern uint32_t rt_data_end;

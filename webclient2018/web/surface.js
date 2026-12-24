@@ -1,14 +1,26 @@
-const BUFFERS = 2;
+const BUFFERS = 3;
+const HIDDEN_FRAME_MS = 250;
 
-export function createSurface(size) {
+export const canSuspend = typeof WebAssembly.Suspending === 'function' && typeof WebAssembly.promising === 'function';
+
+export function createSurface(size, suspending) {
   let canvas = null;
+  let direct = false;
   let gl = null;
   let packs = null;
   let shared = null;
   let frames = 0;
+  let arrived = null;
   const view = new Int32Array(size);
   const width = () => Math.max(1, Atomics.load(view, 0));
   const height = () => Math.max(1, Atomics.load(view, 1));
+
+  function fit() {
+    const w = width();
+    const h = height();
+    if (canvas.width !== w) canvas.width = w;
+    if (canvas.height !== h) canvas.height = h;
+  }
 
   function prepare(w, h) {
     if (shared && shared.width === w && shared.height === h) return;
@@ -43,22 +55,57 @@ export function createSurface(size) {
     if (bound) gl.bindFramebuffer(gl.READ_FRAMEBUFFER, bound);
   }
 
+  function nextFrame() {
+    return new Promise((resolve) => {
+      const timer = setTimeout(resolve, HIDDEN_FRAME_MS);
+      requestAnimationFrame(() => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+  }
+
+  function count() {
+    if (Atomics.add(view, 2, 1) === 0) postMessage({ op: 'drawn' });
+  }
+
+  function claim() {
+    if (direct) return undefined;
+    canvas = null;
+    gl = null;
+    postMessage({ op: 'canvas', width: width(), height: height() });
+    return new Promise((resolve) => {
+      arrived = (offered) => {
+        canvas = offered;
+        direct = true;
+        resolve();
+      };
+    });
+  }
+
+  async function show() {
+    count();
+    await nextFrame();
+    fit();
+  }
+
+  function copyOut() {
+    if (!canvas) return;
+    gl ??= canvas.getContext('webgl2');
+    if (!gl || gl.isContextLost()) return;
+    count();
+    read(canvas.width, canvas.height);
+    fit();
+  }
+
   return {
+    receive: (offered) => arrived?.(offered),
+    getSize: () => [width(), height()],
     getCanvas() {
       if (!canvas) canvas = new OffscreenCanvas(width(), height());
       return canvas;
     },
-    onFrame() {
-      if (!canvas) return;
-      gl ??= canvas.getContext('webgl2');
-      if (!gl || gl.isContextLost()) return;
-      read(canvas.width, canvas.height);
-      const w = width();
-      const h = height();
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-    },
+    canvas: suspending ? new WebAssembly.Suspending(claim) : () => {},
+    present: suspending ? new WebAssembly.Suspending(() => (direct ? show() : copyOut())) : copyOut,
   };
 }

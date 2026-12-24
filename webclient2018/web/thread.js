@@ -1,11 +1,18 @@
 import { startRuntime } from './runtime.js';
-import { createSurface } from './surface.js';
+import { canSuspend, createSurface } from './surface.js';
 
-onmessage = async (ev) => {
-  const { module, memory, config, tid, stackTop, netPort } = ev.data;
-  const surface = createSurface(config.size);
-  const { x } = await startRuntime({ module, memory, config, tid, netPort, getCanvas: surface.getCanvas, onFrame: surface.onFrame });
+let surface = null;
+
+async function run({ module, memory, config, tid, stackTop, netPort }) {
+  surface = createSurface(config.size, canSuspend);
+  const { x } = await startRuntime({ module, memory, config, tid, netPort, surface });
   x.rt_set_stack(stackTop);
-  x.rt_thread_main(tid);
+  if (canSuspend) await WebAssembly.promising(x.rt_thread_main)(tid);
+  else x.rt_thread_main(tid);
   postMessage({ op: 'exit', tid });
+}
+
+onmessage = (ev) => {
+  if (ev.data.op === 'canvas') surface.receive(ev.data.canvas);
+  else return run(ev.data);
 };

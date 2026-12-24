@@ -4,16 +4,31 @@ import { toEra } from './assetcompat.js';
 
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_VERSION_PROBES = 24;
+const TRIES = 4;
 
-export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.com/v1/asset/?id=', fetchImpl = fetch, cutoff = Date.parse('2019-01-01T00:00:00Z') }) {
+export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.com/v1/asset/?id=', fetchImpl = fetch, cutoff = Date.parse('2019-01-01T00:00:00Z'), retryMs = 500, log = () => {} }) {
   const inflight = new Map();
+  let failures = 0;
 
   function file(id) {
     return path.join(dir, `${id}`);
   }
 
   async function request(id, version) {
-    const r = await fetchImpl(`${source}${id}${version ? `&version=${version}` : ''}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' } });
+    let r;
+    for (let attempt = 1; ; attempt++) {
+      let problem;
+      try {
+        r = await fetchImpl(`${source}${id}${version ? `&version=${version}` : ''}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' } });
+        if (r.status !== 429 && r.status < 500) break;
+        await r.body?.cancel();
+        problem = `Roblox answered ${r.status}`;
+      } catch (err) {
+        problem = err.cause?.message || err.message;
+      }
+      if (attempt === TRIES) throw new Error(problem);
+      await new Promise((resolve) => setTimeout(resolve, retryMs * 2 ** (attempt - 1)));
+    }
     if (!r.ok) {
       await r.body?.cancel();
       return null;
@@ -79,10 +94,14 @@ export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.c
     } catch {
     }
     if (!inflight.has(id)) {
-      inflight.set(id, download(id).catch(() => null).finally(() => inflight.delete(id)));
+      inflight.set(id, download(id).catch((err) => {
+        failures++;
+        log(`asset ${id} could not be downloaded: ${err.message}`);
+        return null;
+      }).finally(() => inflight.delete(id)));
     }
     return inflight.get(id);
   }
 
-  return { get };
+  return { get, failures: () => failures };
 }

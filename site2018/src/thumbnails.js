@@ -28,7 +28,7 @@ export function thumbnailJob({ type, placeId = 0, userId = 0, domain, args }) {
   });
 }
 
-export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, batchDelay = 500, log = () => {} }) {
+export function createThumbnails({ missing = () => 0, dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, batchDelay = 500, log = () => {} }) {
   const inflight = new Map();
   const models = createModels({ dir: path.join(dir, 'models') });
   let tail = Promise.resolve();
@@ -50,8 +50,10 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
       if (inflight.has(name)) return inflight.get(name);
     }
     const work = (async () => {
+      const before = missing();
       const image = await make();
       if (!image || image.length > MAX_IMAGE || !image.subarray(0, 4).equals(PNG)) return null;
+      if (missing() !== before) return image;
       fs.mkdirSync(dir, { recursive: true });
       const tmp = `${file}.${process.pid}.tmp`;
       fs.writeFileSync(tmp, image);
@@ -146,19 +148,19 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
   return {
     look,
     modelPart: models.partFile,
-    avatarModel: (userId) => model(`figure-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
+    avatarModel: (userId) => model(`figure2-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
     outfitLook: (id) => createHash('sha256').update(JSON.stringify(avatars.outfitForGame(id) ?? null)).digest('hex').slice(0, 12),
     outfit(id, width) {
       const avatar = rcc && avatars.outfitForGame(id);
       if (!avatar) return Promise.resolve(null);
       const size = nearest(AVATAR_SIZES, width);
-      return cached(`body-${hash(avatar)}-${size}-smooth.png`, () => queued(() => smooth('Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${OUTFIT_USER_BASE + id}`, 'PNG'], size, [], 0)));
+      return cached(`body-${hash(avatar)}-${size}-s2.png`, () => queued(() => smooth('Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${OUTFIT_USER_BASE + id}`, 'PNG'], size, [], 0)));
     },
     avatar(userId, width, headshot = false) {
       if (!rcc) return Promise.resolve(null);
       const size = nearest(AVATAR_SIZES, width);
       const kind = headshot ? 'head' : 'body';
-      return cached(`${kind}-${look(userId)}-${size}-smooth.png`, () =>
+      return cached(`${kind}-${look(userId)}-${size}-s2.png`, () =>
         queued(() => {
           const url = `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`;
           return headshot
@@ -175,7 +177,7 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
       if (!rcc || !file) return null;
       const { mtimeMs } = fs.statSync(file);
       const [w, h] = width > height * 1.2 ? PLACE_SIZES[1] : PLACE_SIZES[0];
-      return cached(`place-${id}-${Math.floor(mtimeMs)}-${w}.png`, () => queued(() => render('Place', [`${apiOrigin.replace('//api.', '//assetgame.')}/asset/?id=${id}`, 'PNG', w, h, `${wwwOrigin}/`, id], 0, id)));
+      return cached(`place-${id}-${Math.floor(mtimeMs)}-${w}-s2.png`, () => queued(() => render('Place', [`${apiOrigin.replace('//api.', '//assetgame.')}/asset/?id=${id}`, 'PNG', w, h, `${wwwOrigin}/`, id], 0, id)));
     },
     asset(id, width, bundle = false) {
       const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);
@@ -197,9 +199,9 @@ const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumb
 const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
 
 export function createThumbnailRoutes({ held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
-  const send = (res, image, age = 3600) => {
-    const body = image ?? placeholder;
-    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': body.length, 'Cache-Control': image ? `public, max-age=${age}` : 'no-store' });
+  const reply = (req, res, image, age, kind, width, height) => {
+    const { body, type } = image ? { body: image, type: 'image/png' } : placeholder(req, kind, width, height);
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': image ? `public, max-age=${age}` : 'no-store' });
     res.end(body);
   };
 
@@ -208,9 +210,11 @@ export function createThumbnailRoutes({ held = () => false, picture = () => null
     const p = url.pathname.replace(/\/{2,}/g, '/').replace(/(.)\/$/, '$1').toLowerCase();
     const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
     const width = Math.min(1000, Math.max(1, Number(query.get('width') ?? query.get('x')) || 150));
+    const height = Math.min(1000, Math.max(1, Number(query.get('height') ?? query.get('y')) || width));
+    const send = (response, image, age = 3600, kind = 'asset') => reply(req, response, image, age, kind, width, height);
     if (p === '/outfit-thumbnail/image') {
       const id = Number(query.get('useroutfitid'));
-      send(res, Number.isSafeInteger(id) ? await thumbnails.outfit(id, width) : null);
+      send(res, Number.isSafeInteger(id) ? await thumbnails.outfit(id, width) : null, 3600, 'avatar');
       return true;
     }
     if (p === '/bundle-thumbnail/image') {
@@ -253,7 +257,7 @@ export function createThumbnailRoutes({ held = () => false, picture = () => null
       if (avatar[2] === 'json' || avatar[4]) {
         const address = known ? `${origin('www')}/${head ? 'headshot' : 'avatar'}-thumbnail/image?userId=${userId}&width=${width}&height=${width}&format=png&v=${thumbnails.look(userId)}` : `${origin('www')}/images/webclient/placeholder.png`;
         json(res, 200, { Url: address, Final: true, SubstitutionType: 0 });
-      } else send(res, known ? await thumbnails.avatar(userId, width, head) : null);
+      } else send(res, known ? await thumbnails.avatar(userId, width, head) : null, 3600, head ? 'headshot' : 'avatar');
       return true;
     }
     const asset = ASSET_ROUTE.exec(p);
@@ -263,13 +267,14 @@ export function createThumbnailRoutes({ held = () => false, picture = () => null
       json(res, 200, { Url: `${origin('www')}/asset-thumbnail/image?assetId=${Number.isSafeInteger(id) ? id : 0}&width=${width}&height=${Number(query.get('height')) || width}&format=png`, Final: true, SubstitutionType: 0 });
       return true;
     }
-    if (Number.isSafeInteger(id) && held(req, res, id, width, Math.min(1000, Math.max(1, Number(query.get('height') ?? query.get('y')) || width)))) return true;
+    if (Number.isSafeInteger(id) && held(req, res, id, width, height)) return true;
     const own = Number.isSafeInteger(id) ? picture(id) : null;
     if (own) send(res, own, 60);
     else if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
     else if (productPlace(id)) send(res, await thumbnails.place(productPlace(id), width, width));
     else if (id > PACKAGE_BASE) send(res, await thumbnails.asset(id - PACKAGE_BASE, width, true));
-    else send(res, isPlace(id) ? await thumbnails.place(id, width, Number(query.get('height') ?? query.get('y')) || width) : await thumbnails.asset(id, width), isPlace(id) ? 60 : 3600);
+    else if (isPlace(id)) send(res, await thumbnails.place(id, width, height), 60, 'game');
+    else send(res, await thumbnails.asset(id, width));
     return true;
   };
 }

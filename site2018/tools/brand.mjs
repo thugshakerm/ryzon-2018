@@ -44,7 +44,8 @@ const tagged = (color) => svg(914, 259.7, `<g fill="${RED}" transform="translate
 
 const MIDDLE = [80.4, 39];
 const mark = (x, y, size, turn, color) => `<path fill-rule="evenodd" fill="${color}" d="${tilted}" transform="translate(${x} ${y}) rotate(${turn}) scale(${size}) translate(${-MIDDLE[0]} ${-MIDDLE[1]})"/>`;
-const backdrop = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1368" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#eff0f1"/></linearGradient></defs><rect width="2000" height="1368" fill="url(#g)"/>${mark(190, 520, 14, -9, '#f5f6f7')}${mark(800, 200, 4.6, 14, '#f8f9f9')}${mark(1440, 230, 5.6, -22, '#f8f9f9')}${mark(1850, 660, 12, 11, '#f3f4f5')}${mark(1010, 620, 5, 24, '#f4f5f6')}${mark(590, 1080, 4.6, 0, '#e4e6e8')}<g fill="#e4e6e8" transform="translate(770 963) scale(3)">${wordmark}</g></svg>\n`;
+const DRIFT = [[200, 210, 5.2, -9, '#f0f1f3'], [620, 130, 2.2, 24, '#eceef0'], [800, 470, 4.2, 11, '#eff1f2'], [440, 500, 2.8, -22, '#edeff0'], [130, 760, 2.4, 14, '#eceef0'], [560, 830, 4.6, -14, '#f0f1f3'], [900, 850, 1.8, 30, '#eaecee']];
+const drift = `<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1000" viewBox="0 0 1000 1000">${DRIFT.map((m) => mark(...m)).join('')}</svg>\n`;
 
 await rm(out, { recursive: true, force: true });
 await mkdir(outLogos, { recursive: true });
@@ -58,6 +59,7 @@ const files = {
   'roblox-tagline.svg': tagged('#191919'),
 };
 for (const [name, text] of Object.entries(files)) await writeFile(path.join(outLogos, name), text);
-await writeFile(path.join(out, 'admin-background.svg'), backdrop);
+await writeFile(path.join(out, 'backdrop-marks.svg'), drift);
+await writeFile(path.join(out, 'backdrop-wordmark.svg'), plain('#e4e6e8'));
 await cp(path.join(root, 'reference', 'brand'), path.join(out, 'images.rbxcdn.com'), { recursive: true });
 console.log(`logos written to vendor/brand: ${Object.keys(files).length}`);

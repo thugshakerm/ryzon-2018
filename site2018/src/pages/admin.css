@@ -3,8 +3,14 @@
 @font-face { font-family: 'Source Sans Pro'; font-weight: 600 700; src: url(/pages/source-sans-600.woff2) format('woff2'); }
 :root { --blue: #0074bd; --bright: #00a2ff; --green: #02b757; --red: #d86868; --ink: #191919; --soft: #5f6368; --line: #e3e3e3; --page: #f2f4f5; }
 * { box-sizing: border-box; margin: 0; }
-body::before { content: ''; position: fixed; inset: 44px 0 0 232px; z-index: -1; background: #f2f4f5 url(/pages/admin-background.svg) center / cover no-repeat; }
-body.slim::before { left: 0; }
+html { background: linear-gradient(#fff, #eff0f1) fixed; }
+body::before, body::after { content: ''; position: fixed; z-index: -1; pointer-events: none; }
+body::before { inset: -1000px 0 0 -1000px; background: url(/pages/backdrop-marks.svg) 0 0 / 1000px 1000px; animation: backdrop-drift 80s linear infinite; }
+body::after { inset: 44px 0 0 232px; background: url(/pages/backdrop-wordmark.svg) center / min(62%, 900px) auto no-repeat; animation: backdrop-float 14s ease-in-out infinite alternate; }
+body.slim::after { left: 0; }
+@keyframes backdrop-drift { to { transform: translate(1000px, 1000px); } }
+@keyframes backdrop-float { from { transform: translateY(-10px); } to { transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { body::before, body::after { animation: none; } }
 body { display: grid; grid-template-columns: 232px minmax(0, 1fr); grid-template-rows: 44px 1fr; min-height: 100vh; color: var(--ink); font: 400 16px/1.4 'Source Sans Pro', Arial, sans-serif; }
 a { color: var(--blue); text-decoration: none; }
 a:hover { text-decoration: underline; }

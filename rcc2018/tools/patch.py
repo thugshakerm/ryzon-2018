@@ -6,6 +6,8 @@ import subprocess
 import sys
 import zipfile
 
+from models import localize
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.path.join(ROOT, 'vendor', 'RCCService', 'RCCService.exe')
 ZIP = os.path.join(ROOT, 'vendor', 'rcc.zip')
@@ -95,6 +97,7 @@ def main():
         replace_code(data, old, new)
     open(EXE, 'wb').write(data)
     set_cameras()
+    print(f'{localize(os.path.join(ROOT, "vendor", "RCCService", "content"))} body models load from this site')
     print(f'RCCService.exe: {count} keys replaced, {domain.decode()} trusted')
 
 

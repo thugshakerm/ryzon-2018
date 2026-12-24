@@ -24,7 +24,12 @@ function texelBytes(gl, format, type) {
   return channels * size;
 }
 
-export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
+const DEEP = new Set([
+  'eglChooseConfig', 'eglGetConfigAttrib', 'eglQuerySurface', 'glVertexAttribPointer', 'glGetActiveUniform', 'glFramebufferTexture2D',
+  'glTexImage2D', 'glTexSubImage2D', 'glCompressedTexImage2D', 'glCompressedTexSubImage2D', 'glCopyTexSubImage2D',
+]);
+
+export function createGL({ memory, getExports, getCanvas, getSize, log }) {
   let gl = null;
   let canvas = null;
   let unpackAlign = 4;
@@ -34,6 +39,18 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
   const strings = new Map();
   let impl = null;
 
+  let u8c = new Uint8Array(memory.buffer);
+  let u32c = new Uint32Array(memory.buffer, 0, memory.buffer.byteLength >>> 2);
+  let f32c = new Float32Array(memory.buffer, 0, memory.buffer.byteLength >>> 2);
+  const refresh = () => {
+    u8c = new Uint8Array(memory.buffer);
+    u32c = new Uint32Array(memory.buffer, 0, memory.buffer.byteLength >>> 2);
+    f32c = new Float32Array(memory.buffer, 0, memory.buffer.byteLength >>> 2);
+  };
+  const within = (end) => {
+    if (end > u8c.length) refresh();
+  };
+  let sharedUploads = false;
   const dv = () => new DataView(memory.buffer);
   const u8 = () => new Uint8Array(memory.buffer);
   const cstr = (p, len) => {
@@ -90,13 +107,63 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     if (gl) return gl;
     canvas = getCanvas();
     if (!canvas) return null;
-    gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: true, preserveDrawingBuffer: false });
+    gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, stencil: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' });
     if (!gl) {
       log('WebGL 2 is not available');
       return null;
     }
     for (const e of ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_etc', 'WEBGL_compressed_texture_etc1', 'EXT_color_buffer_float', 'EXT_texture_filter_anisotropic']) gl.getExtension(e);
+    sharedUploads = acceptsShared();
+    attributes = Array.from({ length: gl.getParameter(gl.MAX_VERTEX_ATTRIBS) }, () => ({ buffer: -1, size: 0, type: 0, normal: 0, stride: 0, offset: 0 }));
     return gl;
+  }
+
+  function acceptsShared() {
+    const probe = gl.createBuffer();
+    try {
+      const view = new Float32Array(new SharedArrayBuffer(16));
+      gl.bindBuffer(gl.ARRAY_BUFFER, probe);
+      gl.bufferData(gl.ARRAY_BUFFER, view, gl.STREAM_DRAW, 0, 4);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, view, 0, 4);
+      gl.uniform4fv(null, view, 0, 4);
+      return gl.getError() === gl.NO_ERROR;
+    } catch {
+      return false;
+    } finally {
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+      gl.deleteBuffer(probe);
+    }
+  }
+
+  let attributes = [];
+  let arrayBuffer = 0;
+  let wanted = 0;
+  let enabled = 0;
+
+  function syncAttributes() {
+    let diff = wanted ^ enabled;
+    while (diff) {
+      const i = 31 - Math.clz32(diff);
+      const bit = 1 << i;
+      if (wanted & bit) gl.enableVertexAttribArray(i);
+      else gl.disableVertexAttribArray(i);
+      diff &= ~bit;
+    }
+    enabled = wanted;
+  }
+
+  function vertexPointer(i, size, type, normal, stride, offset) {
+    const a = attributes[i];
+    if (a && a.buffer === arrayBuffer && a.size === size && a.type === type && a.normal === normal && a.stride === stride && a.offset === offset) return;
+    if (a) {
+      a.buffer = arrayBuffer;
+      a.size = size;
+      a.type = type;
+      a.normal = normal;
+      a.stride = stride;
+      a.offset = offset;
+    }
+    gl.vertexAttribPointer(i, size, type, !!normal, stride, offset);
   }
 
   let etc = null;
@@ -122,8 +189,8 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     ANativeWindow_fromSurface: () => 1,
     ANativeWindow_acquire: () => 0,
     ANativeWindow_release: () => 0,
-    ANativeWindow_getWidth: () => getCanvas()?.width ?? 1280,
-    ANativeWindow_getHeight: () => getCanvas()?.height ?? 720,
+    ANativeWindow_getWidth: () => getSize()[0],
+    ANativeWindow_getHeight: () => getSize()[1],
     eglGetDisplay: () => 1,
     eglInitialize: (a) => {
       if (a[1]) dv().setInt32(a[1], 1, true);
@@ -140,11 +207,13 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
       return 1;
     },
     eglCreateContext: () => (ensureContext() ? 1 : 0),
-    eglCreateWindowSurface: () => (ensureContext() ? 1 : 0),
+    eglCreateWindowSurface: () => 1,
     eglMakeCurrent: () => 1,
     eglQuerySurface: (a) => {
-      const v = a[2] === EGL.WIDTH ? (canvas?.width ?? 0) : a[2] === EGL.HEIGHT ? (canvas?.height ?? 0) : 0;
-      dv().setInt32(a[3], v, true);
+      const [w, h] = getSize();
+      if (canvas && canvas.width !== w) canvas.width = w;
+      if (canvas && canvas.height !== h) canvas.height = h;
+      dv().setInt32(a[3], a[2] === EGL.WIDTH ? w : a[2] === EGL.HEIGHT ? h : 0, true);
       return 1;
     },
     eglSwapInterval: () => 1,
@@ -157,10 +226,7 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     eglDestroySurface: () => 1,
     eglTerminate: () => 1,
     eglGetCurrentContext: () => (gl ? 1 : 0),
-    eglSwapBuffers: () => {
-      onFrame?.();
-      return 1;
-    },
+    eglSwapBuffers: () => 1,
     glGetString: (a) => {
       if (a[0] === GL_EXTENSIONS) return guestString(extensionString());
       const v = { 0x1f00: 'Ryzon', 0x1f01: 'WebGL', 0x1f02: 'OpenGL ES 2.0 WebGL', 0x8b8c: 'OpenGL ES GLSL ES 1.00' }[a[0]];
@@ -188,9 +254,22 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     },
     glGenBuffers: (a) => genObjects(a[0], a[1], () => gl.createBuffer()),
     glDeleteBuffers: (a) => delObjects(a[0], a[1], (o) => gl.deleteBuffer(o)),
-    glBindBuffer: (a) => gl.bindBuffer(a[0], obj(a[1])),
-    glBufferData: (a) => (a[2] ? gl.bufferData(a[0], bytes(a[2], a[1]), a[3]) : gl.bufferData(a[0], a[1], a[3])),
-    glBufferSubData: (a) => gl.bufferSubData(a[0], a[1], bytes(a[3], a[2])),
+    glBindBuffer: (a) => {
+      if (a[0] === 0x8892) arrayBuffer = a[1];
+      gl.bindBuffer(a[0], obj(a[1]));
+    },
+    glBufferData: (a) => {
+      if (!a[2]) return gl.bufferData(a[0], a[1], a[3]);
+      if (!a[1] || !sharedUploads) return gl.bufferData(a[0], bytes(a[2], a[1]), a[3]);
+      within(a[2] + a[1]);
+      return gl.bufferData(a[0], u8c, a[3], a[2], a[1]);
+    },
+    glBufferSubData: (a) => {
+      if (!a[2]) return 0;
+      if (!sharedUploads) return gl.bufferSubData(a[0], a[1], bytes(a[3], a[2]));
+      within(a[3] + a[2]);
+      return gl.bufferSubData(a[0], a[1], u8c, a[3], a[2]);
+    },
     glGenFramebuffers: (a) => genObjects(a[0], a[1], () => gl.createFramebuffer()),
     glDeleteFramebuffers: (a) => delObjects(a[0], a[1], (o) => gl.deleteFramebuffer(o)),
     glBindFramebuffer: (a) => gl.bindFramebuffer(a[0], obj(a[1])),
@@ -201,11 +280,17 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     glDeleteRenderbuffers: (a) => delObjects(a[0], a[1], (o) => gl.deleteRenderbuffer(o)),
     glBindRenderbuffer: (a) => gl.bindRenderbuffer(a[0], obj(a[1])),
     glRenderbufferStorage: (a) => gl.renderbufferStorage(a[0], a[1] === 0x88f0 ? gl.DEPTH24_STENCIL8 : a[1] === 0x81a6 ? gl.DEPTH_COMPONENT24 : a[1], a[2], a[3]),
-    glEnableVertexAttribArray: (a) => gl.enableVertexAttribArray(a[0]),
-    glDisableVertexAttribArray: (a) => gl.disableVertexAttribArray(a[0]),
-    glVertexAttribPointer: (a) => gl.vertexAttribPointer(a[0], a[1], a[2], !!a[3], a[4], a[5]),
-    glDrawElements: (a) => gl.drawElements(a[0], a[1], a[2], a[3]),
-    glDrawArrays: (a) => gl.drawArrays(a[0], a[1], a[2]),
+    glEnableVertexAttribArray: (a) => { wanted |= 1 << a[0]; },
+    glDisableVertexAttribArray: (a) => { wanted &= ~(1 << a[0]); },
+    glVertexAttribPointer: (a) => vertexPointer(a[0], a[1], a[2], a[3], a[4], a[5]),
+    glDrawElements: (a) => {
+      syncAttributes();
+      gl.drawElements(a[0], a[1], a[2], a[3]);
+    },
+    glDrawArrays: (a) => {
+      syncAttributes();
+      gl.drawArrays(a[0], a[1], a[2]);
+    },
     glCreateShader: () => 0,
     glDeleteShader: (a) => { const o = obj(a[0]); if (o) gl.deleteShader(o); objects.delete(a[0]); },
     glShaderSource: (a) => {
@@ -271,7 +356,12 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     },
     glUseProgram: (a) => { current = a[0]; gl.useProgram(obj(a[0])); },
     glUniform1i: (a) => gl.uniform1i(loc(a[0]), a[1]),
-    glUniform4fv: (a) => gl.uniform4fv(loc(a[0]), new Float32Array(memory.buffer.slice(a[2], a[2] + 16 * a[1]))),
+    glUniform4fv: (a) => {
+      const n = 4 * a[1];
+      if (!sharedUploads || a[2] & 3) return gl.uniform4fv(loc(a[0]), new Float32Array(memory.buffer.slice(a[2], a[2] + 4 * n)));
+      within(a[2] + 4 * n);
+      return gl.uniform4fv(loc(a[0]), f32c, a[2] >>> 2, n);
+    },
     glActiveTexture: (a) => gl.activeTexture(a[0]),
     glGenTextures: (a) => genObjects(a[0], a[1], () => gl.createTexture()),
     glDeleteTextures: (a) => delObjects(a[0], a[1], (o) => gl.deleteTexture(o)),
@@ -339,25 +429,31 @@ export function createGL({ memory, getExports, getCanvas, log, onFrame }) {
     for (let i = 0; i < x.rt_gl_count(); i++) {
       const name = cstr(x.rt_gl_name(i));
       const f = fns[name];
-      impl.push(f ? [name, f] : [name, null]);
+      impl.push({ name, f: f ?? null, deep: DEEP.has(name), needsContext: name.startsWith('gl') });
     }
   }
+
+  const args = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
   return {
     js_gl(id, a0, a1, a2, a3, sp) {
       if (!impl) bind();
-      const [name, f] = impl[id];
-      if (!f) {
-        log(`${name} is not implemented`);
+      const entry = impl[id];
+      if (!entry.f || (!gl && entry.needsContext)) {
+        log(`${entry.name} ${entry.f ? 'without a GL context' : 'is not implemented'}`);
         return 0;
       }
-      if (!gl && name.startsWith('gl')) {
-        log(`${name} without a GL context`);
-        return 0;
+      args[0] = a0 >>> 0;
+      args[1] = a1 >>> 0;
+      args[2] = a2 >>> 0;
+      args[3] = a3 >>> 0;
+      if (entry.deep) {
+        const p = sp >>> 0;
+        within(p + 24);
+        const w = p >>> 2;
+        for (let i = 0; i < 6; i++) args[4 + i] = u32c[w + i];
       }
-      const d = dv();
-      const args = [a0, a1, a2, a3, d.getUint32(sp, true), d.getUint32(sp + 4, true), d.getUint32(sp + 8, true), d.getUint32(sp + 12, true), d.getUint32(sp + 16, true), d.getUint32(sp + 20, true)];
-      const r = f(args);
+      const r = entry.f(args);
       return typeof r === 'number' ? r >>> 0 : 0;
     },
   };

@@ -49,8 +49,35 @@ for address in "www.$domain/80" "versioncompatibility.api.$domain.$domain/443"; 
 done
 
 cd "$rcc"
-echo "RCCService ($1) for $domain on port $port"
-if [ "$1" = pictures ]; then
-  exec xvfb-run -a -s '-screen 0 1024x768x24' bash -c 'exec env -i PATH=/usr/bin:/bin HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" WINEPREFIX="$0" WINEARCH=win32 WINEDEBUG=-all WINEDLLOVERRIDES="opengl32=n,b" wine RCCService.exe -Console -Verbose -Port "$1"' "$prefix" "$port"
-fi
-run wine RCCService.exe -Console -Verbose -Port "$port"
+child=
+stop() {
+  [ -z "$child" ] || kill "$child" 2> /dev/null || true
+  pkill -9 -f "RCCService.exe .*-Port $port\$" 2> /dev/null || true
+}
+trap 'stop; exit 0' TERM INT
+listening() { (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; }
+serve() {
+  if [ "$1" = pictures ]; then
+    exec xvfb-run -a -s '-screen 0 1024x768x24' bash -c 'exec env -i PATH=/usr/bin:/bin HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" WINEPREFIX="$0" WINEARCH=win32 WINEDEBUG=-all WINEDLLOVERRIDES="opengl32=n,b" wine RCCService.exe -Console -Verbose -Port "$1"' "$prefix" "$port"
+  fi
+  exec env -i PATH=/usr/bin:/bin HOME="$HOME" WINEPREFIX="$prefix" WINEARCH=win32 WINEDEBUG=-all wine RCCService.exe -Console -Verbose -Port "$port"
+}
+while true; do
+  echo "RCCService ($1) for $domain on port $port"
+  serve "$1" &
+  child=$!
+  missed=-60
+  while kill -0 "$child" 2> /dev/null; do
+    sleep 2
+    if listening; then missed=0; else missed=$((missed + 1)); fi
+    if [ "$missed" -ge 5 ]; then
+      echo "RCCService ($1) no longer answers on port $port"
+      break
+    fi
+  done
+  stop
+  wait "$child" 2> /dev/null || true
+  child=
+  echo "RCCService ($1) stopped, starting it again"
+  sleep 2
+done

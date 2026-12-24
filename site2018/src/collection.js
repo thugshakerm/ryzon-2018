@@ -40,7 +40,7 @@ export function createCollections({ products, db, info, market, games, avatars, 
     return {
       Item: { AssetId: item.id, UniverseId: place ? item.id : null, Name: item.name, AbsoluteUrl: url, AudioUrl: null, AssetType: item.type },
       Creator: { Id: item.creatorId ?? 1, Name: item.creatorName ?? 'RYZON', Type: 1, CreatorProfileLink: profileUrl(item.creatorId ?? 1) },
-      Product: place ? null : { Id: item.id, PriceInRobux: price || null, IsForSale: !limited || item.onSale || item.best !== null, IsPublicDomain: false, IsResellable: limited, IsLimited: limited && !item.unique, IsLimitedUnique: limited && item.unique, SerialNumber: item.serial ?? null, IsRental: false, BcRequirement: 0, NoPriceText: price === null ? 'No Resellers' : price ? null : 'Free', IsFree: price === 0 },
+      Product: place ? null : { Id: item.id, PriceInRobux: price || null, IsForSale: limited ? item.onSale || item.best !== null : !item.offSale, IsPublicDomain: false, IsResellable: limited, IsLimited: limited && !item.unique, IsLimitedUnique: limited && item.unique, SerialNumber: item.serial ?? null, IsRental: false, BcRequirement: 0, NoPriceText: item.offSale ? null : price === null ? 'No Resellers' : price ? null : 'Free', IsFree: price === 0 && !item.offSale },
       PrivateServer: null,
       Thumbnail: { Final: true, Url: item.bundle ? picture({ kind: 'bundle', id: item.bundle }, 150) : picture({ kind: 'asset', id: item.id }, 150), RetryUrl: null, IsApproved: true },
       UserItem: { UserAsset: item.copyId ? { Id: item.copyId, SerialNumber: item.serial } : null, IsItemOwned: true, ItemOwnedCount: 1, IsRentalExpired: false },

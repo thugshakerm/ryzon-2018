@@ -113,6 +113,9 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     limiteds: db.prepare('SELECT id, name, type, is_unique AS "unique", description, price, original, stock, sold, average, on_sale AS onSale, (SELECT MIN(price) FROM user_assets WHERE item_id = limiteds.id AND price IS NOT NULL) AS best FROM limiteds ORDER BY id DESC'),
     limited: db.prepare('SELECT id, name, type, is_unique AS "unique", description, price, original, stock, sold, average, on_sale AS onSale, (SELECT MIN(price) FROM user_assets WHERE item_id = limiteds.id AND price IS NOT NULL) AS best FROM limiteds WHERE id = ?'),
     soldOne: db.prepare('UPDATE limiteds SET sold = sold + 1 WHERE id = ? AND sold < stock AND on_sale = 1'),
+    describe: db.prepare('UPDATE limiteds SET name = ?, description = ? WHERE id = ?'),
+    copies: db.prepare('SELECT 1 FROM user_assets WHERE item_id = ? LIMIT 1'),
+    withdraw: db.prepare('DELETE FROM limiteds WHERE id = ?'),
     awardOne: db.prepare('UPDATE limiteds SET sold = sold + 1 WHERE id = ? AND sold < stock'),
     average: db.prepare('UPDATE limiteds SET average = ? WHERE id = ?'),
     saveLimited: db.prepare('UPDATE limiteds SET price = ?, stock = ?, on_sale = ? WHERE id = ?'),
@@ -405,6 +408,19 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
       const i = item(id);
       if (!i) return false;
       return q.saveLimited.run(price ?? i.price, Math.max(stock ?? i.stock, i.sold), onSale ?? i.onSale ? 1 : 0, id).changes > 0;
+    },
+    describe: (id, { name, description }) => q.describe.run(name, description, id).changes > 0,
+    withdraw: (id) => !q.copies.get(id) && q.withdraw.run(id).changes > 0,
+    convert(i, { unique, price, stock }, owners, clear) {
+      return atomic(() => {
+        if (!q.seed.run(i.id, i.name, i.type, unique ? 1 : 0, i.description ?? '', price, price, stock + owners.length).changes) refuse('This item is already limited.');
+        owners.forEach((userId, n) => {
+          q.awardOne.run(i.id);
+          q.mint.run(userId, i.id, unique ? n + 1 : null, now());
+        });
+        clear();
+        return { owners: owners.length };
+      });
     },
     add: (i) => q.seed.run(i.id, i.name, i.type, i.unique ? 1 : 0, i.description ?? '', i.price, i.price, i.stock).changes > 0,
   };

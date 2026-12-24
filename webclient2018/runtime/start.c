@@ -75,6 +75,7 @@ WASM_EXPORT(rt_start) uint32_t rt_start(void) {
     if (hb > RT_BASE) rt_fatal("runtime data (%x) overlaps the guest image\n", hb);
     rt_memset(HP(rt_image_file_end), 0, rt_image_span - rt_image_file_end);
     rt_heap_init(rt_image_data_end + 0x100000u);
+    rt_index_functions();
     rt_jni_init();
     rt_sF = data_import("__sF");
     if (rt_sF) for (uint32_t i = 0; i < 3; i++) { ST16(rt_sF + i * 84u + 12, i ? 0x8u : 0x4u); ST16(rt_sF + i * 84u + 14, i); }

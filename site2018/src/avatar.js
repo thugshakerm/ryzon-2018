@@ -83,6 +83,7 @@ export function createCatalogInfo({ db, faces = [], fetchImpl = fetch, retries =
   return {
     asset: (id) =>
       cached('asset2018', id, `https://economy.roblox.com/v2/assets/${id}/details`, (d) => ({ id, name: String(d.Name ?? ''), type: Number(d.AssetTypeId) })),
+    put: (kind, id, value) => save.run(`${kind}2018`, id, JSON.stringify(value)),
     bundle: (id) =>
       cached('bundle2018', id, `https://catalog.roblox.com/v1/bundles/${id}/details`, (d) => ({
         id,

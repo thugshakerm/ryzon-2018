@@ -6,6 +6,8 @@ const CONTENT = 0x22;
 const CONTENT_NAMES = { MeshContent: 'MeshId', TextureContent: 'TextureId', ImageContent: 'Image', AnimationContent: 'AnimationId', AudioContent: 'SoundId' };
 const ASSET_URL = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:roblox|robloxlabs)\.com\/+(?:v1\/)?asset\/?\?(?:.*&)?id=(\d+)[^"<>\s]*$/i;
 
+const ASSET_PREFIX = /https?:\/\/(?:(?:www|web|assetgame)\.)?roblox\.com\/+asset\/?\?id=(?=\d|["'])/gi;
+
 export function assetUri(value) {
   const m = ASSET_URL.exec(value.trim());
   return m ? `rbxassetid://${m[1]}` : value;
@@ -97,12 +99,12 @@ function property(data, classes) {
     let changed = false;
     const { out } = strings(data, at + 1, owner.count);
     const next = out.map((b) => {
-      if (b.length > 400 || b.length < 20) return b;
+      if (b.length < 20) return b;
       const text = b.toString('latin1');
-      const uri = assetUri(text);
+      const uri = b.length > 400 ? text.replace(ASSET_PREFIX, 'rbxassetid://') : assetUri(text).replace(ASSET_PREFIX, 'rbxassetid://');
       if (uri === text) return b;
       changed = true;
-      return Buffer.from(uri);
+      return Buffer.from(uri, 'latin1');
     });
     return changed ? Buffer.concat([data.subarray(0, at + 1), ...next.map(lengthPrefixed)]) : data;
   }
@@ -145,7 +147,7 @@ function binaryModel(buffer) {
 
 function xmlModel(buffer) {
   const text = buffer.toString('utf8');
-  return Buffer.from(text.replace(/<url>([^<]*)<\/url>/g, (_, url) => `<url>${assetUri(url.replaceAll('&amp;', '&'))}</url>`));
+  return Buffer.from(text.replace(/<url>([^<]*)<\/url>/g, (_, url) => `<url>${assetUri(url.replaceAll('&amp;', '&'))}</url>`).replace(ASSET_PREFIX, 'rbxassetid://'));
 }
 
 function writeMesh(vertices, faces) {

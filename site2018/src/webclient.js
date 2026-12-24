@@ -19,6 +19,9 @@ const ISOLATION = {
 
 const OUT_FILES = new Set(['roblox.wasm', 'image.bin', 'layout.json', 'content.json']);
 
+const ENCODINGS = [['br', '.br'], ['gzip', '.gz']];
+const tagOf = (s) => `${s.size.toString(36)}-${Math.floor(s.mtimeMs).toString(36)}`;
+
 export function under(root, relative) {
   const parts = relative.split('/');
   if (!relative || parts.some((s) => s === '' || s === '.' || s === '..' || s.includes('\\') || s.includes('\0'))) return null;
@@ -31,28 +34,63 @@ export function missingClientFiles(dir) {
   return [...OUT_FILES, 'content'].filter((name) => !existsSync(path.join(dir, 'out', name)));
 }
 
-export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
-  async function send(req, res, file, maxAge = 0) {
-    let info;
+export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null }) {
+  const info = async (file) => {
     try {
-      info = await stat(file);
+      const s = await stat(file);
+      return s.isFile() ? s : null;
     } catch {
-      return false;
+      return null;
     }
-    if (!info.isFile()) return false;
-    res.writeHead(200, {
+  };
+
+  async function smaller(req, name, original) {
+    const accepted = String(req.headers['accept-encoding'] ?? '').toLowerCase();
+    for (const [encoding, ext] of ENCODINGS) {
+      if (!new RegExp(`(^|[ ,])${encoding}([ ,;]|$)`).test(accepted)) continue;
+      const file = path.join(dir, 'out', 'packed', name + ext);
+      const s = await info(file);
+      if (s && s.mtimeMs >= original.mtimeMs) return { file, size: s.size, encoding };
+    }
+    return null;
+  }
+
+  async function send(req, res, file, version = null) {
+    const original = await info(file);
+    if (!original) return false;
+    const tag = tagOf(original);
+    const packed = version ? await smaller(req, path.relative(path.join(dir, 'out'), file), original) : null;
+    const etag = `"${tag}${packed ? `-${packed.encoding}` : ''}"`;
+    const headers = {
       ...ISOLATION,
       'Content-Type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
-      'Content-Length': info.size,
-      'Cache-Control': maxAge ? `public, max-age=${maxAge}` : 'no-cache',
-      'Last-Modified': info.mtime.toUTCString(),
-    });
+      'Cache-Control': version && version.asked === version.current ? 'public, max-age=31536000, immutable' : 'no-cache',
+      ETag: etag,
+      Vary: 'Accept-Encoding',
+    };
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304, headers);
+      res.end();
+      return true;
+    }
+    if (packed) headers['Content-Encoding'] = packed.encoding;
+    headers['Content-Length'] = packed ? packed.size : original.size;
+    res.writeHead(200, headers);
     if (req.method === 'HEAD') {
       res.end();
       return true;
     }
-    createReadStream(file).pipe(res);
+    const stream = createReadStream(packed ? packed.file : file, { highWaterMark: 1 << 20 });
+    stream.on('error', () => res.destroy());
+    res.on('close', () => stream.destroy());
+    stream.pipe(res);
     return true;
+  }
+
+  async function versions() {
+    const out = {};
+    for (const name of OUT_FILES) out[name] = tagOf(await stat(path.join(dir, 'out', name)));
+    return out;
   }
 
   function json(res, status, body) {
@@ -66,13 +104,21 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
     if (!p.startsWith('/webclient/')) return false;
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
     const rest = decodeURIComponent(p.slice('/webclient/'.length));
+    const version = async (name) => {
+      const s = await info(path.join(dir, 'out', name));
+      return { asked: url.searchParams.get('v'), current: s ? tagOf(s) : null };
+    };
     if (rest === 'web/config') {
       if (!user) return json(res, 401, { error: 'signed out' });
       const placeId = Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId < 0) return json(res, 400, { error: 'bad place' });
       if (missingClientFiles(dir).length) return json(res, 503, { error: 'not built' });
+      const place = placeOf(placeId);
+      if (!place) return json(res, 404, { error: 'no such place' });
       return json(res, 200, {
         placeId,
+        place: { name: place.name, creator: place.creator, icon: place.icon },
+        leaveUrl: place.leaveUrl,
         user: { id: user.id, name: user.username },
         baseHost: origins.base,
         apiUrl: origins.api,
@@ -80,6 +126,8 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
         cookies: `.ROBLOSECURITY=${mintToken(user.id)}`,
         relayUrl,
         publicKeys,
+        versions: await versions(),
+        engineSize: (await stat(path.join(dir, 'out', 'roblox.wasm'))).size,
       });
     }
     if (rest.startsWith('web/')) {
@@ -90,10 +138,10 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [] }) {
       const file = under(path.join(dir, 'host'), rest.slice(5));
       return file && file.endsWith('.mjs') ? send(req, res, file) : false;
     }
-    if (rest.startsWith('out/') && OUT_FILES.has(rest.slice(4))) return send(req, res, path.join(dir, 'out', rest.slice(4)));
+    if (rest.startsWith('out/') && OUT_FILES.has(rest.slice(4))) return send(req, res, path.join(dir, 'out', rest.slice(4)), await version(rest.slice(4)));
     if (rest.startsWith('content/')) {
       const file = under(path.join(dir, 'out', 'content'), rest.slice(8));
-      return file ? send(req, res, file, 3600) : false;
+      return file ? send(req, res, file, await version('content.json')) : false;
     }
     return false;
   };

@@ -44,6 +44,19 @@ test('a failed render is not cached and later ones still run', async () => {
   assert.equal(rcc.jobs.length, 2);
 });
 
+test('a picture drawn while files were missing is shown but not kept', async () => {
+  const rcc = fakeRcc();
+  let failures = 0;
+  const openJob = rcc.openJob;
+  rcc.openJob = (job) => (failures++, openJob(job));
+  const t = createThumbnails({ dir: temp(), rcc, avatars: { forGame: () => ({}) }, domain: 'a.test', apiOrigin: 'http://api.a.test', wwwOrigin: 'http://www.a.test', placesDir: temp(), missing: () => failures });
+  assert.ok((await t.avatar(5, 100)).equals(SMALL));
+  rcc.openJob = openJob;
+  await t.avatar(5, 100);
+  await t.avatar(5, 100);
+  assert.equal(rcc.jobs.length, 2);
+});
+
 test('asset images only come from the Roblox CDN', async () => {
   const fetchImpl = async (url) => (String(url).startsWith('https://thumbnails.') ? Response.json({ data: [{ state: 'Completed', imageUrl: 'https://evil.example/x.png' }] }) : new Response(PNG));
   assert.equal(await setup(null, {}, fetchImpl).asset(7, 100), null);
@@ -53,7 +66,9 @@ test('routes give JSON addresses, images and a placeholder for unknown users', a
   const t = setup(fakeRcc());
   const out = [];
   const res = { writeHead: (s, h) => out.push(h['Content-Type']), end: (b) => out.push(b) };
-  const placeholder = Buffer.from('grey');
+  const grey = Buffer.from('grey');
+  const asked = [];
+  const placeholder = (req, ...what) => (asked.push(what), { type: 'image/png', body: grey });
   const handle = createThumbnailRoutes({ thumbnails: t, origin: (s) => `http://${s}.a.test`, placeholder, json: (r, s, b) => out.push(b), isPlace: () => false, userExists: (id) => id === 5 });
   const get = (p) => handle({ method: 'GET' }, res, new URL(`http://x${p}`));
   assert.ok(await get('/headshot-thumbnail/json?userId=5&width=100'));
@@ -61,7 +76,8 @@ test('routes give JSON addresses, images and a placeholder for unknown users', a
   assert.ok(await get('/Thumbs/Avatar.ashx?userId=5&x=100'));
   assert.ok(out.pop().equals(SMALL));
   assert.ok(await get('/avatar-thumbnail/image?userId=6'));
-  assert.equal(out.pop(), placeholder);
+  assert.equal(out.pop(), grey);
+  assert.equal(asked.length, 1);
   assert.equal(await get('/home'), false);
   assert.equal(nearest([1, 5], 9), 5);
 });

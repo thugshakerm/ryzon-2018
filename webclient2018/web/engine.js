@@ -13,12 +13,11 @@ const status = (text) => postMessage({ op: 'status', text });
 
 async function start({ module, memory, config, layout, manifest, netPort }) {
   size = new Int32Array(config.size);
-  const surface = createSurface(config.size);
-  const { x, host: runtimeHost } = await startRuntime({ module, memory, config, tid: 1, netPort, getCanvas: surface.getCanvas, onFrame: surface.onFrame });
+  const surface = createSurface(config.size, false);
+  const { x, host: runtimeHost } = await startRuntime({ module, memory, config, tid: 1, netPort, surface });
   const host = runtimeHost;
   javaHost = runtimeHost.java;
-  status('Loading engine image');
-  const image = fetchSync('out/image.bin');
+  const image = fetchSync(`out/image.bin?v=${config.versions?.['image.bin'] ?? ''}`);
   if (!image) throw new Error('image.bin is missing');
   replacePublicKeys(image, config.publicKeys);
   trustDomain(image, config.cookieDomain);
@@ -28,11 +27,9 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   const count = x.rt_start();
   postMessage({ op: 'net', seqAddr: x.rt_net_seq(), ringSize: x.rt_net_ring_size() });
   mountContent(x, memory, manifest);
-  status(`Running ${count} constructors`);
   for (let i = 0; i < count; i++) x.rt_run_init(i);
   x.rt_call4(layout.exports.JNI_OnLoad, x.rt_jni_vm(), 0, 0, 0);
   boot = createBoot({ x: { ...x, memory }, java: host.java, exports: layout.exports, config, log: (t) => postMessage({ op: 'log', tid: 1, fd: 2, text: t }) });
-  status('Applying settings');
   boot.settings();
   boot.initClientSettings();
   boot.globalInit();
@@ -41,7 +38,6 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   boot.startGame({ surface: window, placeId: config.placeId, userId: config.user.id, accessCode: config.accessCode ?? '', gameId: config.gameId ?? '', joinType: config.joinType ?? 0 });
   boot.startGraphics(window, size[0], size[1]);
   boot.surfaceHandle = window;
-  status('');
   if (config.touch) return;
   const started = Date.now();
   const nudge = setInterval(() => {

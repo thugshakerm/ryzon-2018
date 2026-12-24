@@ -184,7 +184,7 @@ static uint64_t field_value(Cpu *c, uint32_t type, uint32_t at) {
 }
 
 static void jni_env_fn(Cpu *c) {
-    uint32_t idx = rt_hostfn_arg;
+    uint32_t idx = c->hostarg;
     switch (idx) {
     case 4: RET32(0x00010006u); return;
     case 6: RET32(find_class(STR(A1))); return;
@@ -285,7 +285,7 @@ static void jni_env_fn(Cpu *c) {
 }
 
 static void jni_vm_fn(Cpu *c) {
-    switch (rt_hostfn_arg) {
+    switch (c->hostarg) {
     case 3: RET32(0); return;
     case 4: case 7: ST32(A1, jni_env); RET32(0); return;
     case 5: RET32(0); return;

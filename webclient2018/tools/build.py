@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CFLAGS = ['clang', '--target=wasm32', '-O2', '-ffreestanding', '-fno-builtin', '-ffp-contract=off', '-fno-strict-aliasing',
-          '-mbulk-memory', '-matomics', '-mnontrapping-fptoint', '-msign-ext',
+          '-mbulk-memory', '-matomics', '-mnontrapping-fptoint', '-msign-ext', '-msimd128',
           '-Wno-unused-label', '-Wno-unused-variable', '-Wno-unused-value', '-Wno-unused-but-set-variable',
           '-Wno-incompatible-library-redeclaration', '-Wno-builtin-requires-header']
 RUNTIME = ['rt.c', 'fmt.c', 'heap.c', 'libc.c', 'neon.c', 'hostlibc.c', 'hostmisc.c', 'hostthread.c', 'hoststdio.c', 'vfs.c', 'net.c', 'hostzlib.c', 'hostwide.c', 'hostgl.c', 'hostfmod.c', 'jni.c', 'start.c']
