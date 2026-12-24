@@ -262,5 +262,13 @@
     "source": "https://archive.hamblo.xyz/Unsorted/2017%20cache/groups.aspx_006.html",
     "sha256": "474f0b3d8f1fcd7b62bb60bb4b5dc37f20221021e60f36eb4bdc695dce1de520",
     "size": 139686
+  },
+  {
+    "id": "requesterror",
+    "pageName": "",
+    "captured": "2017",
+    "source": "https://archive.miikart.co/2017/2017.html_Files/request-error-ae49e707904eb108",
+    "sha256": "096603d3a0e2635f35c2e026f3017f8fad5c5dc5f17bf97aea20512906a407a1",
+    "size": 53178
   }
 ]

@@ -1,7 +1,7 @@
 import { developContent } from './develop-page.mjs';
 import { groupContent } from './group-page.mjs';
 import { productContent } from './product-page.mjs';
-import { badgesContent, documentContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
+import { badgesContent, documentContent, errorContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
 const AD_BLOCK = /<div (?:class="?[\w -]*"? )?id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right)|GamePageAdDiv)"?[ >]/;
@@ -180,6 +180,7 @@ const APP_PAGES = {
   robloxbadges: { older: true, signedOut: true, content: badgesContent },
   terms: { older: true, signedOut: true, content: documentContent },
   privacy: { older: true, signedOut: true, content: documentContent },
+  requesterror: { older: true, signedOut: true, content: errorContent },
   usersearch: { content: (s) => s },
   groupsearch: { content: (s) => s },
 };

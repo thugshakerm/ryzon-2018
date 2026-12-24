@@ -304,7 +304,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
       '/search/users/results': () => people(params),
       '/search/users/relationships': () => relationships(user, ids(url, 'userids')),
       '/search/users/presence': () => ({ PlayerPresences: relationships(user, ids(url, 'userids')).PlayerPresences }),
-      '/search/users/avatar': () => ({ PlayerAvatars: ids(url, 'userids').filter((id) => q.user.get(id)).map((id) => ({ UserId: id, Thumbnail: { Final: true, Url: image(params.get('isheadshot') === 'true' ? 'headshot' : 'avatar', id, 150), RetryUrl: null } })) }),
+      '/search/users/avatar': () => ({ PlayerAvatars: ids(url, 'userids').filter((id) => q.user.get(id)).map((id) => ({ UserId: id, Thumbnail: { Final: true, Url: image('headshot', id, 150), RetryUrl: null } })) }),
       '/search/groups/list-json': () => groupPages.search(params),
       '/users/profile/playerassets-json': () => {
         const type = Number(params.get('assettypeid'));

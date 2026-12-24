@@ -22,19 +22,6 @@ CAMERAS = {
 	workspace.CurrentCamera = player.Character.ThumbnailCamera
 end
 ''',
-    'Avatar_R15_Action.lua': '''if character then
-	local size = character:GetExtentsSize()
-	local center = character:GetModelCFrame().p
-	local camera = Instance.new("Camera", character)
-	camera.Name = "ThumbnailCamera"
-	camera.CameraType = Enum.CameraType.Scriptable
-	camera.FieldOfView = 30
-	local facing = (character.HumanoidRootPart.CFrame * CFrame.Angles(0, math.rad(-25), 0)).lookVector
-	local distance = math.max(size.x, size.y, size.z) * 0.62 / math.tan(math.rad(15)) + size.z / 2
-	camera.CoordinateFrame = CFrame.new(center + (facing + Vector3.new(0, 0.2, 0)).unit * distance, center)
-	workspace.CurrentCamera = camera
-end
-''',
 }
 
 

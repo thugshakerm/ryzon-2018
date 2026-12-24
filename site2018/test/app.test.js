@@ -50,6 +50,10 @@ test('signs up, reaches home, logs in and connects to realtime', { skip: !ready 
     assert.match(landing.body, /static\.cdn\.site\.test\/css\//);
     assert.doesNotMatch(landing.body, /rbxcdn\.com/);
     const guest = cookies(landing);
+    const lost = await request(port, `www.${DOMAIN}`, '/no-such-page', { headers: { Accept: 'text/html' } });
+    assert.equal(lost.status, 404);
+    assert.match(lost.body, /class="error-message">404 <span>\|<\/span>Page Not found/);
+    assert.equal((await request(port, `www.${DOMAIN}`, '/no-such-page')).body, 'Not Found');
 
     const form = new URLSearchParams({ username: 'Builder2018', password: 'correcthorse2018', birthday: '5 Jan 2004', gender: '2', isTosAgreementBoxChecked: 'true', context: 'RollerCoasterSignupForm' }).toString();
     const signup = await withCsrf(port, `api.${DOMAIN}`, '/signup/v1', {

@@ -20,6 +20,11 @@
     "sha256": "4214fb0e2cf4ef3f33372661be894c30eb8fe54814681c5913cb590258768d93"
   },
   {
+    "url": "https://static.rbxcdn.com/images/Avatar/avatar-upsell-background.svg",
+    "source": "https://images.rbxcdn.com/a9755c3db57524e4bae224d4e5e99ba7-avatar-upsell-background.svg",
+    "sha256": "16afcee4a1ca3b4f5facea425f4e99f2759d62f738ea1c8babb98a81160982a8"
+  },
+  {
     "url": "https://static.rbxcdn.com/images/shared/loading.gif",
     "source": "https://images.rbxcdn.com/4bed93c91f909002b1f17f05c0ce13d1-loading.gif",
     "sha256": "abe5cc7ec81a92de937f9402e5c9b31a55f8d50e984e66a876e05d2d0603cfe3"

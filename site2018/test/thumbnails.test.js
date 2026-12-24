@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { shardOf } from '../src/models.js';
+import { decodePng, encodePng, shrinkPng } from '../src/png.js';
 import { createThumbnailRoutes, createThumbnails, nearest } from '../src/thumbnails.js';
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(200, 1)]);
+const PNG = encodePng({ width: 400, height: 400, channels: 4, data: Buffer.alloc(400 * 400 * 4, 90) });
+const SMALL = shrinkPng(PNG, 4);
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'thumbs-'));
 
 function fakeRcc(result = `<ns1:value>${PNG.toString('base64')}</ns1:value>`) {
@@ -24,7 +26,8 @@ test('an avatar is rendered once per look and size, and its job is closed', asyn
   const look = { n: 1 };
   const t = setup(rcc, look);
   const [a, b] = await Promise.all([t.avatar(5, 100), t.avatar(5, 100)]);
-  assert.ok(a.equals(PNG) && b.equals(PNG));
+  assert.ok(a.equals(SMALL) && b.equals(SMALL));
+  assert.deepEqual(rcc.jobs[0].Settings.Arguments.slice(2), ['PNG', 400, 400]);
   await t.avatar(5, 100, true);
   assert.deepEqual(rcc.jobs.map((j) => j.Settings.Type), ['Avatar_R15_Action', 'Closeup']);
   look.n = 2;
@@ -56,7 +59,7 @@ test('routes give JSON addresses, images and a placeholder for unknown users', a
   assert.ok(await get('/headshot-thumbnail/json?userId=5&width=100'));
   assert.match(out.pop().Url, /^http:\/\/www\.a\.test\/headshot-thumbnail\/image\?userId=5&width=100/);
   assert.ok(await get('/Thumbs/Avatar.ashx?userId=5&x=100'));
-  assert.ok(out.pop().equals(PNG));
+  assert.ok(out.pop().equals(SMALL));
   assert.ok(await get('/avatar-thumbnail/image?userId=6'));
   assert.equal(out.pop(), placeholder);
   assert.equal(await get('/home'), false);
@@ -78,4 +81,13 @@ test('a 3D avatar is split into hashed parts under the address the viewer comput
   assert.doesNotMatch(read(model.mtl).toString(), /missing/);
   assert.equal(t.modelPart('t9', [model.obj]), null);
   assert.equal(t.modelPart('t1', ['..']), null);
+});
+
+test('shrinking a picture averages its pixels without darkening see-through edges', () => {
+  const data = Buffer.alloc(4 * 4 * 4);
+  for (const at of [0, 1, 4, 5, 2]) data.set([200, 100, 50, 255], at * 4);
+  const small = decodePng(shrinkPng(encodePng({ width: 4, height: 4, channels: 4, data }), 2));
+  assert.deepEqual([small.width, small.height], [2, 2]);
+  assert.deepEqual([...small.data], [200, 100, 50, 255, 200, 100, 50, 64, 0, 0, 0, 0, 0, 0, 0, 0]);
+  assert.throws(() => decodePng(Buffer.alloc(40)), /not a PNG/);
 });

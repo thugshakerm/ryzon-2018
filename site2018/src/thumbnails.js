@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFIT_USER_BASE } from './avatar.js';
 import { createModels } from './models.js';
+import { shrinkPng } from './png.js';
 
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 const MAX_WAITING = 200;
 const MAX_IMAGE = 8 * 1024 * 1024;
 const AVATAR_SIZES = [48, 60, 75, 100, 110, 150, 180, 250, 352, 420];
+const SMOOTHING = 4;
 const BATCH_SIZE = 100;
 const BATCH_TRIES = 5;
 const PLACE_SIZES = [[256, 256], [768, 432]];
@@ -68,6 +70,11 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
   async function render(type, args, userId, placeId = 0) {
     const value = /<ns1:value>([A-Za-z0-9+/=\s]{100,})<\/ns1:value>/.exec(await run(type, args, userId, placeId))?.[1];
     return value ? Buffer.from(value, 'base64') : null;
+  }
+
+  async function smooth(type, start, size, rest, userId) {
+    const big = await render(type, [...start, size * SMOOTHING, size * SMOOTHING, ...rest], userId);
+    return big && shrinkPng(big, SMOOTHING);
   }
 
   function model(name, type, args, userId) {
@@ -139,24 +146,24 @@ export function createThumbnails({ dir, rcc, avatars, domain, apiOrigin, wwwOrig
   return {
     look,
     modelPart: models.partFile,
-    avatarModel: (userId) => model(`body-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
+    avatarModel: (userId) => model(`figure-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
     outfitLook: (id) => createHash('sha256').update(JSON.stringify(avatars.outfitForGame(id) ?? null)).digest('hex').slice(0, 12),
     outfit(id, width) {
       const avatar = rcc && avatars.outfitForGame(id);
       if (!avatar) return Promise.resolve(null);
       const size = nearest(AVATAR_SIZES, width);
-      return cached(`body-${hash(avatar)}-${size}.png`, () => queued(() => render('Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${OUTFIT_USER_BASE + id}`, 'PNG', size, size], 0)));
+      return cached(`body-${hash(avatar)}-${size}-smooth.png`, () => queued(() => smooth('Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${OUTFIT_USER_BASE + id}`, 'PNG'], size, [], 0)));
     },
     avatar(userId, width, headshot = false) {
       if (!rcc) return Promise.resolve(null);
       const size = nearest(AVATAR_SIZES, width);
       const kind = headshot ? 'head' : 'body';
-      return cached(`${kind}-${look(userId)}-${size}.png`, () =>
+      return cached(`${kind}-${look(userId)}-${size}-smooth.png`, () =>
         queued(() => {
           const url = `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`;
           return headshot
-            ? render('Closeup', [`${wwwOrigin}/`, url, 'PNG', size, size, true, 30, 100, 0, 0], userId)
-            : render('Avatar_R15_Action', [`${wwwOrigin}/`, url, 'PNG', size, size], userId);
+            ? smooth('Closeup', [`${wwwOrigin}/`, url, 'PNG'], size, [true, 30, 100, 0, 0], userId)
+            : smooth('Avatar_R15_Action', [`${wwwOrigin}/`, url, 'PNG'], size, [], userId);
         }),
       );
     },

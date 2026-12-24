@@ -316,7 +316,17 @@ export function createApp({ db, config, now = () => Date.now() }) {
     res.end();
   }
 
+  function errorPage(res, status, title, message) {
+    const { req } = res;
+    if (req.method !== 'GET' || !/\btext\/html\b/.test(req.headers.accept ?? '') || site.subdomainOf(req.headers.host) !== 'www') return false;
+    const { user } = session(req);
+    if (user) user.robux = pages.economy.balance(user.id);
+    pages.failure(req, res, user, status, title, message);
+    return true;
+  }
+
   function notFound(res) {
+    if (errorPage(res, 404, 'Something went wrong', 'Page Not found')) return;
     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Not Found');
   }
@@ -974,6 +984,12 @@ export function createApp({ db, config, now = () => Date.now() }) {
     } catch (err) {
       if (err.status === 413) return json(res, 413, { errors: [{ code: 0, message: 'Request too large' }] });
       console.error('request failed:', req.method, req.headers.host, req.url, err);
+      if (res.headersSent) return;
+      try {
+        if (errorPage(res, 500, 'Internal Server Error', 'An unexpected error occurred')) return;
+      } catch (failed) {
+        console.error('error page failed:', failed);
+      }
       if (!res.headersSent) json(res, 500, { errors: [{ code: 0, message: 'InternalServerError' }] });
     }
   });

@@ -94,7 +94,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
     },
   });
 
-  function friendTile(f, kind = 'avatar') {
+  function friendTile(f, kind = 'headshot') {
     const p = games.presence(f.id);
     const item = render(templates.pages.home.friendItem, { friendId: f.id, friendName: f.username, friendHeadshot: escapeHtml(image(kind, f.id, 100)) });
     const status = p.placeId
@@ -211,9 +211,9 @@ export function createPages({ reports, products, db, now, templates, site, confi
           UserId: f.id,
           AbsoluteURL: profileUrl(f.id),
           Username: f.username,
-          AvatarUri: image('avatar', f.id, 150),
+          AvatarUri: image('headshot', f.id, 150),
           AvatarFinal: true,
-          Thumbnail: { Final: true, Url: image('avatar', f.id, 150), RetryUrl: null },
+          Thumbnail: { Final: true, Url: image('headshot', f.id, 150), RetryUrl: null },
           OnlineStatus: { LocationOrLastSeen: p.placeId ? p.name : p.online ? 'Website' : 'Offline', ImageUrl: '', AlternateText: '' },
           InvitationId: f.id,
           LastLocation: p.placeId ? p.name : p.online ? 'Website' : 'Offline',
@@ -283,7 +283,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
   const extras = [
     trading.handle,
     groupPages.handle,
-    infoPages,
+    infoPages.handle,
     createReportPages({ ...common, reports, subject }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
@@ -318,7 +318,7 @@ export function createPages({ reports, products, db, now, templates, site, confi
     if (MEMBER_PATHS.test(lower) && lower !== '/users/profile') {
       if (!user) {
         if (req.method !== 'GET') return false;
-        if (/^\/(help$|info\/(terms|privacy))/.test(lower)) return infoPages(req, res, lower, null, params);
+        if (/^\/(help$|info\/(terms|privacy))/.test(lower)) return infoPages.handle(req, res, lower, null, params);
         toLogin(res, url);
         return true;
       }
@@ -458,5 +458,5 @@ export function createPages({ reports, products, db, now, templates, site, confi
     return false;
   }
 
-  return { handle, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy };
+  return { handle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy };
 }

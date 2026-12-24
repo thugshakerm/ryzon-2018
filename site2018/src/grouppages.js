@@ -17,7 +17,7 @@ export function createGroupPages({ groups, templates, page, json, html, sendFile
   const t = templates.pages.groups;
   const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}`;
   const groupUrl = (g) => `${www}/groups/${g.id}/${slug(g.name)}`;
-  const person = (u, size) => ({ username: u.username, profileUrl: profileUrl(u.id), picture: image('avatar', u.id, size) });
+  const person = (u, size) => ({ username: u.username, profileUrl: profileUrl(u.id), picture: image('headshot', u.id, size) });
   const script = `<script src=/pages/groups.js?v=${version}></script>`;
 
   function pager(name, panel, current, pages) {

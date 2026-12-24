@@ -21,8 +21,8 @@ export function moneyContent(content) {
 }
 
 export function robuxContent(content) {
-  let s = content.replace(/<a [^>]*class="([^"]*robux-buy)"[^>]*>([\s\S]*?)<\/a>/g, (m, classes, label) => `<button type=button class="${classes.replace(' robux-buy', '')}" disabled>${label}</button>`);
-  if (/PaymentMethods|class="[^"]*robux-buy"/i.test(s)) throw new Error('robux buttons were not all switched off');
+  let s = content.replace(/<a [^>]*class="([^"]*robux-buy)"[^>]*>([\s\S]*?)<\/a>/g, (m, classes, label) => `<button type=button class="${classes}" disabled>${label}</button>`);
+  if (/PaymentMethods|<a [^>]*robux-buy/i.test(s)) throw new Error('robux buttons were not all switched off');
   for (const picture of [/<div class=logo-tagline>[\s\S]*?<\/div>/, /<img src=\S*img_richman\.png[^>]*>/]) s = replaceOnce(s, picture, '', 'missing robux picture');
   return replaceOnce(s, /<div class=robux-containter-updated>/, `<div class="section-content">${NOTICE}</div><div class=robux-containter-updated>`, 'robux list');
 }
@@ -42,4 +42,10 @@ export function badgesContent(content) {
 export function documentContent(content, slots, heading) {
   const container = /<div class="(tos-container|document-container)">/.exec(content)[0];
   return `${container}<div class="section-content small"><h1${heading ? ' class="text-section"' : ''}>@@heading@@</h1><div class="small">@@raw:body@@</div></div></div>`;
+}
+
+export function errorContent(content) {
+  let s = replaceOnce(content, /(<h3 class="error-title">)[^<]*/, '$1@@errorTitle@@', 'error title');
+  s = replaceOnce(s, /(<h4 class="error-message">)\d+(\s*<span>\|<\/span>)[^<]*/, '$1@@errorCode@@$2@@errorMessage@@', 'error message');
+  return replaceOnce(s, /<p class="contact-message[\s\S]*?<\/p>/, '', 'support address');
 }

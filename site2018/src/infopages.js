@@ -21,7 +21,16 @@ export function createInfoPages({ templates, page, html, redirect, config }) {
     }
   }
 
-  return async function handle(req, res, lower, user, params) {
+  function failure(req, res, user, status, errorTitle, errorMessage) {
+    const template = t.requesterror;
+    const content = render(template.content, { errorCode: status, errorTitle, errorMessage });
+    const body = user
+      ? page(req, user, { ...template, title: 'Roblox', path: '/request-error' }, content)
+      : render(templates.signedOut, { title: errorMessage, pageCss: template.pageCss, content });
+    html(res, status, body);
+  }
+
+  async function handle(req, res, lower, user, params) {
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (lower === '/my/money.aspx' || lower === '/transactions') return show(req, res, user, t.money, { title: 'Money', path: '/my/money.aspx' }, render(t.money.content, { userId: user.id }));
       if (/^\/upgrades\/robux(\.aspx)?$/.test(lower)) return show(req, res, user, t.robux2017, { title: 'Buy Robux', path: '/upgrades/robux' });
@@ -45,5 +54,7 @@ export function createInfoPages({ templates, page, html, redirect, config }) {
       return false;
     }
     return false;
-  };
+  }
+
+  return { handle, failure };
 }
