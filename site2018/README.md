@@ -49,6 +49,12 @@ Every CDN file is stored at its original path under `vendor/cdn/<host>/` and ser
 
 Pages, bundles and stylesheets are rewritten as they are served: each `*.rbxcdn.com` host becomes the matching CDN host, each `*.roblox.com` host becomes the same host on `SITE_DOMAIN`, and blog, corp, help, developer, devforum and wiki stay on Roblox. Nothing is inlined.
 
+## Ryzon branding
+
+- `tools/brand.mjs` (part of `npm run build`) writes the Ryzon wordmarks to `vendor/brand`, under the CDN paths the 2018 stylesheets ask for. The R and the tilted O come from the captured 2018 logo; the Y, Z and N are drawn there to the same height and weight. `cdnHost` serves these before the mirror.
+- `reference/brand` holds the pictures shown when a link is shared, and the landing page's small logo.
+- `src/brand.js` renames what people read when a template or bundle is loaded. It leaves the scripts' `Roblox` object, real Roblox store links and catalog item names alone, and replaces the trademark line with a "not affiliated" line.
+
 ## The shell
 
 The header, left navigation, footer and the scripts every signed-in page loads are one template (`vendor/templates/shell.html`), cut from the April 2018 Home, Friends and Game detail captures. The build proves the three share it byte for byte. A page supplies only its content and its own head and script slots.

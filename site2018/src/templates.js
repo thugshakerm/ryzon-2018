@@ -34,7 +34,7 @@ export function loadTemplates(vendorDir, rewrite) {
   const end = login.indexOf('<footer class="container-footer"');
   if (start < 0 || end < start) throw new Error('the login page has no content area');
   return {
-    signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Roblox</title>').replace(/<link rel="canonical"[^>]*>/, ''),
+    signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Ryzon</title>').replace(/<link rel="canonical"[^>]*>/, ''),
     shell: read('shell.html'),
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),

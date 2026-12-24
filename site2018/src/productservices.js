@@ -24,7 +24,7 @@ export function createProductServices({ products, shop, places, json, text, deni
     const place = placeInfo(places, id);
     if (place) return info({ id, name: place.name, description: place.description, type: 9, creatorId: place.creatorId, creatorName: place.creatorName });
     const item = await shop.find(id);
-    return item ? info({ id, productId: id, name: item.name, description: item.description, type: item.type, creatorId: 1, creatorName: 'ROBLOX', icon: 0, free: !item.offSale && (!item.limited || item.onSale), price: item.price, limited: item.limited, unique: item.unique, remaining: item.remaining, sales: item.sold }) : null;
+    return item ? info({ id, productId: id, name: item.name, description: item.description, type: item.type, creatorId: 1, creatorName: 'RYZON', icon: 0, free: !item.offSale && (!item.limited || item.onSale), price: item.price, limited: item.limited, unique: item.unique, remaining: item.remaining, sales: item.sold }) : null;
   }
 
   function badge(b) {

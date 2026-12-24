@@ -171,7 +171,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
     const resale = item.limited && !item.onSale ? market.economy.resellers(item.id, 0, 1)[0] ?? null : null;
     const content = render(t.content, {
       itemId: item.id, itemName: item.name, assetType: bundle ? 'Bundle' : item.typeName, assetTypeId: item.type, productId: productId(item), price: resale ? resale.price : item.price ?? 0,
-      creatorName: resale ? resale.owner : 'ROBLOX', creatorId: resale ? resale.userId : 1, creatorUrl: profileUrl(1), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
+      creatorName: resale ? resale.owner : 'RYZON', creatorId: resale ? resale.userId : 1, creatorUrl: profileUrl(1), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
       wearUrl: `${avatar}/v1/avatar/${bundle ? 'bundles' : 'assets'}/${item.id}/wear`, removeUrl: `${avatar}/v1/avatar/assets/${item.id}/remove`,
       itemUrl: link(item), itemImage: picture(item, 420), thumbnailUrl: picture(item, 420), threeDeeUrl: '', menuShown: ' menu-shown', menu: itemMenu(user, item, copies, owned, worn),
       equipped: worn ? ' equipped' : '', isUnique: bool(item.unique), bestAssetId: resale?.id ?? '', membership: market.economy.membershipOf(user.id),
@@ -180,7 +180,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
       favorited: q.favorited.get(user.id, item.id) ? 'favorited' : '',
       parts: parts.map((p) => render(templates.pages.bundle.part, { itemUrl: link(p), itemImage: picture(p, 110), itemName: p.name, typeName: p.typeName })).join(''),
     });
-    const by = resale ? content.replace(`class="text-name">${escapeHtml(resale.owner)}</a>`, 'class="text-name">ROBLOX</a>') : content;
+    const by = resale ? content.replace(`class="text-name">${escapeHtml(resale.owner)}</a>`, 'class="text-name">RYZON</a>') : content;
     const bound = by.replace('id="item-container"', `id="item-container" data-delete-url="/${bundle ? 'bundles' : 'catalog'}/${item.id}/delete" data-delete-id="${item.id}"`);
     return page(req, user, { ...t, pageScripts: `${t.pageScripts}${templates.itemMenu}`, title: item.name, path: link(item).slice(www.length) }, bound);
   }
@@ -194,7 +194,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
 
   const listed = (item) => ({
     Name: item.name, AbsoluteUrl: link(item), Thumbnail: { Final: true, Url: picture(item, 150), RetryUrl: null }, ...cardPrice(item),
-    Creator: { Name: 'ROBLOX', CreatorProfileLink: profileUrl(1) }, AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price,
+    Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price,
   });
 
   function catalogItems(params) {
@@ -229,11 +229,11 @@ export function createRealPages({ products, groupPages, db, now, templates, site
   }
 
   const searchOptions = {
-    RobloxUserId: 1, RobloxUserName: 'ROBLOX', DefaultCurrencyId: 0, FreeFilterId: 5, CustomRobuxFilterId: 3, RobuxFilterId: 1, DefaultCategoryId: 0, AllCategoriesId: 1, DefaultCreatorId: 0,
+    RobloxUserId: 1, RobloxUserName: 'RYZON', DefaultCurrencyId: 0, FreeFilterId: 5, CustomRobuxFilterId: 3, RobuxFilterId: 1, DefaultCategoryId: 0, AllCategoriesId: 1, DefaultCreatorId: 0,
     GearCategoryId: 5, DefaultGearSubcategoryId: 5, DefaultSortTypeId: 0, DefaultSortAggregationId: 3, CategoriesWithCreatorFilters: '1,3,4,5,11', AddGearImageUrl: '',
     PriceFilters: [{ Data: '0', Description: 'Any Price', ExcludePriceSorts: false }, { Data: '3', Description: 'Robux', ExcludePriceSorts: false }, { Data: '5', Description: 'Free', ExcludePriceSorts: true }],
     Categories: MENU.map(([Data, Description, subs]) => ({ Category: { Data: String(Data), Description, SecondarySortOrder: 0 }, Subcategories: subs.length ? subs.map(([id, name]) => ({ Data: String(id), Description: name })) : null })),
-    CreatorFilters: [{ Data: '0', Description: 'All Creators', IsSelected: true }, { Data: '1', Description: 'ROBLOX', IsSelected: false }],
+    CreatorFilters: [{ Data: '0', Description: 'All Creators', IsSelected: true }, { Data: '1', Description: 'RYZON', IsSelected: false }],
     Genres: null,
     SortMenus: [{ Sorts: SORTS.map(([Data, Description, IsPriceRelated]) => ({ Data: String(Data), Description, IsPriceRelated, HasSubMenu: false })) }, { Sorts: [] }],
   };
@@ -346,7 +346,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
           else if ('price' in answer && answer.error) json(res, 200, { statusCode: 500, showDivID: 'PriceChangedView', title: 'Item Price Has Changed', expectedPrice: price, currentPrice: answer.price, expectedCurrency: 1, currentCurrency: 1, balanceAfterSale: market.economy.balance(user.id) - answer.price, AssetID: item.id });
           else if (answer.error) failed('Error', answer.error);
           else {
-            json(res, 200, { statusCode: 200, Price: answer.price, AssetID: item.id, AssetName: item.name, AssetType: item.typeName, AssetIsWearable: true, SellerName: answer.seller ?? 'ROBLOX', TransactionVerb: 'bought', IsMultiPrivateSale: Boolean(copy) });
+            json(res, 200, { statusCode: 200, Price: answer.price, AssetID: item.id, AssetName: item.name, AssetType: item.typeName, AssetIsWearable: true, SellerName: answer.seller ?? 'RYZON', TransactionVerb: 'bought', IsMultiPrivateSale: Boolean(copy) });
           }
         }
       }
@@ -395,7 +395,7 @@ export function createRealPages({ products, groupPages, db, now, templates, site
     recommendations(assetTypeId, contextId, n) {
       const list = market.all({ filter: [assetTypeId] }).filter((i) => i.id !== contextId);
       const from = list.length ? contextId % list.length : 0;
-      return { data: [...list.slice(from), ...list.slice(0, from)].slice(0, n).map((i) => ({ Item: { Name: i.name, AbsoluteUrl: link(i), Price: currentPrice(i) }, Creator: { Name: 'ROBLOX', CreatorProfileLink: profileUrl(1) }, Product: { PriceInRobux: currentPrice(i), NoPriceText: currentPrice(i) === null ? 'No Resellers' : currentPrice(i) ? null : 'Free', IsFree: currentPrice(i) === 0 }, Thumbnail: { Final: true, Url: picture(i, 150), RetryUrl: null }, AssetRestrictionIcon: restriction(i) })) };
+      return { data: [...list.slice(from), ...list.slice(0, from)].slice(0, n).map((i) => ({ Item: { Name: i.name, AbsoluteUrl: link(i), Price: currentPrice(i) }, Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, Product: { PriceInRobux: currentPrice(i), NoPriceText: currentPrice(i) === null ? 'No Resellers' : currentPrice(i) ? null : 'Free', IsFree: currentPrice(i) === 0 }, Thumbnail: { Final: true, Url: picture(i, 150), RetryUrl: null }, AssetRestrictionIcon: restriction(i) })) };
     },
     names: { link, picture, profileUrl },
   };

@@ -25,7 +25,7 @@ export function createInfoPages({ templates, page, html, redirect, config }) {
     const template = t.requesterror;
     const content = render(template.content, { errorCode: status, errorTitle, errorMessage });
     const body = user
-      ? page(req, user, { ...template, title: 'Roblox', path: '/request-error' }, content)
+      ? page(req, user, { ...template, title: 'Ryzon', path: '/request-error' }, content)
       : render(templates.signedOut, { title: errorMessage, pageCss: template.pageCss, content });
     html(res, status, body);
   }

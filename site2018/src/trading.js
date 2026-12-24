@@ -103,7 +103,7 @@ export function createTrading({ market, avatars, messages, names, page, json, ht
     const body = problem
       ? `<div class="TradeWindowContainer"><div class="TradeHeader"><span class="ExitText">Close</span></div><div class="status-error">${escapeHtml(problem)}</div></div>`
       : `<div class="TradeWindowContainer" data-user="${user.id}" data-partner="${partner.id}" data-session="${session}"><div class="TradeHeader"><span class="TradingPartner">Trading with <a class="TradePartnerName" target="_blank" href="${profileUrl(partner.id)}">${escapeHtml(partner.username)}</a></span><span class="ExitText">Close</span></div><div class="Inventories">${stock(user.id, 'My Inventory')}<div class="TradeDivider"></div>${stock(partner.id, `${escapeHtml(partner.username)}'s Inventory`)}</div><div class="Offer TradeSystemRobux">${offer(0, user.id, 'Your Offer')}${offer(1, partner.id, 'Your Request')}<div class="SendTrade" role="button" tabindex="0" title="Send Request"></div></div><div class="FeeNote">* A 30% fee will be taken from Robux.</div><div class="status-error" hidden></div></div>${itemTemplates}`;
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Trade - Roblox</title>${money.pageCss}<link rel="stylesheet" href="/pages/trade.css?v=${version}"></head><body class="trade-window">${body}<script src="/pages/trade.js?v=${version}"></script></body></html>`;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Trade - Ryzon</title>${money.pageCss}<link rel="stylesheet" href="/pages/trade.css?v=${version}"></head><body class="trade-window">${body}<script src="/pages/trade.js?v=${version}"></script></body></html>`;
   }
 
   function salesData(id) {
@@ -127,7 +127,7 @@ export function createTrading({ market, avatars, messages, names, page, json, ht
     const { rows, total } = kind ? economy.history(user.id, kind, ROWS, start) : { rows: [], total: 0 };
     return {
       Data: rows.map((r) => JSON.stringify({
-        Date: shortDate(r.at), Member: escapeHtml(r.other ?? 'ROBLOX'), Member_ID: r.other ? String(r.otherId) : '1', MemberIsGroup: 'False', Description: kind === 'sale' ? 'Sold' : 'Purchased',
+        Date: shortDate(r.at), Member: escapeHtml(r.other ?? 'RYZON'), Member_ID: r.other ? String(r.otherId) : '1', MemberIsGroup: 'False', Description: kind === 'sale' ? 'Sold' : 'Purchased',
         Amount: digits(Math.abs(r.amount)), Amount_Class: 'robux', Item_Url: link({ kind: r.itemKind, id: r.itemId, name: r.itemName ?? '' }), Item_Name: escapeHtml(r.itemName), Has_Payments: false, Successful_Payments: 0, Sale_ID: r.id,
       })),
       StartIndex: String(start + rows.length), TotalCount: String(total),

@@ -22,6 +22,7 @@ import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { createGameReportRoute, createReports } from './reports.js';
+import { brandFiles, rename } from './brand.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { escapeHtml, loadTemplates, render } from './templates.js';
 
@@ -128,7 +129,9 @@ function countModel(url, total) {
 
 export function createApp({ db, config, now = () => Date.now() }) {
   const site = createSite(config);
-  const templates = loadTemplates(config.vendorDir, site.rewrite);
+  const dress = (text) => rename(site.rewrite(text));
+  const templates = loadTemplates(config.vendorDir, dress);
+  const logos = brandFiles(config.vendorDir);
   const textCache = new Map();
   const realtime = createRealtime({ now });
   const joinKeys = createJoinKeys(config.keysDir);
@@ -353,7 +356,7 @@ export function createApp({ db, config, now = () => Date.now() }) {
   }
 
   async function rewrittenText(file) {
-    if (!textCache.has(file)) textCache.set(file, site.rewrite(await readFile(file, 'utf8')));
+    if (!textCache.has(file)) textCache.set(file, dress(await readFile(file, 'utf8')));
     return textCache.get(file);
   }
 
@@ -386,6 +389,8 @@ export function createApp({ db, config, now = () => Date.now() }) {
     const segments = p.split('/').slice(1);
     if (!origin || !segments.length || segments.some((x) => !/^[A-Za-z0-9_.-]+$/.test(x) || x === '.' || x === '..')) return notFound(res);
     if (segments.at(-1) === 'games_11272017.svg') segments[segments.length - 1] = 'games_08302018.svg';
+    const logo = logos.get([origin, ...segments].join('/'));
+    if (logo) return sendFile(res, logo, { type: cdnType(logo), maxAge: 86400 });
     const part = thumbnails.modelPart(sub, segments);
     if (part) return sendFile(res, part, { type: 'application/octet-stream', maxAge: 31536000 });
     const file = path.join(config.vendorDir, 'cdn', origin, ...segments);
