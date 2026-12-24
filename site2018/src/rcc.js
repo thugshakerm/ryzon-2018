@@ -21,7 +21,7 @@ export function parseFault(xml) {
   return m ? m[1] : null;
 }
 
-export function createRcc(baseUrl, { timeoutMs = 120000 } = {}) {
+export function createRcc(baseUrl, { timeoutMs = 120000, controlMs = 10000 } = {}) {
   const target = new URL(baseUrl);
   function call(action, body) {
     const data = Buffer.from(envelope(action, body));
@@ -31,7 +31,7 @@ export function createRcc(baseUrl, { timeoutMs = 120000 } = {}) {
         port: target.port || 80,
         path: target.pathname,
         method: 'POST',
-        timeout: timeoutMs,
+        timeout: action === 'OpenJobEx' ? timeoutMs : controlMs,
         headers: { 'Content-Type': 'text/xml; charset=utf-8', SOAPAction: `"http://roblox.com/${action}"`, 'Content-Length': data.length },
       }, (res) => {
         const chunks = [];

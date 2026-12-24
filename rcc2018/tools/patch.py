@@ -6,7 +6,7 @@ import subprocess
 import sys
 import zipfile
 
-from models import localize
+from models import LOCAL, PREFIX, localize
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.path.join(ROOT, 'vendor', 'RCCService', 'RCCService.exe')
@@ -69,6 +69,20 @@ def set_cameras():
             f.write(text.replace(CLICK, camera + CLICK))
 
 
+def own_assets():
+    count = 0
+    for name in sorted(os.listdir(SCRIPTS)):
+        path = os.path.join(SCRIPTS, name)
+        with open(path, 'rb') as f:
+            old = f.read()
+        new, found = PREFIX.subn(LOCAL, old)
+        if found:
+            with open(path, 'wb') as f:
+                f.write(new)
+            count += found
+    return count
+
+
 def main():
     if len(sys.argv) != 3:
         raise SystemExit('usage: patch.py <keys dir> <site domain>')
@@ -97,6 +111,7 @@ def main():
         replace_code(data, old, new)
     open(EXE, 'wb').write(data)
     set_cameras()
+    print(f'{own_assets()} poses load from this site')
     print(f'{localize(os.path.join(ROOT, "vendor", "RCCService", "content"))} body models load from this site')
     print(f'RCCService.exe: {count} keys replaced, {domain.decode()} trusted')
 

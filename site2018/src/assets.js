@@ -5,6 +5,7 @@ import { toEra } from './assetcompat.js';
 const MAX_ASSET_BYTES = 64 * 1024 * 1024;
 const MAX_VERSION_PROBES = 24;
 const TRIES = 4;
+const TIMEOUT = 60000;
 
 export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.com/v1/asset/?id=', fetchImpl = fetch, cutoff = Date.parse('2019-01-01T00:00:00Z'), retryMs = 500, log = () => {} }) {
   const inflight = new Map();
@@ -19,7 +20,7 @@ export function createAssetCache({ dir, source = 'https://assetdelivery.roblox.c
     for (let attempt = 1; ; attempt++) {
       let problem;
       try {
-        r = await fetchImpl(`${source}${id}${version ? `&version=${version}` : ''}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' } });
+        r = await fetchImpl(`${source}${id}${version ? `&version=${version}` : ''}`, { redirect: 'follow', headers: { 'User-Agent': 'Roblox/WinInet' }, signal: AbortSignal.timeout(TIMEOUT) });
         if (r.status !== 429 && r.status < 500) break;
         await r.body?.cancel();
         problem = `Roblox answered ${r.status}`;

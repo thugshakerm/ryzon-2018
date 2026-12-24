@@ -27,14 +27,9 @@ async function rcc(url) {
 }
 
 async function names() {
-  const bad = [];
-  for (const name of hostNames(config.domain, config.cdnDomain)) {
-    try {
-      await lookup(name);
-    } catch {
-      bad.push(name);
-    }
-  }
+  const all = hostNames(config.domain, config.cdnDomain);
+  const found = await Promise.allSettled(all.map((name) => lookup(name)));
+  const bad = all.filter((_, i) => found[i].status === 'rejected');
   return bad.length ? `${bad.length} names do not resolve, such as ${bad[0]}; see npm run hosts` : null;
 }
 
@@ -63,6 +58,18 @@ async function site() {
   }
 }
 
+function patched() {
+  const folder = path.join(root, '..', 'rcc2018', 'vendor', 'RCCService');
+  const read = (...names) => fs.readFileSync(path.join(folder, ...names), 'latin1');
+  try {
+    if (!read('RCCService.exe').includes(`\0.${config.domain}\0`)) return `it was not patched for ${config.domain}; run rcc2018/tools/patch.py`;
+    if (/roblox\.com\/asset/i.test(read('internalscripts', 'thumbnails', 'Avatar_R15_Action.lua'))) return 'its poses still load from roblox.com; run rcc2018/tools/patch.py again';
+    return null;
+  } catch {
+    return 'run rcc2018/tools/fetch.py and rcc2018/tools/patch.py';
+  }
+}
+
 const templates = path.join(config.vendorDir, 'templates', 'shell.html');
 const captures = path.join(config.vendorDir, 'captures', 'home.html');
 const client = missingClientFiles(config.webclientDir);
@@ -74,6 +81,7 @@ report('site files', fs.existsSync(captures) ? null : 'run npm run fetch');
 report('site templates', fs.existsSync(templates) ? null : 'run npm run build');
 report('web client', client.length ? `${client.join(', ')} not built in ${path.join(config.webclientDir, 'out')}` : null);
 report('public address has no port', config.portSuffix ? `it ends in ${config.portSuffix}, so games load without textures` : null);
+report('game server files', patched());
 report('RCC access key', config.rccAccessKey ? null : 'set RCC_ACCESS_KEY, or data stores and presence are refused');
 const [hosts, running, https, game, pictures] = await Promise.all([names(), site(), secure(), rcc(config.rccUrl), rcc(config.thumbnailRccUrl)]);
 report('host names', hosts);

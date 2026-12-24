@@ -3,6 +3,8 @@ import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
 import { createAdminPages } from './adminpages.js';
+import { createCopier } from './copier.js';
+import { createRoblox } from './roblox.js';
 import { createEconomy } from './economy.js';
 import { createMarket } from './market.js';
 import { createTrading } from './trading.js';
@@ -35,7 +37,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
+export function createPages({ roblox = createRoblox(), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, db, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -291,11 +293,17 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
     const item = products.find(id) ?? market.find('asset', id);
     return item && { name: item.name, url: products.find(id) ? productUrl(www, item) : `${www}/catalog/${id}` };
   };
+  const copier = createCopier({
+    db, now, roblox, assets, thumbnails, info, market, economy, stockScale: config.economy.stockScale,
+    log: (...entry) => staff.log(...entry),
+    used: (id) => games.game(id)?.name ?? products.find(id)?.name ?? null,
+  });
+  copier.start();
   const extras = [
     trading.handle,
     groupPages.handle,
     infoPages.handle,
-    createAdminPages({ ...common, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
+    createAdminPages({ ...common, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
     createReportPages({ ...common, reports, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
@@ -476,5 +484,5 @@ export function createPages({ onSetting = () => {}, transcript = () => '', revie
     return games.presence(friendId).placeId || 0;
   }
 
-  return { handle, followPlace, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
+  return { handle, followPlace, copied: copier.has, copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

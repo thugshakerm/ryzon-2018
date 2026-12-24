@@ -49,13 +49,17 @@ for address in "www.$domain/80" "versioncompatibility.api.$domain.$domain/443"; 
 done
 
 cd "$rcc"
+set -m
 child=
 stop() {
-  [ -z "$child" ] || kill "$child" 2> /dev/null || true
-  pkill -9 -f "RCCService.exe .*-Port $port\$" 2> /dev/null || true
+  [ -n "$child" ] || return 0
+  pkill -9 -g "$child" -x RCCService.exe 2> /dev/null || true
+  kill -- "-$child" 2> /dev/null || true
 }
 trap 'stop; exit 0' TERM INT
-listening() { (exec 3<> "/dev/tcp/127.0.0.1/$port") 2> /dev/null; }
+listening() {
+  timeout 10 bash -c 'exec 3<> "/dev/tcp/127.0.0.1/$0" && printf "GET / HTTP/1.0\r\n\r\n" >&3 && read -r -t 9 line <&3 && [[ $line == HTTP/* ]]' "$port" 2> /dev/null
+}
 serve() {
   if [ "$1" = pictures ]; then
     exec xvfb-run -a -s '-screen 0 1024x768x24' bash -c 'exec env -i PATH=/usr/bin:/bin HOME="$HOME" DISPLAY="$DISPLAY" XAUTHORITY="$XAUTHORITY" WINEPREFIX="$0" WINEARCH=win32 WINEDEBUG=-all WINEDLLOVERRIDES="opengl32=n,b" wine RCCService.exe -Console -Verbose -Port "$1"' "$prefix" "$port"
@@ -66,11 +70,11 @@ while true; do
   echo "RCCService ($1) for $domain on port $port"
   serve "$1" &
   child=$!
-  missed=-60
+  answered=$((SECONDS + 90))
   while kill -0 "$child" 2> /dev/null; do
     sleep 2
-    if listening; then missed=0; else missed=$((missed + 1)); fi
-    if [ "$missed" -ge 5 ]; then
+    if listening; then answered=$SECONDS; fi
+    if [ $((SECONDS - answered)) -ge 30 ]; then
       echo "RCCService ($1) no longer answers on port $port"
       break
     fi

@@ -1,3 +1,4 @@
+import { createCopyAdmin } from './admincopy.js';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,7 +23,7 @@ const whole = (text) => (/^-?\d{1,12}$/.test(String(text ?? '').trim()) ? Number
 const e = escapeHtml;
 const failure = (err) => `<section class="card wide"><p>Something in the site's data could not be read. Send this to whoever runs the server:</p><pre class=fault>${e(String(err?.stack ?? err).split('\n').slice(0, 4).map((l) => l.replace(/\(?file:\/\/\S*\/(\w+\.js:\d+)[:\d]*\)?/, '$1').trim()).join('\n'))}</pre></section>`;
 
-export function createAdminPages({ feed, review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
+export function createAdminPages({ copier, roblox, feed, review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
   const q = {
     count: db.prepare('SELECT COUNT(*) AS users, COALESCE(SUM(robux), 0) AS robux, COALESCE(SUM(created_at >= ?), 0) AS fresh FROM users'),
     banned: db.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM moderations WHERE closed_at IS NULL'),
@@ -85,6 +86,8 @@ export function createAdminPages({ feed, review, gameDir, db, now, staff, report
 
   const logRows = (list) => list.map((l) => [when(l.created_at), person(l.staff_id, l.username) || 'Console', e(l.action), e(l.target), e(l.detail)]);
   const LOG = ['Date', 'Staff', 'Action', 'Target', 'Details'];
+
+  const copyAdmin = createCopyAdmin({ copier, roblox, economy, www: site.origin('www'), log: (...entry) => staff.log(...entry), ui: { table, field, text, select, small, action, pager, person, when } });
 
   const show = {
     '': (rank, params, me) => {
@@ -164,6 +167,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const docs = Object.entries(DOCUMENTS).map(([id, title]) => card('', action(`/admin/content/${id}`, title, `${field(news.text(id) ? `<a href="/info/${id}">View this page</a>` : 'Not written yet', `<textarea name=text rows=8 maxlength=60000>${e(news.text(id))}</textarea>`)}`, 'Save'))).join('');
       return ['News & Pages', `${head('News &amp; Pages', 'Leave a blank line between paragraphs. Start a line with # for a heading.')}<div class=grid2>${card('Blog News', table(['Date', 'Title', ''], posts, 'There is no news yet.'))}${card('', action('/admin/content/news', 'New post', `${field('Title', text('title', '', 'required maxlength=120'))}${field('Text', '<textarea name=body rows=6 maxlength=20000 required></textarea>')}`, 'Post'))}</div><div class=grid2>${docs}</div>`];
     },
+    copy: (rank, params) => copyAdmin.show(rank, params),
     log: (rank, params) => {
       const at = pageOf(params);
       const rows = staff.entries(PAGE + 1, (at - 1) * PAGE);
@@ -280,6 +284,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
   };
 
   async function post(lower, rank, me, f) {
+    if (lower.startsWith('/admin/copy/')) return rank >= 2 ? copyAdmin.post(lower, f, me) : null;
     const forUser = /^\/admin\/users\/(\d+)\/([a-z]+)$/.exec(lower);
     if (forUser && Object.hasOwn(userActions, forUser[2])) {
       const u = q.user.get(Number(forUser[1]));
@@ -399,6 +404,14 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
     }
     const id = lower.slice(7);
     const section = SECTIONS.find(([s, , needs]) => s === id && rank >= needs);
+    if (id === 'copy/progress' && rank >= 2) {
+      json(res, 200, copyAdmin.progress());
+      return true;
+    }
+    if (id === 'copy/results' && rank >= 2) {
+      json(res, 200, { html: await copyAdmin.results(params) });
+      return true;
+    }
     return section ? send(res, user, rank, id, ...show[id](rank, params, user)) : false;
   }
 

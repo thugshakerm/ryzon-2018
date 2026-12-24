@@ -7,6 +7,7 @@ http://example.com, http://*.example.com, http://*.api.example.com, http://*.cdn
 }
 
 https://example.com, https://*.example.com, https://*.api.example.com, https://*.cdn.example.com, https://versioncompatibility.api.example.com.example.com {
-	tls /etc/caddy/site.crt /etc/caddy/site.key
+	tls /etc/caddy/ryzon-1.crt /etc/caddy/ryzon-1.key
+	tls /etc/caddy/ryzon-2.crt /etc/caddy/ryzon-2.key
 	reverse_proxy 127.0.0.1:8080
 }

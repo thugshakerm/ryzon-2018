@@ -50,7 +50,7 @@ test('bans run out, warnings can be accepted at once and the last owner stays', 
 
 test('the admin panel obeys roles, bans users and records it', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'admin-'));
-  const config = loadConfig({ SITE_DOMAIN: 'site.test', PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: dir, NEWS_FILE: path.join(dir, 'news.json') });
+  const config = loadConfig({ RCC_URL: 'http://127.0.0.1:9/', SITE_DOMAIN: 'site.test', PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: dir, NEWS_FILE: path.join(dir, 'news.json') });
   const db = openDb(':memory:');
   const server = createApp({ db, config });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

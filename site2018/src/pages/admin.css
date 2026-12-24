@@ -234,3 +234,58 @@ body.slim #side { visibility: hidden; }
   .hero.card { padding: 0; }
   .events time { display: none; }
 }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pill.gold { background: #fdf0c4; color: #6b4e00; }
+.robux { color: #017a3a; font-weight: 600; white-space: nowrap; }
+.switch { background: none; }
+.search-roblox { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; }
+.search-roblox .field { margin: 0; }
+.search-roblox input:not([type=checkbox]), .search-roblox select { width: auto; max-width: 190px; min-height: 36px; }
+.tick { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; cursor: pointer; }
+.tick { white-space: nowrap; }
+.tick input[type=checkbox], .pick input[type=checkbox] { flex: none; width: 18px; height: 18px; min-height: 0; margin: 0; padding: 0; accent-color: var(--blue); }
+.picking { padding-top: 0; }
+.picking .bar { position: sticky; top: 56px; z-index: 2; margin: 0 -20px 18px; padding: 14px 20px 12px; border-bottom: 1px solid var(--line); border-radius: 4px 4px 0 0; background: #fff; }
+.terms { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 0; padding: 0; border: 0; }
+.terms .field { margin: 0; }
+.terms input:not([type=checkbox]), .terms select { width: auto; min-height: 36px; }
+.terms .go { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 14px; }
+.terms output { color: var(--soft); white-space: nowrap; }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 14px; margin: 0; padding: 18px 0 0; list-style: none; }
+.bar + .picks { padding-top: 0; }
+.pick { overflow: hidden; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.pick label { display: block; height: 100%; cursor: pointer; }
+.pick:has(input:checked) { border-color: var(--bright); box-shadow: 0 0 0 1px var(--bright); }
+.pick:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 2px; }
+.pick .shot { position: relative; display: block; background: var(--page); }
+.pick .shot img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.pick .shot input { position: absolute; top: 8px; right: 8px; }
+.pick .about { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 11px 12px; }
+.pick b { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.pick small { color: var(--soft); font-size: 14px; }
+.pick .cost { margin-top: 3px; font-size: 15px; }
+.pick .about > .pill { margin-top: 6px; }
+.had .shot img { opacity: .55; }
+.queue-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.queue-head b { font-size: 18px; font-weight: 600; }
+.progress { height: 8px; margin-bottom: 16px; overflow: hidden; border-radius: 4px; background: var(--page); }
+.progress i { display: block; height: 100%; background: var(--green); transition: width .4s; }
+[data-live] td img { display: block; width: 44px; height: 44px; object-fit: contain; }
+[data-live] td small { display: block; color: var(--soft); font-size: 14px; }
+.copied { margin: 0; padding: 0; list-style: none; }
+.copied > li { display: flex; align-items: flex-start; gap: 14px; padding: 10px 0; border-top: 1px solid var(--line); }
+.copied details { flex: 1; min-width: 0; }
+.copied summary { display: flex; align-items: center; gap: 14px; }
+.copied summary > span:not(.cost) { flex: 1; min-width: 0; }
+.copied summary::before { content: ''; flex: none; width: 7px; height: 7px; margin: 0 4px 0 6px; border-right: 2px solid var(--soft); border-bottom: 2px solid var(--soft); transform: rotate(-45deg); }
+.copied [open] > summary::before { transform: rotate(45deg); }
+.copied summary::-webkit-details-marker { display: none; }
+.copied summary { list-style: none; }
+.copied summary img { width: 52px; height: 52px; object-fit: contain; }
+.copied summary b { display: block; font-weight: 600; }
+.copied summary small { color: var(--soft); font-size: 14px; }
+.editing { padding: 6px 0 14px 25px; }
+.editing form { max-width: 720px; margin-top: 18px; }
+@media (max-width: 760px) { .picks { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } .picking .bar { position: static; } .terms .go { justify-content: flex-start; flex-wrap: wrap; } }
+.finder select { width: auto; }
+.terms + .form-message + .note, form + .note { margin-top: 16px; }

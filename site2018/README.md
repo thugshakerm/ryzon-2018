@@ -136,6 +136,19 @@ npm run -s staff <username> owner
 - News and the Terms, Privacy, About, Jobs, Parents and Help pages are written on News & Pages and kept in the news file.
 - Staff get Roblox's Administrator badge on their profile, and Roblox's admin icon in the in-game player list. The 2018 client gives that icon to members of Roblox's own admin group (1200769), so the site answers that one group check with the staff list. As on Roblox, it also colours their name in chat and lets them use the free camera (Shift+P).
 
+## Copying from Roblox
+
+Administrators and owners open Copy from Roblox in the admin panel. The page is ours, not a 2018 page.
+
+- Search Roblox looks through Roblox's public catalog by name, type, creator, price and sale state. Paste IDs or links takes item, package and file IDs.
+- An item keeps its Roblox ID, name, description, picture, price and limited state, or gets the sale type, price and stock chosen on the page. Its model, meshes and textures are downloaded with it.
+- Images, sounds, meshes, decals, models and animations are saved as files only, so games can use them under the same ID.
+- The queue copies one item at a time in the background and goes on after a restart. A copy that fails says why and can be tried again.
+- Copied items can be renamed, repriced, made limited or removed.
+- Roblox doesn't give out every file without an account, and items made for newer clients can't be shown in 2018. Those fail with that reason.
+
+The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue) and `src/admincopy.js` (the pages).
+
 ## Pending assets
 
 Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.
