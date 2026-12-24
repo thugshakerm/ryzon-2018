@@ -16,7 +16,7 @@ const DOMAIN = 'site.test';
 const WWW = `http://www.${DOMAIN}`;
 
 function start() {
-  const config = loadConfig({ RCC_URL: 'http://127.0.0.1:9/', SITE_DOMAIN: DOMAIN, PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')) });
+  const config = loadConfig({ RCC_ACCESS_KEY: 'server-key', RCC_URL: 'http://127.0.0.1:9/', SITE_DOMAIN: DOMAIN, PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')) });
   const server = createApp({ db: openDb(':memory:'), config });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
 }
@@ -53,11 +53,6 @@ test('signs up, reaches home, logs in and connects to realtime', { skip: !ready 
     const join = await request(port, `www.${DOMAIN}`, '/account/signupredir');
     assert.equal(join.headers.location, '/#signup');
     const guest = cookies(landing);
-    const lost = await request(port, `www.${DOMAIN}`, '/no-such-page', { headers: { Accept: 'text/html' } });
-    assert.equal(lost.status, 404);
-    assert.match(lost.body, /class="error-message">404 <span>\|<\/span>Page Not found/);
-    assert.equal((await request(port, `www.${DOMAIN}`, '/no-such-page')).body, 'Not Found');
-
     const form = new URLSearchParams({ username: 'Builder2018', password: 'correcthorse2018', birthday: '5 Jan 2004', isTosAgreementBoxChecked: 'true', context: 'RollerCoasterSignupForm' }).toString();
     const signup = await withCsrf(port, `api.${DOMAIN}`, '/signup/v1', {
       method: 'POST',
@@ -75,6 +70,12 @@ test('signs up, reaches home, logs in and connects to realtime', { skip: !ready 
       body: form,
     });
     assert.deepEqual(JSON.parse(taken.body), { reasons: ['UsernameTaken'] });
+
+    const lost = await request(port, `www.${DOMAIN}`, '/no-such-page', { headers: { Accept: 'text/html', Cookie: session } });
+    assert.equal(lost.status, 404);
+    assert.match(lost.body, /class="error-message">404 <span>\|<\/span>Page Not found/);
+    assert.equal((await request(port, `www.${DOMAIN}`, '/no-such-page', { headers: { Cookie: session } })).body, 'Not Found');
+    assert.equal((await request(port, `www.${DOMAIN}`, '/login', { headers: { Cookie: session } })).headers.location, '/home');
 
     const home = await request(port, `www.${DOMAIN}`, '/home', { headers: { Cookie: session } });
     assert.equal(home.status, 200);
@@ -159,9 +160,63 @@ test('serves the CDN mirror under the original paths only', { skip: !ready && 'r
 test('answers the engine client settings with an empty set', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
   const { server, port } = await start();
   try {
-    const r = await request(port, `clientsettings.api.${DOMAIN}`, '/Setting/QuietGet/ClientAppSettings/?apiKey=x');
+    const r = await request(port, `clientsettings.api.${DOMAIN}`, '/Setting/QuietGet/ClientAppSettings/?apiKey=x', { headers: { AccessKey: 'server-key' } });
     assert.equal(r.status, 200);
     assert.deepEqual(JSON.parse(r.body), {});
+  } finally {
+    server.close();
+  }
+});
+
+test('shows signed-out visitors nothing but the landing page', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
+  const { server, port } = await start();
+  const html = { Accept: 'text/html,application/xhtml+xml' };
+  const www = `www.${DOMAIN}`;
+  try {
+    const pages = ['/home', '/games', '/games/1/x', '/catalog', '/catalog/1/x', '/bundles/1/x', '/users/1/profile', '/users/1/friends', '/groups/1/x', '/info/terms', '/info/privacy', '/info/blog', '/help', '/develop', '/admin', '/my/avatar', '/play?placeId=1', '/no-such-page', '/webclient/web/play.html'];
+    for (const page of pages) {
+      const seen = await request(port, www, page, { headers: html });
+      assert.equal(seen.status, 302, page);
+      assert.equal(seen.headers.location, `/?returnUrl=${encodeURIComponent(page)}`);
+    }
+    for (const page of ['/login', '/newlogin', '/NewLogin/', '/newlogin?returnUrl=//evil.test', '/newlogin?returnUrl=/%5Cevil.test']) assert.equal((await request(port, www, page, { headers: html })).headers.location, '/', page);
+    assert.equal((await request(port, www, '/newlogin?returnUrl=/games/7', { headers: html })).headers.location, '/?returnUrl=%2Fgames%2F7');
+
+    const files = [
+      [www, '/headshot-thumbnail/image?userId=1&width=150&height=150'], [www, '/avatar-thumbnail/json?userId=1'], [www, '/group-thumbnail/image?groupId=1'], [www, '/asset/?id=1'], [www, '/images/webclient/placeholder.png'],
+      [www, '/webclient/out/roblox.wasm'], [www, '/webclient/web/main.js'], [www, '/pages/admin.js'], [www, '/Setting/QuietGet/ClientAppSettings/'],
+      [`assetgame.${DOMAIN}`, '/asset/?id=1'], [`assetgame.${DOMAIN}`, '/Game/PlaceLauncher.ashx?placeId=1'], [`api.${DOMAIN}`, '/users/1'], [`api.${DOMAIN}`, '/users/1/groups'], [`api.${DOMAIN}`, '/v1.1/avatar-fetch/?userId=1'],
+      [`avatar.${DOMAIN}`, '/v1/avatar-fetch-deprecated/?userId=1'], [`search.${DOMAIN}`, '/catalog/items'], [`inventory.${DOMAIN}`, '/v1/recommendations/8'], [`friends.${DOMAIN}`, '/v1/users/1/friends'], [`games.${DOMAIN}`, '/v1/games?universeIds=1'],
+      [`presence.${DOMAIN}`, '/v1/presence/users'], [`chat.${DOMAIN}`, '/v2/get-unread-conversation-count'], [`realtime.${DOMAIN}`, '/notifications/negotiate'], [`clientsettings.api.${DOMAIN}`, '/Setting/QuietGet/ClientAppSettings/'],
+    ];
+    for (const [host, address] of files) {
+      const seen = await request(port, host, address);
+      assert.equal(seen.status, 401, host + address);
+      assert.equal((await request(port, host, address, { headers: { AccessKey: 'wrong-key' } })).status, 401, host + address);
+      assert.equal((await request(port, host, address, { headers: { Cookie: '.ROBLOSECURITY=made-up' } })).status, 401, host + address);
+      assert.equal((await request(port, host, address, { method: 'POST' })).status, 401, host + address);
+    }
+  } finally {
+    server.close();
+  }
+});
+
+test('gives link previews and search engines nothing', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
+  const { server, port } = await start();
+  try {
+    for (const agent of ['Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)', 'Twitterbot/1.0', 'facebookexternalhit/1.1', 'WhatsApp/2.23', 'TelegramBot (like TwitterBot)', 'Slackbot-LinkExpanding 1.0', 'Googlebot/2.1']) {
+      for (const [host, address] of [[`www.${DOMAIN}`, '/'], [`www.${DOMAIN}`, '/games/1/x'], [`static.cdn.${DOMAIN}`, '/images/Logo/roblox_logo_11212016.svg']]) {
+        const seen = await request(port, host, address, { headers: { 'User-Agent': agent, Accept: '*/*' } });
+        assert.equal(seen.status, 403, agent + address);
+        assert.equal(seen.body, '');
+      }
+    }
+    const landing = await request(port, `www.${DOMAIN}`, '/', { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36' } });
+    assert.equal(landing.status, 200);
+    assert.match(landing.headers['x-robots-tag'], /noindex/);
+    assert.match(landing.headers['content-security-policy'], /frame-ancestors 'self'/);
+    assert.doesNotMatch(landing.body, /og:|twitter:|name=description/);
+    assert.equal((await request(port, `www.${DOMAIN}`, '/robots.txt')).body, 'User-agent: *\nDisallow: /\n');
   } finally {
     server.close();
   }

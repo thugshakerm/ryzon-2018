@@ -238,7 +238,7 @@ export function createPages({ roblox = createRoblox(), assets, onSetting = () =>
   }
 
   const lowerParams = (url) => new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
-  const toLogin = (res, url) => redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+  const toLogin = (res, url) => redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
 
   async function form(req) {
     const params = new URLSearchParams();

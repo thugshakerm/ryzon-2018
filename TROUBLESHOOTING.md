@@ -44,6 +44,7 @@ If nothing here fits, run `./setup.sh` again. It redoes only what is missing or 
 | `ECONNREFUSED 127.0.0.1:64990` in the site's log | The same. RCCService closes itself when it is idle ("Lease expired"), and `run.sh` starts it again within seconds. If it stays away, somebody started `RCCService.exe` directly instead of with `run.sh` |
 | Avatars are plain blue | The game server has no shaders for Linux. Run `rcc2018/tools/shaders.py` as in [MANUAL.md](MANUAL.md), then clear the pictures as below |
 | An R15 avatar is only a floating head, or its body is missing | The body parts could not be downloaded. Run `patch.py` again: it makes them load from your own site instead of `assetgame.roblox.com`. Then clear the pictures |
+| Games don't start and pictures stay placeholders, and the site's log shows 401 for `Roblox/WinInet` | The game servers' key doesn't match. `RCC_ACCESS_KEY` in `site2018/.env` must be the one they were started with: run `./setup.sh` again |
 | Full-body pictures fail with `OpenJobEx: HTTP 404`, while headshots work | The pose, asset 532421348, is being asked for at `www.roblox.com`, which no longer gives it out. Run `patch.py` again: it makes poses load from your own site |
 | Old wrong pictures stay | Clear them |
 

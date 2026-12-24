@@ -64,7 +64,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
     const headers = {
       ...ISOLATION,
       'Content-Type': TYPES[path.extname(file).toLowerCase()] ?? 'application/octet-stream',
-      'Cache-Control': version && version.asked === version.current ? 'public, max-age=31536000, immutable' : 'no-cache',
+      'Cache-Control': version && version.asked === version.current ? 'private, max-age=31536000, immutable' : 'no-cache',
       ETag: etag,
       Vary: 'Accept-Encoding',
     };

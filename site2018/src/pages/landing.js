@@ -10,6 +10,17 @@
   };
   var token = '';
 
+  function next() {
+    var asked = new URLSearchParams(location.search).get('returnUrl');
+    if (!asked) return '/home';
+    try {
+      var url = new URL(asked, location.origin);
+      return url.origin === location.origin ? url.pathname + url.search + url.hash : '/home';
+    } catch (e) {
+      return '/home';
+    }
+  }
+
   function byId(id) {
     return document.getElementById(id);
   }
@@ -51,7 +62,7 @@
       button.disabled = true;
       send(path, read(form.elements)).then(function (result) {
         if (result.ok) {
-          location.href = '/home';
+          location.href = next();
           return;
         }
         error.textContent = explain(result.data);

@@ -38,7 +38,6 @@ export function loadTemplates(vendorDir, rewrite, backdrop = '') {
     shell: read('shell.html').replace(/<li class=rbx-upgrade-now>/, '@@raw:staffLink@@$&').replace('<div class=container-main>', '<div class="container-main content-no-ads">'),
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),
-    login,
     pages: {
       ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },

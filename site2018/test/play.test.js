@@ -61,7 +61,7 @@ test('Play and Join Game open the web client, and staff count as admins in game'
     }).on('error', reject);
   });
   try {
-    assert.match((await get('www', '/games/start?placeId=7')).to, /\/newlogin\?returnUrl=%2Fgames%2Fstart%3FplaceId%3D7/);
+    assert.match((await get('www', '/games/start?placeId=7')).to, /^\/\?returnUrl=%2Fgames%2Fstart%3FplaceId%3D7/);
     assert.match((await get('www', '/games/start?placeId=7', 1)).to, /\/play\?placeId=7$/);
     const inAdmins = async (id) => (await get('assetgame', `/Game/LuaWebService/HandleSocialRequest.ashx?method=IsInGroup&playerid=${id}&groupid=1200769`)).body;
     assert.equal(await inAdmins(1), '<Value Type="boolean">false</Value>');

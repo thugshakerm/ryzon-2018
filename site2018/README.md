@@ -65,7 +65,15 @@ Every icon sprite referenced by the April 2018 base stylesheet (`leanbase___44d3
 
 ## Landing page
 
-The signed-out front page is ours, not Roblox's: a plain white page with a Log In and a Sign Up form (`src/landing.js`, `src/pages/landing.css`, `src/pages/landing.js`). `/newlogin` is still the 2018 login page.
+The signed-out front page is ours, not Roblox's: a plain white page with a Log In and a Sign Up form (`src/landing.js`, `src/pages/landing.css`, `src/pages/landing.js`). `/login` and `/newlogin` lead to it, and after logging in you land on the page you first asked for.
+
+## Signed-out visitors
+
+`src/gate.js` refuses everything to visitors without an account, on every host, unless it is on its short list: the landing page with its own files, and the log in and sign up calls. Pages lead to the landing page and everything else answers 401, so a new page or endpoint is private from the start.
+
+- Game servers have no account. They send `RCC_ACCESS_KEY` with every request, and are refused without it.
+- Link previews (Discord, Twitter and so on) and search engines get an empty 403, and `robots.txt` refuses crawlers.
+- The CDN hosts stay open to browsers, because fonts and scripts there are loaded without cookies. They hold Roblox's 2018 styles, scripts and pictures, and the parts of 3D models under unguessable names.
 
 ## Modules
 

@@ -82,7 +82,7 @@ report('site templates', fs.existsSync(templates) ? null : 'run npm run build');
 report('web client', client.length ? `${client.join(', ')} not built in ${path.join(config.webclientDir, 'out')}` : null);
 report('public address has no port', config.portSuffix ? `it ends in ${config.portSuffix}, so games load without textures` : null);
 report('game server files', patched());
-report('RCC access key', config.rccAccessKey ? null : 'set RCC_ACCESS_KEY, or data stores and presence are refused');
+report('RCC access key', config.rccAccessKey ? null : 'set RCC_ACCESS_KEY, or the site refuses its own game servers');
 const [hosts, running, https, game, pictures] = await Promise.all([names(), site(), secure(), rcc(config.rccUrl), rcc(config.thumbnailRccUrl)]);
 report('host names', hosts);
 report('website', running);

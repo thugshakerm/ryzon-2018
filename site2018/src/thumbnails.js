@@ -201,7 +201,7 @@ const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon
 export function createThumbnailRoutes({ held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
   const reply = (req, res, image, age, kind, width, height) => {
     const { body, type } = image ? { body: image, type: 'image/png' } : placeholder(req, kind, width, height);
-    res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': image ? `public, max-age=${age}` : 'no-store' });
+    res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': image ? `private, max-age=${age}` : 'no-store' });
     res.end(body);
   };
 

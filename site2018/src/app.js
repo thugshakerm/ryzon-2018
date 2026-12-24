@@ -7,6 +7,7 @@ import { createPages } from './pages.js';
 import { createGroups } from './groups.js';
 import { createChat, createChatRoutes } from './chat.js';
 import { countModel, createMessages } from './messages.js';
+import { createGate } from './gate.js';
 import { landingPage } from './landing.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
@@ -366,7 +367,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
     const { req } = res;
     if (req.method !== 'GET' || !/\btext\/html\b/.test(req.headers.accept ?? '') || site.subdomainOf(req.headers.host) !== 'www') return false;
     const { user } = session(req);
-    if (user) user.robux = pages.economy.balance(user.id);
+    if (!user) return false;
+    user.robux = pages.economy.balance(user.id);
     pages.failure(req, res, user, status, title, message);
     return true;
   }
@@ -558,14 +560,14 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
       return notFound(res);
     }
     if (req.method === 'GET' && p.toLowerCase() === '/games/start') {
-      if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (!user) return redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
       const friend = Number(url.searchParams.get('userId') ?? 0);
       const placeId = url.searchParams.has('userId') ? pages.followPlace(user, friend) : Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
       return redirect(res, `/play?placeId=${placeId}`);
     }
     if (req.method === 'GET' && /^\/play\/?$/i.test(p)) {
-      if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (!user) return redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
       if (await webclient(req, res, new URL('/webclient/web/play.html', url), user, mintGameToken)) return;
       return notFound(res);
     }
@@ -587,13 +589,11 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
         return html(res, 200, landingPage({ api: site.origin('api'), version: PAGE_VERSION, year: new Date(now()).getUTCFullYear() }));
       }
       if (p.toLowerCase() === '/home') {
-        if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+        if (!user) return redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
         return html(res, 200, homePage(req, user));
       }
       if (['/newlogin', '/login'].includes(p.toLowerCase())) {
-        if (user) return redirect(res, '/home');
-        csrfBinding(req, res);
-        return html(res, 200, templates.login);
+        return redirect(res, user ? '/home' : '/');
       }
       const lower = p.toLowerCase();
       if (VIEW_TEMPLATES[lower]) return html(res, 200, VIEW_TEMPLATES[lower]);
@@ -758,7 +758,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   async function gameRoute(req, res, url, sub) {
     const lp = url.pathname.toLowerCase();
     if (lp === '/images/webclient/placeholder.png') {
-      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'public, max-age=86400' });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': PLACEHOLDER_PNG.length, 'Cache-Control': 'private, max-age=86400' });
       res.end(PLACEHOLDER_PNG);
       return true;
     }
@@ -778,7 +778,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
           res.end('');
           return true;
         }
-        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'public, max-age=86400' });
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': data.length, 'Cache-Control': 'private, max-age=86400' });
         res.end(data);
         return true;
       });
@@ -1002,25 +1002,17 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
 
   const notApproved = createNotApproved({ staff, templates, html, json, csrfOk, version: PAGE_VERSION, now });
 
+  const gate = createGate({ fromServer: gameServices.fromServer, json, redirect });
+
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
     const sub = site.subdomainOf(req.headers.host);
     const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
     const p = sub === 'realtime' ? url.pathname.replace(/^\/+/, '/') : url.pathname;
+    if (gate.preview(req, res, url.pathname)) return;
     if (cdn !== null) return cdnHost(req, res, cdn, url.pathname);
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
-    if (sub === 'ecsv2') return pixel(res);
-    if (sub === 'games.api' && /^\/v[\d.]+\/refresh\/?$/i.test(p)) return json(res, 200, {});
-    if (sub === 'ephemeralcounters.api' || sub === 'ephemeralcounters') {
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      return res.end('{}');
-    }
-    if ((sub === 'versioncompatibility.api' || sub === `versioncompatibility.api.${site.domain}`) && req.method === 'GET') return versionCompatibility(res, url.pathname);
-    if (/^\/setting\/quietget\/[a-z0-9]+\/?$/i.test(url.pathname) && (sub === 'www' || /^clientsettings(\.api)?$/.test(sub))) {
-      return json(res, 200, clientSettings(url.pathname.split('/').filter(Boolean)[2]));
-    }
-
     if (req.headers.origin && UNSAFE_METHODS.has(req.method) && !site.isSiteOrigin(req.headers.origin)) {
       return json(res, 403, { errors: [{ code: 0, message: 'Forbidden' }] });
     }
@@ -1032,6 +1024,17 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
         'Access-Control-Max-Age': '600',
       });
       return res.end();
+    }
+    if (gate.signedOut(req, res, sub, p, url.search, session(req).user)) return;
+    if (sub === 'ecsv2') return pixel(res);
+    if (sub === 'games.api' && /^\/v[\d.]+\/refresh\/?$/i.test(p)) return json(res, 200, {});
+    if (sub === 'ephemeralcounters.api' || sub === 'ephemeralcounters') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end('{}');
+    }
+    if ((sub === 'versioncompatibility.api' || sub === `versioncompatibility.api.${site.domain}`) && req.method === 'GET') return versionCompatibility(res, url.pathname);
+    if (/^\/setting\/quietget\/[a-z0-9]+\/?$/i.test(url.pathname) && (sub === 'www' || /^clientsettings(\.api)?$/.test(sub))) {
+      return json(res, 200, clientSettings(url.pathname.split('/').filter(Boolean)[2]));
     }
     if (notApproved(req, res, sub, p, session(req).user)) return;
     if (['www', 'assetgame', 'api', 'avatar'].includes(sub) && (await thumbnailRoutes(req, res, url))) return;
