@@ -7,6 +7,7 @@ import { createPages } from './pages.js';
 import { createGroups } from './groups.js';
 import { createChat, createChatRoutes } from './chat.js';
 import { countModel, createMessages } from './messages.js';
+import { landingPage } from './landing.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -50,7 +51,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'live.js', 'nav.css', 'none.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'nav.css', 'none.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -494,13 +495,13 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
     const username = String(form.username ?? '');
     const password = String(form.password ?? '');
     const birthday = parseBirthday(form.birthday, new Date(now()));
-    const gender = Number(form.gender);
+    const gender = Number(form.gender ?? 1);
     const reasons = [];
     if (!usernameValid(username)) reasons.push('UsernameInvalid');
     else if (stmt.userByName.get(username)) reasons.push('UsernameTaken');
     if (!passwordValid(password, username)) reasons.push('PasswordInvalid');
     if (!birthday) reasons.push('BirthdayInvalid');
-    if (gender !== 2 && gender !== 3) reasons.push('GenderInvalid');
+    if (![1, 2, 3].includes(gender)) reasons.push('GenderInvalid');
     if (reasons.length) return json(res, 403, { reasons });
 
     const hash = await hashPassword(password);
@@ -574,6 +575,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
       user.robux = pages.economy.balance(user.id);
     }
     if (chatRoutes.site(req, res, url, p.toLowerCase(), user)) return;
+    if (req.method === 'GET' && p.toLowerCase() === '/account/signupredir') return redirect(res, user ? '/home' : '/#signup');
     if (await pages.handle(req, res, url, user)) return;
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (p.startsWith('/images/')) return cdnHost(req, res, 'static', p);
@@ -582,7 +584,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
       if (p === '/') {
         if (user) return redirect(res, '/home');
         csrfBinding(req, res);
-        return html(res, 200, templates.landing);
+        return html(res, 200, landingPage({ api: site.origin('api'), version: PAGE_VERSION, year: new Date(now()).getUTCFullYear() }));
       }
       if (p.toLowerCase() === '/home') {
         if (!user) return redirect(res, `/newlogin?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
@@ -596,7 +598,6 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
       const lower = p.toLowerCase();
       if (VIEW_TEMPLATES[lower]) return html(res, 200, VIEW_TEMPLATES[lower]);
       if (PAGE_FILES[lower]) return sendFile(res, PAGE_FILES[lower], { text: lower === '/pages/chat.css', type: TYPES[path.extname(lower)], maxAge: url.searchParams.get('v') === PAGE_VERSION ? 31536000 : 0 });
-      if (lower === '/account/signupredir') return redirect(res, '/');
       if (lower === '/usercheck/checkifinvalidusernameforsignup') return usernameCheck(url, res);
       if (lower === '/usercheck/show-tos') return json(res, 200, {});
       if (lower === '/regex/email') return json(res, 200, { Regex: EMAIL_REGEX });

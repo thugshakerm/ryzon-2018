@@ -26,7 +26,7 @@ The whole setup, with the game server and the web client, is in [SETUP.md](../SE
 |---|---|---|
 | Home, Friends, Game detail | April 2018 | miikart archive, 2018 export |
 | Robux (app view) | December 2018 | miikart archive, 2018 export |
-| Landing, Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Group, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
+| Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Group, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
 | Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, My Groups, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
 
 `tools/add-captures.py` pins a new capture and the bundles it loads.
@@ -54,7 +54,7 @@ Pages, bundles and stylesheets are rewritten as they are served: each `*.rbxcdn.
 ## Ryzon branding
 
 - `tools/brand.mjs` (part of `npm run build`) writes the Ryzon wordmarks to `vendor/brand`, under the CDN paths the 2018 stylesheets ask for. The R and the tilted O come from the captured 2018 logo; the Y, Z and N are drawn there to the same height and weight. `cdnHost` serves these before the mirror.
-- `reference/brand` holds the pictures shown when a link is shared, and the landing page's small logo.
+- `reference/brand` holds the pictures shown when a link is shared.
 - `src/brand.js` renames what people read when a template or bundle is loaded. It leaves the scripts' `Roblox` object, real Roblox store links and catalog item names alone, and replaces the trademark line with a "not affiliated" line.
 
 ## The shell
@@ -62,6 +62,10 @@ Pages, bundles and stylesheets are rewritten as they are served: each `*.rbxcdn.
 The header, left navigation, footer and the scripts every signed-in page loads are one template (`vendor/templates/shell.html`), cut from the April 2018 Home, Friends and Game detail captures. The build proves the three share it byte for byte. A page supplies only its content and its own head and script slots.
 
 Every icon sprite referenced by the April 2018 base stylesheet (`leanbase___44d3ec…`) is gone from the CDN. The shell therefore links the English December 2018 base stylesheet from the Robux capture (`leanbase___49aad2…`). Its class names are the April ones, and its sprites are still served. The swap is `SHELL_LEANBASE` in `tools/build-templates.mjs`.
+
+## Landing page
+
+The signed-out front page is ours, not Roblox's: a plain white page with a Log In and a Sign Up form (`src/landing.js`, `src/pages/landing.css`, `src/pages/landing.js`). `/newlogin` is still the 2018 login page.
 
 ## Modules
 
