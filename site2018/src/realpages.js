@@ -1,4 +1,4 @@
-import { hasModel } from './thumbnails.js';
+import { hasModel, isAnimation } from './thumbnails.js';
 import { escapeHtml, render } from './templates.js';
 import { ASSET_TYPES, PACKAGE_BASE as BUNDLE_PRODUCT } from './avatar.js';
 import { slug } from './games.js';
@@ -160,6 +160,23 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     return found && ASSET_TYPES[found.type] ? { kind, id, name: found.name, type: found.type, typeName: TYPE_NAMES[found.type] ?? ASSET_TYPES[found.type].replace(/([a-z])([A-Z])/g, '$1 $2'), offSale: true } : null;
   }
 
+  const ANIMATION_ICONS = { 53: 'run', 55: 'walk', 50: 'fall', 52: 'jump', 54: 'swim', 48: 'climb', 51: 'idle' };
+  const movingUrl = (id) => `/asset-thumbnail-animated/json?assetId=${id}`;
+
+  function movingViewer(html, item, parts) {
+    const icons = item.type === 'AvatarAnimations' ? ['run', 'walk', 'fall', 'jump', 'swim', 'climb', 'idle'].map((icon) => parts.find((x) => ANIMATION_ICONS[x.type] === icon)).filter(Boolean) : [];
+    if (!isAnimation(item) && !icons.length) return html;
+    const url = movingUrl(icons[0]?.id ?? item.id);
+    const buttons = icons.map((x, n) => `<button type="button" class="bundle-animation-btn btn-control-md${n ? '' : ' selected'}" title="${escapeHtml(x.name)}" data-index="${n}" data-name="${escapeHtml(x.name)}" data-three-dee-type="animated" data-static-url="" data-animated-asset-url="${movingUrl(x.id)}"><span class="animation-icon icon-${ANIMATION_ICONS[x.type]}-animation"></span></button>`).join('');
+    return html
+      .replace(/(class="asset-thumb-container[^"]*) three-dee-static"/, '$1 three-dee-animated"')
+      .replace(/(\s)three-dee-static(\s+)data-3dtype="static"(\s+)data-url="[^"]*"/, '$1three-dee-animated$2data-3dtype="animated"$3data-url=""')
+      .replace(/<span class="thumbnail-span"(?: data-3d-url="[^"]*")?/, `<span class="thumbnail-span" data-animated-asset-url="${url}"`)
+      .replace(/(<span class="thumbnail-span-original hidden") data-3d-url="[^"]*"/, `$1 data-animated-asset-url="${url}"`)
+      .replace('three-dee-static-icon', 'three-dee-animated-icon')
+      .replace('<div class="asset-status-icon">', `${buttons && `<div class="bundle-animation-btn-container">${buttons}</div>`}<div class="asset-status-icon">`);
+  }
+
   async function detail(req, user, item) {
     const bundle = item.kind === 'bundle';
     const t = templates.pages[bundle ? 'bundle' : item.limited ? 'itemgear' : 'item'];
@@ -171,7 +188,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const avatar = site.origin('avatar');
     const worn = bundle ? parts.length > 0 && parts.every((p) => wearing.has(p.id)) : wearing.has(item.id);
     const resale = item.limited && !item.onSale ? market.economy.resellers(item.id, 0, 1)[0] ?? null : null;
-    const content = render(hasModel(item) ? t.content : t.content.replace(/<button class="enable-three-dee[^>]*><\/button>/, ''), {
+    const content = movingViewer(render(hasModel(item) ? t.content : t.content.replace(/<button class="enable-three-dee[^>]*><\/button>/, ''), {
       itemId: item.id, itemName: item.name, assetType: bundle ? 'Bundle' : item.typeName, assetTypeId: item.type, productId: productId(item), price: resale ? resale.price : item.price ?? 0,
       creatorName: resale ? resale.owner : 'RYZON', creatorId: resale ? resale.userId : 1, creatorUrl: profileUrl(1), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
       wearUrl: `${avatar}/v1/avatar/${bundle ? 'bundles' : 'assets'}/${item.id}/wear`, removeUrl: `${avatar}/v1/avatar/assets/${item.id}/remove`,
@@ -181,7 +198,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       priceBox: priceBox(item, item.limited ? copies : owned, resale, resale?.userId === user.id), itemDescription: item.description ?? '', typeName: typeLabel(item), favorites: total, favoritesText: short(total),
       favorited: q.favorited.get(user.id, item.id) ? 'favorited' : '',
       parts: parts.map((p) => render(templates.pages.bundle.part, { itemUrl: link(p), itemImage: picture(p, 110), itemName: p.name, typeName: p.typeName })).join(''),
-    });
+    }), item, parts);
     const by = resale ? content.replace(`class="text-name">${escapeHtml(resale.owner)}</a>`, 'class="text-name">RYZON</a>') : content;
     const bound = by.replace('id="item-container"', `id="item-container" data-delete-url="/${bundle ? 'bundles' : 'catalog'}/${item.id}/delete" data-delete-id="${item.id}"`);
     return page(req, user, { ...t, pageScripts: `${t.pageScripts}${templates.itemMenu}`, title: item.name, path: link(item).slice(www.length) }, bound);

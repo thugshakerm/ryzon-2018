@@ -20,6 +20,7 @@ import { createRealtime } from './realtime.js';
 import { createSockRelay, parseAllow } from './sockrelay.js';
 import { loadRelayTls } from './relaytls.js';
 import { createProducts } from './products.js';
+import { MANNEQUIN_LOOK, MANNEQUIN_USER, createMannequin } from './mannequin.js';
 import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
@@ -772,7 +773,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
         res.end(place);
         return true;
       }
-      const found = products.icon(id);
+      const found = mannequin(id) ?? products.icon(id);
       return (found || products.find(id) ? Promise.resolve(found) : assets.get(id)).then((data) => {
         if (!data) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -858,6 +859,10 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
     }
     if ((sub === 'api' && lp === '/v1.1/avatar-fetch/') || (sub === 'avatar' && /^\/v1\/avatar-fetch(-deprecated)?\/?$/.test(lp))) {
       const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
+      if (Number(query.get('userid')) === MANNEQUIN_USER) {
+        json(res, 200, avatars.forGame(MANNEQUIN_USER, 'PlayerChoice', MANNEQUIN_LOOK));
+        return true;
+      }
       const outfitId = Number(query.get('userid')) - OUTFIT_USER_BASE;
       const outfit = outfitId > 0 ? avatars.outfitForGame(outfitId) : null;
       if (outfit) {
@@ -960,6 +965,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
   const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, recent: (userId, kind) => pages.recentItems(userId, kind), json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
   const places = path.join(config.gameDir, 'places');
+  const mannequin = createMannequin({ dir: path.join(HERE, '..', 'reference', 'mannequin'), origin: site.origin('www') });
   const thumbnails = createThumbnails({
     missing: assets.failures,
     assetFile: assets.get,
@@ -976,6 +982,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id), approved: (id) => review.state('product', id) === 'Completed' });
   const thumbnailRoutes = createThumbnailRoutes({
     itemOf: (kind, id) => pages.item(kind, id),
+    animationOf: async (id) => pages.item('asset', id) ?? { kind: 'asset', id, type: (await catalogInfo.asset(id))?.type },
     held: (req, res, id, width, height) => review.held(req, res, products.find(id) ? 'product' : 'place', id, width, height),
     picture: (id) => products.icon(id),
     productPlace: (id) => products.find(id)?.placeId ?? 0,
@@ -1000,9 +1007,15 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
     placeImage: (id) => pages.placeImage(id, 100, 100),
   });
   setInterval(() => pages.economy.settle(), 10000).unref();
-  const prepare = () => thumbnails.prepare(pages.items());
-  setTimeout(prepare, 20000).unref();
-  setInterval(prepare, 10 * 60 * 1000).unref();
+  const prepare = async () => {
+    const items = pages.items();
+    const moves = [];
+    for (const pack of items.filter((x) => x.type === 'AvatarAnimations')) moves.push(...((await catalogInfo.bundle(pack.id))?.items ?? []).map((x) => ({ kind: 'asset', ...x })));
+    await thumbnails.prepare([...items, ...moves]);
+  };
+  const ahead = () => prepare().catch((err) => console.error(`thumbnails: ${err.message}`));
+  setTimeout(ahead, 20000).unref();
+  setInterval(ahead, 10 * 60 * 1000).unref();
   setInterval(() => games.sweep(), 5000).unref();
   setInterval(() => gameServers.verify().catch(() => {}), 30000).unref();
 

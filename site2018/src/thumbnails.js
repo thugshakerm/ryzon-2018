@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFIT_USER_BASE } from './avatar.js';
+import { MANNEQUIN_USER } from './mannequin.js';
 import { createModels } from './models.js';
 import { resizePng, shrinkPng } from './png.js';
 
@@ -21,9 +22,11 @@ const LARGEST = 420;
 const MANNEQUIN = 1785197;
 const RETRY = 5 * 60 * 1000;
 const NEWER = 2800000000;
-const ITEM_SCRIPTS = { 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Decal', 19: 'Gear', 41: 'Hat', 42: 'Hat', 43: 'Hat', 44: 'Hat', 45: 'Hat', 46: 'Hat', 47: 'Hat', 48: 'Package', 50: 'Package', 51: 'Package', 52: 'Package', 53: 'Package', 54: 'Package', 55: 'Package' };
+const ITEM_SCRIPTS = { 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Decal', 19: 'Gear', 41: 'Hat', 42: 'Hat', 43: 'Hat', 44: 'Hat', 45: 'Hat', 46: 'Hat', 47: 'Hat', 48: 'AvatarAnimation', 50: 'AvatarAnimation', 51: 'AvatarAnimation', 52: 'AvatarAnimation', 53: 'AvatarAnimation', 54: 'AvatarAnimation', 55: 'AvatarAnimation' };
 
 export const hasModel = (item) => item.kind === 'bundle' || (Object.hasOwn(ITEM_SCRIPTS, item.type) && ITEM_SCRIPTS[item.type] !== 'Decal');
+
+export const isAnimation = (item) => item.kind !== 'bundle' && ITEM_SCRIPTS[item.type] === 'AvatarAnimation';
 
 export function nearest(sizes, wanted) {
   return sizes.find((s) => s >= wanted) ?? sizes.at(-1);
@@ -40,6 +43,7 @@ export function thumbnailJob({ type, placeId = 0, userId = 0, domain, args }) {
 export function createThumbnails({ missing = () => 0, assetFile = async () => null, dir, rcc, avatars, domain, apiOrigin, wwwOrigin, placesDir, fetchImpl = fetch, batchDelay = 500, log = () => {} }) {
   const inflight = new Map();
   const models = createModels({ dir: path.join(dir, 'models') });
+  const mannequin = `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${MANNEQUIN_USER}`;
   let tail = Promise.resolve();
   let waiting = 0;
 
@@ -88,11 +92,11 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
     return big && shrinkPng(big, SMOOTHING);
   }
 
-  function model(name, type, args, userId) {
+  function model(name, type, args, userId, store = models.store) {
     const known = models.read(name);
     if (known || !rcc) return Promise.resolve(known);
     if (inflight.has(name)) return inflight.get(name);
-    const work = queued(async () => models.store(name, await run(type, args, userId, 0)))
+    const work = queued(async () => store(name, await run(type, args, userId, 0)))
       .catch((err) => {
         log(`model ${name}: ${err.message}`);
         return null;
@@ -120,8 +124,9 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
     const base = `${wwwOrigin}/`;
     const file = (id) => `${base}asset/?id=${id}`;
     const type = ITEM_SCRIPTS[item.type];
-    if (item.kind === 'bundle' || type === 'Package') {
-      const all = item.kind === 'bundle' ? item.items ?? [] : [item.id];
+    if (isAnimation(item)) return (await assetFile(item.id)) ? { type, args: (format, size) => [mannequin, base, format, size, size, file(item.id)] } : null;
+    if (item.kind === 'bundle') {
+      const all = item.items ?? [];
       const era = all.filter((id) => id < NEWER);
       const parts = era.length ? era : all;
       const held = await Promise.all(parts.map((id) => assetFile(id)));
@@ -133,7 +138,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
   }
 
   const refused = new Map();
-  const itemName = (item) => `item-${item.kind}-${item.id}`;
+  const itemName = (item) => `${isAnimation(item) ? 'pose' : 'item'}-${item.kind}-${item.id}`;
 
   async function item(it, width) {
     if (!rcc) return null;
@@ -161,6 +166,13 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
     if (known || !rcc || !hasModel(it)) return known;
     const job = await itemJob(it);
     return job && model(name, job.type, job.args('OBJ', 352), 0);
+  }
+
+  async function animated(it) {
+    const name = `moving-${it.id}`;
+    const known = models.read(name);
+    if (known || !rcc || !isAnimation(it) || !(await assetFile(it.id))) return known;
+    return model(name, 'AnimationManifest', [`${wwwOrigin}/`, mannequin, `${wwwOrigin}/asset/?id=${it.id}`], 0, models.storeMoving);
   }
 
   let preparing = false;
@@ -221,7 +233,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
   const look = (userId) => hash(avatars.forGame(userId));
 
   return {
-    look, item, itemModel, prepare,
+    look, item, itemModel, animated, prepare,
     modelPart: models.partFile,
     avatarModel: (userId) => model(`figure2-${look(userId)}`, 'Avatar_R15_Action', [`${wwwOrigin}/`, `${apiOrigin}/v1.1/avatar-fetch/?placeId=0&userId=${userId}`, 'OBJ', 352, 352], userId),
     outfitLook: (id) => createHash('sha256').update(JSON.stringify(avatars.outfitForGame(id) ?? null)).digest('hex').slice(0, 12),
@@ -273,17 +285,23 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
 const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumbs\/(avatar)\.ashx|thumbnail\/(avatar-headshots?|user-avatar))$/;
 const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
 
-export function createThumbnailRoutes({ itemOf = () => null, patience = 1500, held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
+export function createThumbnailRoutes({ animationOf = async () => null, itemOf = () => null, patience = 1500, held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
   const reply = (req, res, image, age, kind, width, height) => {
     const { body, type } = image ? { body: image, type: 'image/png' } : placeholder(req, kind, width, height);
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': image ? `private, max-age=${age}` : 'no-store' });
     res.end(body);
   };
 
+  async function poseOf(id) {
+    const found = Number.isSafeInteger(id) && id > 0 ? await animationOf(id) : null;
+    return found && isAnimation(found) ? found : null;
+  }
+
   async function sendItem(res, send, kind, id, width) {
-    const item = itemOf(kind, id);
-    const drawn = item && await Promise.race([thumbnails.item(item, width), new Promise((r) => setTimeout(r, patience, null))]);
+    const item = itemOf(kind, id) ?? (kind === 'asset' ? await poseOf(id) : null);
+    const drawn = item && await Promise.race([thumbnails.item(item, width), new Promise((r) => setTimeout(r, item && isAnimation(item) ? patience * 10 : patience, null))]);
     if (drawn) return send(res, drawn);
+    if (item && isAnimation(item)) return send(res, null, 0);
     return send(res, await thumbnails.asset(id, width, kind === 'bundle'), item ? 0 : 3600);
   }
 
@@ -330,6 +348,16 @@ export function createThumbnailRoutes({ itemOf = () => null, patience = 1500, he
       const model = Number.isSafeInteger(id) && userExists(id) ? await thumbnails.avatarModel(id) : null;
       if (!model) return false;
       json(res, 200, model);
+      return true;
+    }
+    const moving = /^\/asset-thumbnail-animated\/(json|model)$/.exec(p);
+    if (moving) {
+      const id = Number(query.get('assetid'));
+      const item = Number.isSafeInteger(id) ? await animationOf(id) : null;
+      const model = item && await thumbnails.animated(item);
+      if (moving[1] === 'json') json(res, 200, model ? { Url: `${origin('www')}/asset-thumbnail-animated/model?assetId=${id}`, Final: true } : { Url: '', Final: false });
+      else if (model) json(res, 200, model);
+      else return false;
       return true;
     }
     const solid = /^\/(asset|bundle)-thumbnail-3d\/(json|model)$/.exec(p);

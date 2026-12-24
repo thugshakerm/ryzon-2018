@@ -167,6 +167,8 @@ Items are drawn by the pictures RCCService with its own scripts (`Hat`, `Gear`, 
 
 The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue), `src/admincopy.js` (the pages) and `src/pages/mirror.js` and `mirror.css` (the catalog in the browser).
 
+Animations are drawn by the engine's own `AvatarAnimation.lua` and `AnimationManifest.lua` on the orange 2018 mannequin (`src/mannequin.js`). Its shirt and trousers are our own drawings in `reference/mannequin`, with the Ryzon wordmark. Packs use Roblox's MrGrey model through `Package.lua`.
+
 ## Pending assets
 
 Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.

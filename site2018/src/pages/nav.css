@@ -57,3 +57,7 @@
   .group-people .text-name { flex: 1 0 calc(100% - 70px); }
   .group-people .rbx-select-group { flex: 1; }
 }
+.bundle-animation-btn-container { white-space: nowrap; }
+.bundle-animation-btn-container .bundle-animation-btn { padding: 4px; line-height: 1; }
+@media (min-width: 992px) { #current-animation-name { margin-bottom: 18px; } }
+@media (max-width: 543px) { .bundle-animation-btn-container .bundle-animation-btn { padding: 5px; } }

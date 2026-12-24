@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { MANNEQUIN_LOOK, createMannequin } from '../src/mannequin.js';
 import { shardOf } from '../src/models.js';
 import { decodePng, encodePng, shrinkPng } from '../src/png.js';
 import { createThumbnailRoutes, createThumbnails, nearest } from '../src/thumbnails.js';
@@ -124,4 +125,35 @@ test('items are drawn by the engine once, shrunk for every size, and fall back w
   await thumbs.item({ kind: 'bundle', id: 3, items: [5, 9, 6] }, 150);
   assert.deepEqual([jobs[1].Type, jobs[1].Arguments[0]], ['Package', 'http://www.x.test/asset/?id=5;http://www.x.test/asset/?id=6']);
   fs.rmSync(dir, { recursive: true });
+});
+
+test('animations are drawn on the mannequin and their moving view is split into parts', async () => {
+  const b64 = (text) => Buffer.from(text).toString('base64');
+  const files = { 'scene.obj': { content: b64('v 1 1 1') }, 'scene.mtl': { content: b64('newmtl a\nmap_Kd Old.png\n') }, texture: 'Player1Tex.png' };
+  const scene = { Frames: [{ Head: {} }], Camera: { fov: 70 }, AABB: { min: {}, max: {} }, PartObjs: { Head: { files } }, Textures: { 'Player1Tex.png': { content: PNG.toString('base64') } } };
+  const rcc = fakeRcc(`<ns1:value>${JSON.stringify(scene).replace(/"/g, '&quot;')}</ns1:value>`);
+  const t = createThumbnails({ dir: temp(), rcc, avatars: {}, domain: 'a.test', apiOrigin: 'http://api.a.test', wwwOrigin: 'http://www.a.test', placesDir: temp(), assetFile: async () => Buffer.from('a') });
+  const run = { kind: 'asset', id: 7, type: 53 };
+  assert.equal(await t.animated({ kind: 'asset', id: 8, type: 8 }), null);
+  const moving = await t.animated(run);
+  assert.equal(rcc.jobs[0].Settings.Type, 'AnimationManifest');
+  assert.match(rcc.jobs[0].Settings.Arguments[1], /userId=-1$/);
+  assert.equal(moving.frames.length, 1);
+  const read = (hash) => fs.readFileSync(t.modelPart(shardOf(hash), [hash])).toString();
+  const head = moving.partobjs.Head.files;
+  assert.equal(read(head['scene.obj'].content), 'v 1 1 1');
+  assert.match(read(head['scene.mtl'].content), /map_Kd [0-9a-f]{32}/);
+  await t.item(run, 110);
+  assert.equal(rcc.jobs.at(-1).Settings.Type, 'AvatarAnimation');
+});
+
+test('the mannequin wears clothes served by the site', () => {
+  const file = createMannequin({ dir: new URL('../reference/mannequin', import.meta.url).pathname, origin: 'http://www.x.test' });
+  for (const { id, type } of MANNEQUIN_LOOK.assets.filter((a) => a.type !== 18)) {
+    const [, template] = /<url>http:\/\/www\.x\.test\/asset\/\?id=(\d+)<\/url>/.exec(file(id).toString());
+    assert.match(file(id).toString(), type === 11 ? /ShirtTemplate/ : /PantsTemplate/);
+    const picture = decodePng(file(Number(template)));
+    assert.deepEqual([picture.width, picture.height], [585, 559]);
+  }
+  assert.equal(file(5), null);
 });

@@ -56,5 +56,25 @@ export function createModels({ dir }) {
       save(path.join(dir, `${name}.json`), JSON.stringify(model));
       return model;
     },
+    storeMoving(name, xml) {
+      const value = /<ns1:value>\s*(\{[\s\S]*?\})\s*<\/ns1:value>/.exec(xml)?.[1];
+      if (!value) return null;
+      const scene = JSON.parse(unescapeXml(value));
+      const entries = Object.entries(scene.PartObjs ?? {});
+      if (!entries.length || !scene.Frames?.length || !scene.Camera || !scene.AABB) return null;
+      const textures = new Map(Object.entries(scene.Textures ?? {}).map(([file, f]) => [file, part(Buffer.from(String(f.content ?? ''), 'base64'))]));
+      const partobjs = Object.fromEntries(entries.map(([piece, { files = {} }]) => {
+        const texture = textures.get(files.texture);
+        const text = Buffer.from(String(files['scene.mtl']?.content ?? ''), 'base64').toString('utf8');
+        const material = text.replace(/^(\s*map_\w+\s+)(.+?)\s*$/gm, (line, head) => (texture ? head + texture : ''));
+        return [piece, { files: {
+          'scene.obj': { content: part(Buffer.from(String(files['scene.obj']?.content ?? ''), 'base64')) },
+          'scene.mtl': { content: part(Buffer.from(material)) },
+        } }];
+      }));
+      const model = { frames: scene.Frames, camera: scene.Camera, aabb: scene.AABB, partobjs };
+      save(path.join(dir, `${name}.json`), JSON.stringify(model));
+      return model;
+    },
   };
 }
