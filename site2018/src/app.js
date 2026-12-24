@@ -9,6 +9,7 @@ import { createChat, createChatRoutes } from './chat.js';
 import { countModel, createMessages } from './messages.js';
 import { createGate } from './gate.js';
 import { landingPage } from './landing.js';
+import { createMailer } from './mailer.js';
 import { createRcc } from './rcc.js';
 import { readFile } from 'node:fs/promises';
 import http from 'node:http';
@@ -54,7 +55,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
 const GROUP_HOSTS = new Set(['groups', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'mirror.css', 'mirror.js', 'nav.css', 'none.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'mirror.css', 'mirror.js', 'nav.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -146,7 +147,7 @@ export function visitorAddress(req, trustProxy) {
   return forwarded || (req.socket.remoteAddress ?? '');
 }
 
-export function createApp({ db, config, now = () => Date.now(), roblox }) {
+export function createApp({ db, config, now = () => Date.now(), roblox, mail = createMailer(config.mail) }) {
   const site = createSite(config);
   const dress = (text) => rename(site.rewrite(stayHome(text, config.domain, config.portSuffix)));
   const policy = contentPolicy(config);
@@ -557,6 +558,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   async function wwwHost(req, res, url, p) {
     const current = session(req);
     const user = current.user;
+    if (/^\/login\/./i.test(p) && (await pages.recover(req, res, url))) return;
     if (p.startsWith('/webclient/')) {
       if (await webclient(req, res, url, user, mintGameToken)) return;
       return notFound(res);
@@ -998,7 +1000,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox }) {
   const groups = createGroups({ db, now, dir: config.emblemDir });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
-  const pages = createPages({ roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
+  const pages = createPages({ roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
   const chat = createChat({ db, now, social: gameServices.social, settings: pages.settings, blocked: pages.blockedEither, filter: gameServices.filter, games, publish: realtime.publish });
   const chatRoutes = createChatRoutes({
     chat, games, social: gameServices.social, json, csrfOk, readBody: body, throttle: { sender: 1000, receiver: 5000 },

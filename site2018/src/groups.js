@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export const PERMISSIONS = [
   ['Posts', [['CanViewWall', 'View group wall'], ['CanViewStatus', 'View group status'], ['CanPostToWall', 'Post on group wall'], ['CanPostToStatus', 'Post group status'], ['CanDeletePosts', 'Delete group wall posts']]],
-  ['Members', [['CanInviteMembers', 'Accept join requests'], ['CanRemoveMembers', 'Kick lower-ranked members'], ['CanChangeRank', 'Manage lower-ranked member ranks']]],
+  ['Members', [['CanInviteMembers', 'Accept join requests'], ['CanRemoveMembers', 'Kick lower-ranked members'], ['CanChangeRank', 'Manage lower-ranked member ranks'], ['CanManageRelationships', 'Manage allies and enemies']]],
 ];
 const NAMES = PERMISSIONS.flatMap(([, list]) => list.map(([name]) => name));
 const ALL = 2 ** NAMES.length - 1;
@@ -12,6 +12,7 @@ const MEMBER = VISITOR | bits(['CanPostToWall']);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const OWNER = 255;
 const MAX_ROLES = 40;
+const MAX_RELATIONS = 100;
 export const MAX_GROUPS = 100;
 export const EMBLEM_MAX = 4 * 1024 * 1024;
 
@@ -44,7 +45,13 @@ export function createGroups({ db, now, dir }) {
       id INTEGER PRIMARY KEY AUTOINCREMENT, group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS group_wall_group ON group_wall (group_id, id);
+    CREATE TABLE IF NOT EXISTS group_relations (
+      group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, other_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE, kind TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (group_id, other_id)
+    ) WITHOUT ROWID;
+    CREATE INDEX IF NOT EXISTS group_relations_other ON group_relations (other_id, kind);
   `);
+  if (!db.prepare('PRAGMA table_info(groups)').all().some((c) => c.name === 'enemies')) db.exec('ALTER TABLE groups ADD COLUMN enemies INTEGER NOT NULL DEFAULT 0');
+  db.prepare('UPDATE group_roles SET permissions = ? WHERE rank = ?').run(ALL, OWNER);
   fs.mkdirSync(dir, { recursive: true });
   const cache = new Map();
   const sql = (text) => cache.get(text) ?? cache.set(text, db.prepare(text)).get(text);
@@ -194,10 +201,39 @@ export function createGroups({ db, now, dir }) {
       else run('DELETE FROM group_requests WHERE group_id = ? AND user_id = ?', id, target);
       return true;
     },
-    configure(id, actor, { description, approval }) {
+    related: (id, kind) => (kind === 'ask'
+      ? all("SELECT g.* FROM group_relations r JOIN groups g ON g.id = r.group_id WHERE r.other_id = ? AND r.kind = 'ask' ORDER BY r.created_at, g.id", id)
+      : all('SELECT g.* FROM group_relations r JOIN groups g ON g.id = r.other_id WHERE r.group_id = ? AND r.kind = ? ORDER BY r.created_at, g.id', id, kind)),
+    relate(id, actor, name, kind) {
+      if (!roleOf(id, actor) || !can(id, actor, 'CanManageRelationships')) return 'You do not have permission to manage this group\'s relationships.';
+      const other = one('SELECT * FROM groups WHERE name = ?', String(name ?? '').trim());
+      if (!other) return 'There is no group with this name.';
+      if (other.id === id) return 'You cannot do that with your own group.';
+      if (kind === 'enemy' && !(get(id).enemies && other.enemies)) return 'Both groups must allow enemy declarations.';
+      const before = one('SELECT kind FROM group_relations WHERE group_id = ? AND other_id = ?', id, other.id)?.kind;
+      if (before === kind || (before === 'ask' && kind === 'ally')) return before === 'ask' ? 'You have already asked this group.' : `This group is already your ${kind}.`;
+      if (n('SELECT COUNT(*) AS n FROM group_relations WHERE group_id = ?', id) >= MAX_RELATIONS) return `A group can have up to ${MAX_RELATIONS} allies and enemies.`;
+      const put = (a, b, what) => run('INSERT INTO group_relations (group_id, other_id, kind, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (group_id, other_id) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at', a, b, what, now());
+      atomic(() => {
+        if (kind === 'enemy' || one("SELECT 1 FROM group_relations WHERE group_id = ? AND other_id = ? AND kind = 'ask'", other.id, id)) {
+          put(id, other.id, kind);
+          put(other.id, id, kind);
+        } else {
+          run('DELETE FROM group_relations WHERE group_id = ? AND other_id = ?', other.id, id);
+          put(id, other.id, 'ask');
+        }
+      });
+      return null;
+    },
+    unrelate(id, actor, otherId) {
+      if (!roleOf(id, actor) || !can(id, actor, 'CanManageRelationships')) return 'You do not have permission to manage this group\'s relationships.';
+      return run('DELETE FROM group_relations WHERE (group_id = ? AND other_id = ?) OR (group_id = ? AND other_id = ?)', id, otherId, otherId, id).changes ? null : 'These groups are not related anymore.';
+    },
+    configure(id, actor, { description, approval, enemies }) {
       if (get(id)?.owner_id !== actor) return false;
       if (description !== undefined) run('UPDATE groups SET description = ? WHERE id = ?', block(description, 1000), id);
       if (approval !== undefined) run('UPDATE groups SET approval = ? WHERE id = ?', approval ? 1 : 0, id);
+      if (enemies !== undefined) run('UPDATE groups SET enemies = ? WHERE id = ?', enemies ? 1 : 0, id);
       return true;
     },
     emblem(id, actor, data) {

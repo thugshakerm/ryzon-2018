@@ -23,7 +23,7 @@ const whole = (text) => (/^-?\d{1,12}$/.test(String(text ?? '').trim()) ? Number
 const e = escapeHtml;
 const failure = (err) => `<section class="card wide"><p>Something in the site's data could not be read. Send this to whoever runs the server:</p><pre class=fault>${e(String(err?.stack ?? err).split('\n').slice(0, 4).map((l) => l.replace(/\(?file:\/\/\S*\/(\w+\.js:\d+)[:\d]*\)?/, '$1').trim()).join('\n'))}</pre></section>`;
 
-export function createAdminPages({ copier, roblox, feed, review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
+export function createAdminPages({ recovery, copier, roblox, feed, review, gameDir, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, site, json, html, form, csrfOk, version, image }) {
   const q = {
     count: db.prepare('SELECT COUNT(*) AS users, COALESCE(SUM(robux), 0) AS robux, COALESCE(SUM(created_at >= ?), 0) AS fresh FROM users'),
     banned: db.prepare('SELECT COUNT(DISTINCT user_id) AS n FROM moderations WHERE closed_at IS NULL'),
@@ -62,7 +62,7 @@ export function createAdminPages({ copier, roblox, feed, review, gameDir, db, no
 
   function send(res, user, rank, section, heading, body, crumbs = []) {
     const total = q.ids.all().length;
-    html(res, 200, shell({ version, logo, section, heading, crumbs, body, counts: { users: total, assets: review.count('InReview'), reports: reports.openCount(), bans: q.banned.get().n, games: games.all().length }, me: { rank, id: user.id, name: user.username, role: ROLES[rank], picture: image('headshot', user.id, 60) } }));
+    html(res, 200, shell({ version, logo, section, heading, crumbs, body, counts: { users: total, assets: review.count('InReview'), reports: reports.openCount(), bans: q.banned.get().n, recovery: rank >= 2 ? recovery.count() : 0, games: games.all().length }, me: { rank, id: user.id, name: user.username, role: ROLES[rank], picture: image('headshot', user.id, 60) } }));
     return true;
   }
 
@@ -138,6 +138,16 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const at = pageOf(params);
       const rows = q.find.all(like, id, id, PAGE, (at - 1) * PAGE).map((u) => [`<img alt="" src="${e(image('headshot', u.id, 48))}">`, u.id, person(u.id, u.username), Number(u.robux).toLocaleString('en-US'), pill(ROLES[staff.rank(u.id)], 'staff'), pill(staff.moderation(u.id) ? ACTIONS[staff.moderation(u.id).kind].heading : '', 'bad'), when(Date.parse(u.created))]);
       return ['Users', head('Users', 'Look someone up by name or ID') + card('', finder('/admin/users', word, 'Username or ID') + table(['', 'ID', 'Username', 'Robux', 'Role', 'Moderation', 'Joined'], rows, 'No users found.') + pager(`/admin/users?q=${encodeURIComponent(word)}&`, at, q.findCount.get(like, id).n))];
+    },
+    recovery: (rank, params, me) => {
+      const kinds = { password: 'Forgot password', username: 'Forgot username' };
+      const rows = recovery.open().map((r) => [
+        when(r.created_at), e(r.email), kinds[r.kind] ?? '',
+        r.accounts.map((u) => person(u.id, u.username)).join('<br>') || 'No account uses this email',
+        `${r.accounts.filter((u) => staff.rank(u.id) < rank).map((u) => small(`/admin/users/${u.id}/resetlink`, `Link for ${e(u.username)}`, `Make a link that lets someone choose a new password for ${u.username}? Only give it to the owner of the account.`)).join(' ')} ${small('/admin/recovery/close', 'Done', '', `<input type=hidden name=email value="${e(r.email)}">`)}`,
+      ]);
+      const about = recovery.emails ? 'The site emails people their links by itself. Requests show up here only when an email could not be sent.' : 'Email is not set up, so people who forgot their password or username show up here. Set MAIL_HOST and the other MAIL_ lines in .env to have the site email them.';
+      return ['Password Resets', head('Password Resets', about) + card('', table(['Date', 'Email', 'Request', 'Accounts', ''], rows, 'Nobody is waiting.'))];
     },
     reports: (rank, params) => {
       const state = params.get('state') === 'closed' ? 'closed' : 'open';
@@ -260,6 +270,10 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       staff.log(me.id, 'Reset password', u.username);
       return ok(`New password: ${fresh}  (shown only once)`);
     }],
+    resetlink: [2, true, (u, f, me) => {
+      staff.log(me.id, 'Made a password reset link', u.username);
+      return ok(`${recovery.link(u.id)}  (works once, for 24 hours)`);
+    }],
     robux: [2, false, (u, f, me) => {
       const amount = whole(f.get('amount'));
       if (!amount || Math.abs(amount) > 1000000000) return no('Enter a whole number up to 1,000,000,000.');
@@ -331,6 +345,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       staff.log(me.id, state === 'Blocked' ? 'Blocked picture' : 'Approved picture', r.username, `${uploadOf(r).label}: ${uploadOf(r).name}${state === 'Blocked' ? ` (${reason})` : ''}`);
       return ok('Done.', '/admin/assets');
     }
+    if (lower === '/admin/recovery/close') return rank >= 2 && recovery.close(String(f.get('email') ?? '')) ? ok('Done.', '/admin/recovery') : null;
     if (lower === '/admin/items/release') {
       const [id, type, price, stock] = ['id', 'type', 'price', 'stock'].map((n) => whole(f.get(n)));
       const name = String(f.get('name') ?? '').trim().slice(0, 100);

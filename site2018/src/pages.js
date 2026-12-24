@@ -17,6 +17,7 @@ import { createFeed, createFeedView } from './feed.js';
 import { createGroupPages } from './grouppages.js';
 import { createCollections } from './collection.js';
 import { createMessagePages } from './messages.js';
+import { createRecovery } from './recovery.js';
 import { createSettings, createSettingsPages } from './settings.js';
 
 const HOME_LIMIT = 9;
@@ -37,7 +38,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ db, roblox = createRoblox({ db }), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile }) {
+export function createPages({ db, roblox = createRoblox({ db }), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile, mail = null, visitor }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -254,6 +255,7 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
   const extraPage = (req, user, { path: where, ...page }, content) => shell(req, user, { ...page, canonical: `${www}${where}` }, content);
   const common = { page: extraPage, json, html, csrfOk, form, version };
   const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b), changed: onSetting });
+  const recovery = createRecovery({ ...common, db, now, mail, templates, site, readBody, visitor });
   const economy = createEconomy({ db, now, limiteds, ...config.economy, trading: { allowed: settings.canTrade, quality: (id) => settings.choice(id, 'trade-value') } });
   const market = createMarket({ db, now, wardrobe, prices, economy });
   avatars.restrict((userId, item) => {
@@ -307,8 +309,8 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
     trading.handle,
     groupPages.handle,
     infoPages.handle,
-    createAdminPages({ ...common, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
-    createReportPages({ ...common, reports, subject, transcript }),
+    createAdminPages({ ...common, recovery, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
+    createReportPages({ ...common, reports, template: templates.pages.groupadmin, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
     createCreatorPages({ ...common, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
@@ -488,5 +490,5 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
     return games.presence(friendId).placeId || 0;
   }
 
-  return { handle, groupApi: groupPages.api, followPlace, copied: copier.has, item: market.find, items: () => market.all({}), copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
+  return { handle, recover: recovery.handle, groupApi: groupPages.api, followPlace, copied: copier.has, item: market.find, items: () => market.all({}), copying: copier.idle, failure: infoPages.failure, homeValues, recommendations: real.recommendations, catalogItems: real.catalogItems, recentItems: collections.recent, shop, economy, settings, blockedEither: real.blockedEither, image, placeImage };
 }

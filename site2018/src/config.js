@@ -43,6 +43,13 @@ export function loadConfig(env = process.env) {
       stockScale: Number(env.LIMITED_STOCK_SCALE) > 0 ? Number(env.LIMITED_STOCK_SCALE) : 0.01,
     },
     dbFile: env.DB_PATH ?? path.join(root, 'data', 'site2018.sqlite'),
+    mail: {
+      host: env.MAIL_HOST || null,
+      port: Number(env.MAIL_PORT || 587),
+      user: env.MAIL_USER || null,
+      password: env.MAIL_PASSWORD ?? '',
+      from: env.MAIL_FROM || env.MAIL_USER || null,
+    },
     secret: env.SITE_SECRET ?? randomBytes(32).toString('hex'),
     securityKeys: list(env.SECURITY_KEYS ?? '2e427f51c4dab762fe9e3471c6cfa1650841723b'),
     md5Hashes: list(env.MD5_HASHES ?? '237bf2e7ef609985ef26fc502504ef41'),

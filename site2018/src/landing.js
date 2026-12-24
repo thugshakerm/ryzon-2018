@@ -28,6 +28,7 @@ ${field('login-username', 'Username', 'name=username autocomplete=username maxle
 ${field('login-password', 'Password', 'name=password type=password autocomplete=current-password maxlength=200')}
 <p class=error role=alert></p>
 <button type=submit>Log In</button>
+<p class=forgot><a href=/login/forgot-password-or-username>Forgot password or username?</a></p>
 </form>
 <form id=signup role=tabpanel aria-labelledby=signup-tab method=post hidden>
 ${field('signup-username', 'Username', 'name=username autocomplete=username minlength=3 maxlength=20', '3 to 20 letters, numbers or one _')}

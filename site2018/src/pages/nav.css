@@ -18,45 +18,24 @@
 #group-container .group-details-container-desktop-and-tablet { float: none; display: flow-root; }
 .page-content.compose-page { max-width: 970px; margin-left: auto; margin-right: auto; }
 .create-group-row { display: flex; align-items: center; justify-content: space-between; }
-.group-admin { max-width: 970px; margin: 0 auto; }
-.group-admin-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.group-admin-body { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 0 16px; align-items: start; }
-.group-admin-body .menu-vertical { width: auto; background-color: #fff; }
-.group-admin-body .menu-vertical a { display: block; padding: 10px 12px; }
-.group-admin-body .section { width: auto; float: none; }
-.group-admin-body .group-role { margin-bottom: 12px; }
-.group-admin .container-header h3 { float: none; }
-.group-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-.group-tools .form-control { flex: 1 1 180px; width: auto; }
-.group-tools .rbx-select-group { flex: 0 1 180px; }
-.group-people { list-style: none; margin: 0; padding: 0; }
-.group-people li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid #e3e3e3; }
-.group-people .avatar { flex: none; float: none; }
-.group-people .text-name { flex: 1; min-width: 0; }
-.group-people .rbx-select-group { width: 170px; }
-.group-info-edit { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; }
-.group-info-edit::before, .group-info-edit::after { display: none; }
-.group-info-edit img { width: 200px; height: 200px; margin-bottom: 8px; }
-.group-info-edit input[type=file] { width: 100%; }
-.group-info-edit textarea { margin-bottom: 12px; }
-.role-fields { display: flex; gap: 12px; margin-bottom: 8px; }
-.role-fields label { flex: 1 1 160px; min-width: 0; }
-.role-fields .role-description { flex-grow: 2; }
-.role-fields .role-rank { flex: 0 0 100px; }
-.group-role summary { cursor: pointer; }
-.group-role > .btn-control-sm { margin-top: 8px; }
-.role-permissions { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 8px; }
+.group-admin-body { width: 970px; padding: 10px; background-color: #fff; }
+.group-admin-body #GroupTitle { float: none; }
+.group-admin-body .deleteRoleSetButton, .group-admin-body .deleteRoleSetButtonDisabled { display: inline-block; background: none; color: #d02b2b; font: bold 18px/15px Arial, sans-serif; }
+.group-admin-body .deleteRoleSetButtonDisabled { color: #b8b8b8; cursor: not-allowed; }
+.group-admin-body .deleteRoleSetButton::before, .group-admin-body .deleteRoleSetButtonDisabled::before { content: '\00d7'; }
+.group-admin-body .btn-control { cursor: pointer; }
+#report-container { max-width: 970px; margin: 0 auto; padding: 10px; background-color: #fff; }
+#report-body { padding: 10px 20px; }
+#report-form { margin: 20px 0; }
+#report-form > form > div { margin-bottom: 12px; }
+#report-form .form-label { display: inline-block; width: 90px; vertical-align: top; }
+#report-form .form-element { width: 400px; max-width: 100%; }
+.basic-rules-preface, #basic-rules-link, #basic-rules-footer { margin: 10px 0; }
+#basic-rules-list { margin-left: 24px; list-style: disc; }
 .create-group-row .create-group-button { flex: none; }
 #GamesPageLeftColumn { width: 100%; }
 #TabsContentContainer .TabContent, #TabsContentContainer .TabContent .table { width: 100%; }
 #BCPageContainer .left-column { float: none; margin: 0 auto; }
-@media (max-width: 767px) {
-  .group-admin-body, .group-info-edit { grid-template-columns: minmax(0, 1fr); }
-  .role-fields { flex-wrap: wrap; }
-  .group-people li { flex-wrap: wrap; }
-  .group-people .text-name { flex: 1 0 calc(100% - 70px); }
-  .group-people .rbx-select-group { flex: 1; }
-}
 .bundle-animation-btn-container { white-space: nowrap; }
 .bundle-animation-btn-container .bundle-animation-btn { padding: 4px; line-height: 1; }
 @media (min-width: 992px) { #current-animation-name { margin-bottom: 18px; } }

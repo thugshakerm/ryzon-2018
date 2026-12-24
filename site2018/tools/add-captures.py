@@ -40,7 +40,7 @@ def page(source):
         body = get(url)
         if b'/cdn-cgi/l/email-protection' in body:
             body = re.sub(rb'(email-protection#|data-cfemail=")[0-9a-f]+', rb'\1', body)
-        return url, '2017', body
+        return url, (re.search(r'/(20\d\d)/', url) or [0, '2017'])[1], body
     file, start, length = crawl[1], int(crawl[2]), int(crawl[3])
     args = ['curl', '-sS', '-f', '-m', '60', '-r', f'{start}-{start + length - 1}', f'https://data.commoncrawl.org/{file}']
     record = gzip.decompress(run(args))

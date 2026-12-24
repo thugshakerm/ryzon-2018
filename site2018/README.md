@@ -220,6 +220,8 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 
 `src/gameservices.js` answers the web calls the 2018 game server and client make: data stores (`gamepersistence.<domain>`: get, set, increment, update, remove and ordered pages), the old player data blobs, the chat filter, friends, follows, blocks, product info and place checks.
 
+- Forgot Password (`src/recovery.js`) emails a one-use link that lasts an hour, through the mail server in `MAIL_HOST`, `MAIL_PORT` (587, or 465 for TLS from the start), `MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM`. Without them, or when an email fails, the request appears in the admin panel under Password Resets, where staff can make a reset link by hand. Only accounts with an email saved in Settings can be found by email.
+- Group Admin (`src/groupadmin.js`) is Roblox's 2019 page with Roblox's own script. Its Revenue, Payouts and Social Links tabs are left out because groups here have no funds or links.
 - `RCC_ACCESS_KEY` must equal the RCC's `AccessKey` registry value. Data stores and the chat filter refuse every call without it, and refuse everything when it isn't set.
 - `game/places/<id>.json` (`name`, `description`, `creatorId`, `creatorName`) describes the place in `game/places/<id>.rbxlx`.
 - `game/chatfilter.txt`, one word or phrase per line, is hidden in chat. Without it nothing is filtered.

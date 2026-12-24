@@ -1,5 +1,5 @@
 const PUBLIC = {
-  www: /^GET \/(?:pages\/(?:landing\.(?:css|js)|source-sans-(?:400|600)\.woff2)|account\/signupredir)?$/,
+  www: /^GET \/(?:pages\/(?:landing\.(?:css|js)|source-sans-(?:400|600)\.woff2|backdrop\.css|backdrop-(?:marks|wordmark)\.svg|reset\.js|none\.js)|account\/signupredir|regex\/email|login\/(?:forgot-?password(?:-or-username|orusername)?(?:\.aspx)?\/?|forgot-credentials-meta|reset-password))?$|^POST \/login\/(?:getusernamebyemail|getpasswordbyemail|reset-password)$/,
   api: /^POST \/(?:signup\/v1|v2\/login)$/,
   auth: /^POST \/v1\/login$/,
 };

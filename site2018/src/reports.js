@@ -6,7 +6,7 @@ const HOURLY = 20;
 export const REASONS = [
   'Inappropriate Language - Profanity & Adult Content',
   'Asking for or Giving Private Information',
-  'Bullying, Harassment, Discrimination',
+  'Bullying, Harassment, Hate Speech',
   'Dating',
   'Exploiting, Cheating, Scamming',
   'Account Theft - Phishing, Hacking, Trading',
@@ -42,7 +42,7 @@ export function createReports({ db, now }) {
 
 const labelled = (label, text) => (text ? `${label}:\n${text}` : '');
 
-export function createReportPages({ reports, page, json, html, form, csrfOk, version, subject, transcript = () => '' }) {
+export function createReportPages({ reports, template, page, json, html, form, csrfOk, version, subject, transcript = () => '' }) {
   return async function handle(req, res, lower, user, params) {
     const kind = /^\/abusereport\/([a-z]{1,32})$/.exec(lower)?.[1];
     if (!kind) return false;
@@ -63,8 +63,9 @@ export function createReportPages({ reports, page, json, html, form, csrfOk, ver
       return true;
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return false;
-    const content = `<div class="row page-content compose-page"><h1>Report Abuse</h1><form class=section-content data-clear data-post="${address}"><p>Tell us how you think <a class=text-name href="${escapeHtml(target.url)}">${escapeHtml(target.name)}</a> is breaking the RYZON Rules of Conduct.</p><div class=form-group><label class=text-label for=reason>Subject:</label><div class="rbx-select-group select-group"><select id=reason name=reason required class="input-field rbx-select select-option"><option value="">Select a category</option>${REASONS.map((r, i) => `<option value=${i}>${escapeHtml(r)}</option>`).join('')}</select><span class="icon-arrow icon-down-16x16"></span></div></div><div class=form-group><label class=text-label for=comment>Comment:</label><textarea id=comment name=comment rows=8 maxlength=${MAX_COMMENT} class="form-control input-field"></textarea></div><p class=form-message role=alert style="display:none"></p><button type=submit class="btn-control-md">Report Abuse</button></form></div><script src=/pages/forms.js?v=${version} defer></script>`;
-    html(res, 200, page(req, user, { title: 'Report Abuse', path: address }, content));
+    const rules = ['No swear words', 'No account sharing or trading', 'No dating - no asking for boyfriends or girlfriends', 'No asking real life info about each other - no asking for phone numbers or email addresses'];
+    const content = `<div id="Body" class="body-width"><div id="report-container"><h1>Report Abuse</h1><div id="report-body"><div id="report-header"><h2>Tell us how you think <a href="${escapeHtml(target.url)}">${escapeHtml(target.name)}</a> is breaking the rules of Ryzon.</h2></div><div id="report-form"><form id="form" data-clear data-post="${address}"><div id="form-row-subject"><label class="form-label" for="ReportCategory">Subject:</label> <select id="ReportCategory" name="reason" class="form-element" required><option value="" selected>Please select a category</option>${REASONS.map((r, i) => `<option value="${i}">${escapeHtml(r)}</option>`).join('')}</select></div><div id="form-row-comment"><label class="form-label" for="Comment">Comment:</label> <textarea class="form-element" id="Comment" name="comment" rows="5" maxlength="${MAX_COMMENT}"></textarea></div><p class="form-message" role="alert" style="display:none"></p><div><span class="form-label">&nbsp;</span> <button type="submit" id="report-abuse" class="btn-medium btn-primary">Report Abuse</button></div></form></div><div class="basic-rules-preface">Not sure if the thing you are trying to report is really against the rules?</div><div class="basic-rules-preface">Some of the basic rules of RYZON include the following:</div><div id="basic-rules-list-container"><ul id="basic-rules-list">${rules.map((rule) => `<li>${rule}</li>`).join('')}</ul></div><div id="basic-rules-link"><a href="/info/terms" target="_blank">See all rules.</a></div><div id="basic-rules-footer">Users who don't follow the rules will get a warning at first but if they keep it up we may ask them to not come to RYZON anymore. That way we can keep RYZON fun and safe!</div></div></div></div><script src=/pages/forms.js?v=${version} defer></script>`;
+    html(res, 200, page(req, user, { ...template, pageScripts: '', title: 'Report Abuse', path: address }, content));
     return true;
   };
 }

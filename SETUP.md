@@ -83,6 +83,24 @@ sudo systemctl restart ryzon-site ryzon-game ryzon-pictures
 journalctl -u ryzon-site -u ryzon-game -u ryzon-pictures -n 100
 ```
 
+## Forgot Password emails
+
+The site needs a mail account to send reset links. Any provider that offers SMTP works. Fill these lines in `site2018/.env`, then restart the site:
+
+```
+MAIL_HOST=smtp.example.com
+MAIL_PORT=587
+MAIL_USER=your-user
+MAIL_PASSWORD=your-password
+MAIL_FROM=noreply@your-domain
+```
+
+If the lines are missing, add them. Use port 465 if your provider says so.
+
+Without them, Forgot Password still takes requests, and they show up in the admin panel under **Password Resets**. Open the user there and press **Make Password Reset Link** to get a link you can send them yourself.
+
+Players are found by the email they saved in Settings. Sign-up doesn't ask for one, so tell them to add it.
+
 ## Updating
 
 ```bash

@@ -10,3 +10,5 @@ html:root { background: none; }
 @keyframes backdrop-drift { to { transform: translate(1000px, 1000px); } }
 @keyframes backdrop-float { from { transform: translateY(-10px); } to { transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { #rbx-body::before, #rbx-body::after { animation: none; } }
+.forgot-credentials-container:has(> #reset-password) { float: none; width: auto; padding: 0 24px 24px; }
+#reset-password, #reset-password .form-group, #reset-password .form-control, #reset-password button { width: 100%; margin-left: 0; margin-right: 0; }

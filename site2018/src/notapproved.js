@@ -14,10 +14,10 @@ export function createNotApproved({ staff, templates, html, json, csrfOk, versio
       : over ? '<form data-post=/membership/notapproved.aspx><p>You may re-activate your account by agreeing to our <a href=/info/terms target=_blank>Terms of Service</a>.</p><p class=middle><label><input type=checkbox required> I Agree</label></p><div class="form-message middle" role=alert style=display:none></div><p class=middle><button type=submit>Reactivate My Account</button></p></form>'
         : `<p>Your account has been disabled for ${days} day${days > 1 ? 's' : ''}. You may re-activate it after ${when(m.until)}.</p>`;
     const content = `<link rel=stylesheet href=/pages/extra.css?v=${version}><div class=not-approved><h2>${heading}</h2>
-<p>Our content monitors have determined that your behavior at Ryzon has been in violation of our Terms of Service. We will terminate your account if you do not abide by the rules.</p>
+<p>Our content monitors have determined that your behavior at Ryzon has been in violation of our Terms of Service.${m.kind === 'delete' ? '' : ' We will terminate your account if you do not abide by the rules.'}</p>
 <p>Reviewed: <b>${when(m.created_at)}</b></p>${m.message ? `<p>Moderator Note: <b>${escapeHtml(m.message)}</b></p>` : ''}
-<div class=not-approved-item><b>Reason:</b> ${escapeHtml(m.reason)}</div>
-<p>Please abide by the <a href=/info/terms>Ryzon Community Guidelines</a> so that Ryzon can be fun for users of all ages.</p>${outcome}
+<div class=not-approved-item><strong>Reason:</strong> ${escapeHtml(m.reason)}</div>
+${m.kind === 'delete' ? '' : '<p>Please abide by the <a href=/info/terms>Ryzon Community Guidelines</a> so that Ryzon can be fun for users of all ages.</p>'}${outcome}
 <form data-post=/authentication/logout data-next=/ class=middle><div class=form-message role=alert style=display:none></div><button type=submit>Logout</button></form></div><script src=/pages/forms.js?v=${version}></script>`;
     html(res, 200, render(templates.signedOut, { title: heading, pageCss: '', content }));
   }

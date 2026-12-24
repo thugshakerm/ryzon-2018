@@ -286,5 +286,29 @@
     "source": "commoncrawl:crawl-data/CC-MAIN-2019-09/segments/1550247479967.16/warc/CC-MAIN-20190216065107-20190216091107-00421.warc.gz#968016677+15988",
     "sha256": "36b5fa6dec6af90e2e487e4227f1b3f6f4e5c4c92bf2d9f1646ae638b912c809",
     "size": 66002
+  },
+  {
+    "id": "forgot",
+    "pageName": "ForgotCredentials",
+    "captured": "2018-12-17",
+    "source": "commoncrawl:crawl-data/CC-MAIN-2018-51/segments/1544376828018.77/warc/CC-MAIN-20181216234902-20181217020902-00002.warc.gz#1030761221+14707",
+    "sha256": "1368ee792247091897c762de049e8c1d97459503dd48d96ffa90ddb6b2b03c06",
+    "size": 59320
+  },
+  {
+    "id": "groupadmin",
+    "pageName": "GroupAdminLegacy",
+    "captured": "2019",
+    "source": "https://archive.miikart.co/2019/2019.html_Files/2019LAdmin_Group-0101349f6eab21a7.html",
+    "sha256": "7691ea28e1df64a42657d2c3a85f1a31ea32d7b58624041d478823fd7056cb8e",
+    "size": 173115
+  },
+  {
+    "id": "robux2019",
+    "pageName": "Robux",
+    "captured": "2019",
+    "source": "https://archive.miikart.co/2019/2019.html_Files/buyrobux2019M-55f4964c328827a3.html",
+    "sha256": "3c3c3ec2b69268fd5787e0005549a9287b9a8a978eb087c913a0ef6b4bbcb1ec",
+    "size": 73212
   }
 ]

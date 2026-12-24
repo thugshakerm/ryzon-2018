@@ -31,7 +31,7 @@ export function createGroupApi({ groups, membershipOf, findUser, json, csrfOk, r
     return {
       groupPostsPermissions: { viewWall: can('CanViewWall'), postToWall: Boolean(can('CanPostToWall')), deleteFromWall: Boolean(can('CanDeletePosts')), viewStatus: can('CanViewStatus'), postToStatus: Boolean(can('CanPostToStatus')) },
       groupMembershipPermissions: { changeRank: Boolean(can('CanChangeRank')), inviteMembers: Boolean(can('CanInviteMembers')), removeMembers: Boolean(can('CanRemoveMembers')) },
-      groupManagementPermissions: { manageRelationships: false, manageClan: false, viewAuditLogs: false },
+      groupManagementPermissions: { manageRelationships: Boolean(can('CanManageRelationships')), manageClan: false, viewAuditLogs: false },
       groupEconomyPermissions: { spendGroupFunds: false, advertiseGroup: false, createItems: false, manageItems: false, addGroupPlaces: false, manageGroupGames: false },
     };
   }
@@ -41,7 +41,7 @@ export function createGroupApi({ groups, membershipOf, findUser, json, csrfOk, r
     return {
       groupId: g.id, isPrimary: Boolean(role && groups.of(user.id).find((m) => m.id === g.id)?.isPrimary), isPendingJoin: groups.requested(g.id, user.id),
       userRole: { user: person(user), role: role ? roleView(role) : GUEST }, permissions: permissions(g.id, role, user.id),
-      areGroupGamesVisible: false, areGroupFundsVisible: false, areEnemiesAllowed: false, canConfigure: g.owner_id === user.id, maxGroups: MAX_GROUPS,
+      areGroupGamesVisible: false, areGroupFundsVisible: false, areEnemiesAllowed: Boolean(g.enemies), canConfigure: g.owner_id === user.id, maxGroups: MAX_GROUPS,
     };
   }
 
@@ -126,7 +126,13 @@ export function createGroupApi({ groups, membershipOf, findUser, json, csrfOk, r
     if (part === 'roles/guest/permissions') return json(res, 200, { groupId: g.id, role: GUEST, permissions: permissions(g.id, null, 0) });
     if (part === 'wall/posts') return wall(res, g, user, params);
     if (part === 'social-links' || part === 'payouts') return json(res, 200, { data: [] });
-    if (/^relationships\/(allies|enemies)$/.test(part)) return json(res, 200, { groupId: g.id, relationshipType: part.endsWith('allies') ? 'Allies' : 'Enemies', totalGroupCount: 0, relatedGroups: [], nextRowIndex: 0 });
+    if (/^relationships\/(allies|enemies)$/.test(part)) {
+      const allies = part.endsWith('allies');
+      const related = groups.related(g.id, allies ? 'ally' : 'enemy');
+      const start = Math.max(0, Math.floor(Number(params.get('model.startrowindex') ?? params.get('startrowindex')) || 0));
+      const rows = Math.min(PAGE, Math.max(1, Number(params.get('model.maxrows') ?? params.get('maxrows')) || 50));
+      return json(res, 200, { groupId: g.id, relationshipType: allies ? 'Allies' : 'Enemies', totalGroupCount: related.length, relatedGroups: related.slice(start, start + rows).map((r) => groupView(r, user.id)), nextRowIndex: Math.min(related.length, start + rows) });
+    }
     const members = /^roles\/(\d+)\/users$/.exec(part);
     if (members) return roleMembers(res, g, Number(members[1]), params);
     return fail(res, 404, 0, 'NotFound');

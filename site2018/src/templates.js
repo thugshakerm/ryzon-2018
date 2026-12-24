@@ -30,16 +30,20 @@ export function loadTemplates(vendorDir, rewrite, backdrop = '') {
     return Object.fromEntries(Object.entries(json).map(([k, v]) => [k, typeof v === 'string' ? rewrite(v) : v]));
   };
   const login = read('login.html').replace('</head>', () => `${backdrop}</head>`);
+  const forgot = read('forgot.html').replace(/<meta\b[^>]*\b(?:property="?(?:og|al|fb):|name="?(?:twitter:|description|keywords|author|apple-itunes-app|google-site-verification))[^>]*>/gi, '').replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '').replace('</head>', () => `${backdrop}</head>`);
+  const [from, to] = [forgot.indexOf('<div class="security-container'), forgot.indexOf('<footer class="container-footer"')];
+  if (from < 0 || to < from) throw new Error('the forgot password page has no content area');
   const start = login.indexOf('<div class="content');
   const end = login.indexOf('<footer class="container-footer"');
   if (start < 0 || end < start) throw new Error('the login page has no content area');
   return {
+    forgot: { before: forgot.slice(0, from), content: forgot.slice(from, to).replace(/\s*<\/div>\s*<\/div>\s*$/, ''), after: `</div></div>${forgot.slice(to)}` },
     signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Ryzon</title>').replace(/<link rel="canonical"[^>]*>/, ''),
     shell: read('shell.html').replace(/<li class=rbx-upgrade-now>/, '@@raw:staffLink@@$&').replace('<div class=container-main>', '<div class="container-main content-no-ads">'),
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupdetails', 'develop', 'money', 'robux2017', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupadmin', 'groupdetails', 'develop', 'money', 'robux2019', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }

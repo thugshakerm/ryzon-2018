@@ -10,7 +10,7 @@ const vendor = path.join(root, 'vendor');
 const out = path.join(vendor, 'templates');
 const SIGNED_IN = ['home', 'friends', 'gamedetail'];
 const SHELL_LEANBASE = { from: /leanbase___[0-9a-f]{32}_m\.css/, to: 'leanbase___49aad29dafc0d6c6966d24e041dc3b82_m.css' };
-const STANDALONE = ['login'];
+const STANDALONE = ['login', 'forgot'];
 
 const THIRD_PARTY_HOSTS = [
   'imasdk\\.googleapis\\.com',
