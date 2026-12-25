@@ -131,6 +131,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
         cookies: `.ROBLOSECURITY=${mintToken(user.id)}`,
         relayUrl,
         realtimeUrl: origins.realtime,
+        notificationsUrl: origins.notifications,
         voice: voiceUrl && canUseVoice(user.id) ? { url: voiceUrl } : null,
         scripts: { voice: await tag('VoiceChat.rsb'), settings: await tag('SavedSettings.rsb'), app: await tag('AppFlags.rsb'), page: await tag('NativePage.rsb'), events: await tag('Events.rsb') },
         publicKeys,

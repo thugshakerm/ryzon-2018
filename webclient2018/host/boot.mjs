@@ -89,7 +89,7 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
     },
     startApp({ surface, user, theme = 'Classic' }) {
       call(SETTINGS + 'nativeSetCookiesForDomain', [str(cookieHost()), str(config.cookies ?? '')]);
-      const params = platformParams('AppShellPlatformParams', { isLuaHomePageEnabled: 1, isLuaGamesPageEnabled: 1, isLuaChatEnabled: 1, isTablet: 1 });
+      const params = platformParams('AppShellPlatformParams', { isLuaHomePageEnabled: 1, isLuaGamesPageEnabled: 1, isLuaChatEnabled: 1, isTablet: config.phone ? 0 : 1 });
       const args = aligned([surface, params, deviceParams(), str(APP_PLACE), str(APP_SCRIPT), str(theme)], user.id);
       return call(GL + 'nativeStartApp', [...args, user.under13 ? 1 : 0, str(user.name), user.membership ?? 0]);
     },
@@ -104,6 +104,9 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
     },
     appSizes(width, statusBar, topBar, bottomBar, rightBar) {
       call(GL + 'updateAppUISizes', [width, statusBar, topBar, bottomBar, rightBar]);
+    },
+    keyboardSize(visible, top, width, height) {
+      call(GL + 'updateKeyboardSize', [visible ? 1 : 0, 0, top, width, visible ? height : 0]);
     },
     startGraphics(surface, width, height) {
       return call(GL + 'nativeStartUpGraphics', [surface, width, height]);

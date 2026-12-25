@@ -59,12 +59,16 @@ function begin(to, { placeId, accessCode, gameId, joinType }) {
   const surface = boot.surface();
   if (to === 'app') {
     boot.startApp({ surface, user: config.user });
-    boot.appSizes(Math.round(size[0] / config.dpiScale), 0, APP_TOP_BAR, 0, 0);
+    appSizes();
   } else boot.startGame({ surface, placeId, userId: config.user.id, accessCode: accessCode ?? '', gameId: gameId ?? '', joinType: joinType ?? 0 });
   boot.startGraphics(surface, size[0], size[1]);
   boot.surfaceHandle = surface;
   running = to;
   nudgeMouse();
+}
+
+function appSizes() {
+  boot.appSizes(Math.round(size[0] / boot.config.dpiScale), 0, APP_TOP_BAR, 0, 0);
 }
 
 function end() {
@@ -162,6 +166,7 @@ function input(m) {
   else if (m.kind === 'text') typeText(m);
   else if (m.kind === 'connection') boot.call(GL + 'nativeBroadcastConnection', [m.connected ? 1 : 0, javaHost.jstring(String(m.sequence))]);
   else if (m.kind === 'event') boot.call(GL + 'nativeBroadcastEventWithNamespace', [m.namespace, m.detail, m.type].map((v) => javaHost.jstring(v)));
+  else if (m.kind === 'keyboard') boot.keyboardSize(m.visible, m.top, m.width, m.height);
   else if (m.kind === 'back') boot.call(GL + 'nativeHandleBackPressed', []);
   else if (m.kind === 'release') releaseText();
   else if (m.kind === 'key') boot.call(GL + 'nativePassKeyEvent', [m.down ? 1 : 0, m.scan, m.code, m.repeat ? 1 : 0]);
@@ -169,6 +174,7 @@ function input(m) {
     Atomics.store(size, 0, m.width);
     Atomics.store(size, 1, m.height);
     boot.updateGraphics(boot.surfaceHandle, m.width, m.height);
+    if (running === 'app') appSizes();
   }
 }
 
@@ -183,7 +189,7 @@ onmessage = (ev) => {
       postMessage({ op: 'fatal', text: `could not switch: ${e?.stack ?? e}` });
     }
   } else if (m.op === 'input') {
-    if (!['resize', 'event', 'connection'].includes(m.kind)) realInput = true;
+    if (!['resize', 'event', 'connection', 'keyboard'].includes(m.kind)) realInput = true;
     try {
       input(m);
     } catch (e) {

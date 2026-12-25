@@ -67,7 +67,7 @@ cd site2018 && npm run -s hosts
 
 ## The app
 
-Signing in on a computer opens the site as Roblox's 2018 app. The admin panel stays at `/admin`. For the classic website, open `/home?classic=1`; to turn the app off for everyone, put `APP_SITE=off` in `site2018/.env` and restart the site.
+Signing in opens the site as Roblox's 2018 app, on phones and computers. The admin panel stays at `/admin`. For the classic website, open `/home?classic=1`; to turn the app off for everyone, put `APP_SITE=off` in `site2018/.env` and restart the site.
 
 ## Voice chat
 

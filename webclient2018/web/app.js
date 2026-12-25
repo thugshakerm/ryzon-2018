@@ -49,7 +49,7 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
   const page = (id) => document.getElementById(id);
   const [bar, title, frameHome, backButton] = ['web-bar', 'web-title', 'web-page', 'web-back'].map(page);
   let open = null;
-  let depth = 0;
+  let trail = [];
 
   function close() {
     if (!open) return;
@@ -58,24 +58,24 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
     view.hidden = true;
   }
 
+  function heading(path, name = '') {
+    const nested = trail.length > 1;
+    bar.hidden = Boolean(open.tab) && !nested;
+    view.style.top = bar.hidden ? `${TOP_BAR}px` : '0';
+    title.textContent = (nested && TITLES.find(([pattern]) => pattern.test(path))?.[1]) || name || open.name;
+    view.classList.toggle('phone', PHONE_PAGE.test(path));
+  }
+
   function show(path, name, tab = null) {
     if (!path) return;
     close();
-    open = { tab };
-    depth = 0;
-    bar.hidden = Boolean(tab);
-    title.textContent = name || TITLES.find(([pattern]) => pattern.test(path))?.[1] || '';
-    view.classList.toggle('phone', PHONE_PAGE.test(path));
-    view.style.top = tab ? `${TOP_BAR}px` : '0';
+    open = { tab, name: name || TITLES.find(([pattern]) => pattern.test(path))?.[1] || '' };
+    trail = [];
+    heading(path);
     view.style.bottom = `${BOTTOM_BAR}px`;
     const frame = document.createElement('iframe');
     frame.title = title.textContent || 'Page';
     frame.src = path;
-    let first = true;
-    frame.addEventListener('load', () => {
-      if (first) first = false;
-      else depth += 1;
-    });
     frameHome.replaceChildren(frame);
     view.hidden = false;
   }
@@ -86,9 +86,8 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
   }
 
   function goBack() {
-    if (!open || open.tab) return back();
-    if (depth > 0) {
-      depth -= 2;
+    if (!open || (open.tab && trail.length < 2)) return back();
+    if (trail.length > 1) {
       frameHome.firstElementChild.contentWindow.history.back();
       return undefined;
     }
@@ -133,7 +132,7 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
     VIEW_GAME_DETAILS_ANIMATED: (data) => Number(data) > 0 && show(`/games/${Number(data)}/game`),
     PRIVACY_SETTINGS: () => show('/my/account#!/privacy'),
     PURCHASE_ROBUX: () => show('/upgrades/robux', 'ROBUX'),
-    VIEW_NOTIFICATIONS: () => show('/users/friends#!/friend-requests', 'Notifications'),
+    VIEW_NOTIFICATIONS: () => show('/notification-stream', 'Notifications'),
     VIEW_MY_FEED: () => show('/home', 'My Feed'),
     VIEW_SUB_PAGE_IN_MORE: subPage,
     CLOSE_MODAL: () => open?.tab && close(),
@@ -143,12 +142,26 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
     LAUNCH_CONVERSATION: (data) => {
       const id = Number(data);
       if (!(id > 0)) return;
+      close();
       event('Navigations', '{"appName":"Chat"}', 'Destination');
       event('AppShellNotifications', String(id), 'StartConversationWithUserId');
     },
   };
 
+  function arrived(address) {
+    if (address === trail.at(-1)) return;
+    if (address === trail.at(-2)) trail.pop();
+    else trail.push(address);
+    heading(address, trail.length > 1 ? '' : open.name);
+  }
+
   backButton.addEventListener('click', goBack);
+  addEventListener('message', (e) => {
+    const frame = frameHome.firstElementChild;
+    if (!open || !frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
+    if (Number.isSafeInteger(e.data?.chatWith)) handlers.LAUNCH_CONVERSATION(e.data.chatWith);
+    else if (typeof e.data?.arrived === 'string') arrived(e.data.arrived);
+  });
 
   return {
     onNotification(type, data) {

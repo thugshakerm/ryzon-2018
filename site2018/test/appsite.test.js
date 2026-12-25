@@ -48,7 +48,7 @@ async function site(t, extra = {}, built = true) {
   return { call, db };
 }
 
-test('pages open inside the app for signed-in visitors on a computer', { skip }, async (t) => {
+test('pages open inside the app for signed-in visitors on computers and phones', { skip }, async (t) => {
   const { call } = await site(t);
   assert.equal((await call('/home')).to, '/app');
   assert.equal((await call('/catalog?Category=1')).to, '/app?open=%2Fcatalog%3FCategory%3D1');
@@ -57,7 +57,8 @@ test('pages open inside the app for signed-in visitors on a computer', { skip },
   assert.equal(app.status, 200);
   assert.match(app.body, /client/);
   assert.equal((await call('/nothing-here')).status, 404);
-  assert.equal((await call('/home', { agent: 'Mozilla/5.0 (iPhone) Mobile' })).status, 200);
+  assert.equal((await call('/home', { agent: 'Mozilla/5.0 (iPhone) Mobile' })).to, '/app');
+  assert.equal((await call('/home?classic=1', { agent: 'Mozilla/5.0 (iPhone) Mobile' })).status, 200);
   assert.equal((await call('/home', { dest: 'empty' })).status, 200);
 });
 
@@ -112,4 +113,44 @@ test('the app gets its games, pictures and friend activity', { skip }, async (t)
   assert.equal((await call('/v1/games/7/favorites', { host: 'games', dest: 'empty', method: 'POST', body: '{"isFavorited":true}' })).status, 403);
   assert.deepEqual(await read('games', '/v1/games/7/favorites'), { isFavorited: false });
   assert.deepEqual(await read('www', '//sponsoredpage/list-json'), []);
+});
+
+test('friend requests, accepted requests and messages become notifications', { skip }, async (t) => {
+  const { call, db } = await site(t);
+  const stream = async (user, url) => JSON.parse((await call(`/v2/stream-notifications/${url}`, { user, host: 'notifications', dest: 'empty' })).body);
+  const act = async (user, host, url, form, type = 'application/x-www-form-urlencoded') => {
+    const send = (token) => call(url, { user, host, dest: 'empty', method: 'POST', headers: { 'Content-Type': type, 'X-CSRF-TOKEN': token }, body: form });
+    const first = await send('');
+    return first.status === 403 ? send(first.headers['x-csrf-token']) : first;
+  };
+  assert.deepEqual(await stream(2, 'get-recent?maxRows=10&startIndex=0'), []);
+  assert.equal((await act(1, 'www', '/api/friends/sendfriendrequest', 'targetUserID=2')).status, 200);
+  assert.equal((await stream(2, 'unread-count')).unreadNotifications, 1);
+  const [asked] = await stream(2, 'get-recent?maxRows=10&startIndex=0');
+  assert.equal(asked.notificationSourceType, 'FriendRequestReceived');
+  assert.deepEqual([asked.metadataCollection[0].SenderUserName, asked.metadataCollection[0].IsAccepted, asked.isInteracted], ['Ann', false, false]);
+  await act(2, 'notifications', '/v2/stream-notifications/mark-interacted', JSON.stringify({ eventId: asked.id }), 'application/json');
+  await act(2, 'notifications', '/v2/stream-notifications/clear-unread', '{}', 'application/json');
+  assert.equal((await stream(2, 'unread-count')).unreadNotifications, 0);
+  await act(2, 'www', '/api/friends/acceptfriendrequest', 'targetUserID=1');
+  const [done] = await stream(2, 'get-recent');
+  assert.deepEqual([done.metadataCollection[0].IsAccepted, done.isInteracted], [true, true]);
+  const [accepted] = await stream(1, 'get-recent');
+  assert.deepEqual([accepted.notificationSourceType, accepted.metadataCollection[0].AccepterUserName], ['FriendRequestAccepted', 'Bob']);
+  assert.equal((await call('/v2/stream-notifications/get-recent', { user: null, host: 'notifications', dest: 'empty' })).status, 401);
+  createSocial(db, Date.now).unfriend(1, 2);
+  assert.equal((await act(1, 'www', '/api/friends/sendfriendrequest', 'targetUserID=2')).status, 200);
+  await act(2, 'www', '/api/friends/declinefriendrequest', 'targetUserID=1');
+  assert.deepEqual(await stream(2, 'get-recent'), []);
+});
+
+test('the bell opens the notification stream inside the app', { skip }, async (t) => {
+  const { call } = await site(t);
+  const page = await call('/notification-stream', { dest: 'iframe' });
+  assert.equal(page.status, 200);
+  assert.match(page.body, /notification-page/);
+  assert.match(page.body, /framed\.js/);
+  const data = async (referer) => JSON.parse((await call('/notification-stream/notification-stream-data', { dest: 'empty', headers: { Referer: referer } })).body).InApp;
+  assert.equal(await data('http://www.a.test/notification-stream'), true);
+  assert.equal(await data('http://www.a.test/home'), false);
 });

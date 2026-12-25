@@ -8,6 +8,7 @@ import { createHub } from './hub.js';
 import { createLoading } from './loading.js';
 import { createApp } from './app.js';
 import { createTouch } from './touch.js';
+import { holdLandscape, isPhone, startAllowed, startWorked, watchKeyboard } from './phone.js';
 import { PRELOAD } from './preload.js';
 
 const KEYCODES = {
@@ -107,7 +108,16 @@ async function fetchConfig(placeId) {
   return { error: { 401: 'Sign in to play.', 404: 'This game does not exist.', 503: 'The web client has not been built on this server yet.' }[res.status] ?? 'This game cannot be started right now.' };
 }
 
+const phone = isPhone();
+
+function mobilePages() {
+  const wanted = new URL(query.get('open') ?? CLASSIC_HOME, location.origin);
+  wanted.searchParams.set('classic', '1');
+  location.replace(wanted.origin === location.origin ? wanted.pathname + wanted.search + wanted.hash : CLASSIC_HOME);
+}
+
 async function main() {
+  if (phone && inApp() && (!crossOriginIsolated || !startAllowed())) return mobilePages();
   if (!crossOriginIsolated) {
     loading.error(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
     return;
@@ -138,6 +148,7 @@ async function main() {
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   config.dpiScale = dpr;
+  config.phone = phone;
   config.touchScreen = (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
   config.audioTable = createAudioBuffer();
   config.pageId = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('');
@@ -201,6 +212,7 @@ async function main() {
     releaseHeld();
     handleField({ show: false });
     document.body.classList.toggle('app', inApp());
+    if (phone) holdLandscape(!inApp());
     loading.show();
     clearTimeout(guard);
     if (inApp()) guard = setTimeout(() => location.replace('/app'), SWITCH_LIMIT_MS);
@@ -325,10 +337,23 @@ async function main() {
 
   const send = (m) => engine.postMessage({ op: 'input', ...m });
   const makeVoice = ({ voice: { url }, user }) => createVoice({ url, userId: user.id, send, onSpeaker: audio.useSpeaker });
+  async function showBadge(type) {
+    let count = 0;
+    if (type !== 'NotificationsRead') {
+      const reply = await fetch(`${config.notificationsUrl}/v2/stream-notifications/unread-count`, { credentials: 'include' }).catch(() => null);
+      if (!reply?.ok) return;
+      count = (await reply.json()).unreadNotifications;
+    }
+    if (inApp()) send({ kind: 'event', namespace: 'UpdateNotificationBadge', detail: JSON.stringify({ badgeString: String(count) }), type: 'NotificationIcon' });
+  }
   const openHub = () => createHub({
     base: config.realtimeUrl,
     onConnection: (connected, sequence) => inApp() && send({ kind: 'connection', connected, sequence }),
-    onEvent: (namespace, detail, type) => inApp() && send({ kind: 'event', namespace, detail, type }),
+    onEvent: (namespace, detail, type) => {
+      if (!inApp()) return;
+      send({ kind: 'event', namespace, detail, type });
+      if (namespace === 'NotificationStream') showBadge(type);
+    },
   });
   const makeApp = () => createApp({
     user: config.user,
@@ -338,6 +363,7 @@ async function main() {
     back: () => send({ kind: 'back' }),
     play: openGame,
     onReady: () => {
+      startWorked();
       if (!loading.showing()) return;
       clearTimeout(guard);
       loading.finish();
@@ -415,6 +441,7 @@ async function main() {
   window.addEventListener('keydown', key(true));
   window.addEventListener('keyup', key(false));
   window.addEventListener('blur', releaseHeld);
+  watchKeyboard(send);
   window.addEventListener('resize', () => {
     send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
   });
@@ -423,5 +450,6 @@ async function main() {
 
 main().catch((e) => {
   log('page', 2, String(e?.stack ?? e));
+  if (phone && inApp()) return mobilePages();
   loading.error('The game could not be started.');
 });

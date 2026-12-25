@@ -271,9 +271,11 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 
 ## The app as the website
 
-On a computer, signed-in visitors get Roblox's 2018 mobile app at desktop size (`/app`, see `webclient2018`). `src/appsite.js` decides: opening any page sends the browser to `/app?open=<page>`, and the page shows inside the app under its blue bar. The admin panel, the trade window, `/play` and phones are left out, and so is everything when the client isn't built.
+Signed-in visitors get Roblox's 2018 mobile app, in its phone layout on phones and its tablet layout at desktop size on computers (`/app`, see `webclient2018`). `src/appsite.js` decides: opening any page sends the browser to `/app?open=<page>`, and the page shows inside the app under its blue bar. The admin panel, the trade window, `/play` and phones are left out, and so is everything when the client isn't built.
 
 - `/home?classic=1` opens the classic website for the rest of the browser session, and `/app` goes back.
-- A page inside the app (`Sec-Fetch-Dest: iframe`) loses its header, sidebar, chat and footer (`src/pages/framed.css`) and Roblox's frame-buster. The game page is its phone layout, as in the 2018 app.
+- A page inside the app (`Sec-Fetch-Dest: iframe`) loses its header, sidebar, chat and footer (`src/pages/framed.css`) and Roblox's frame-buster. `src/pages/framed.js` stands in for the app's `Roblox.Hybrid` bridge, so Chat buttons open the app's own chat.
+- The bell opens `/notification-stream`, Roblox's notification stream in its in-app mode. `src/notifications.js` stores friend requests, accepted requests and private messages, and the unread count shows on the app's bell and the classic site's.
+- A phone that can't start the engine goes to the mobile web pages (`?classic=1`) instead. The game page is its phone layout, as in the 2018 app.
 - `src/appapi.js` answers the lists only the app asks for: game sorts, lists, pictures and friend activity.
 - `RCCKickDuplicatePlayersOnJoin` is on, so reloading the page in a game lets the player back in at once.

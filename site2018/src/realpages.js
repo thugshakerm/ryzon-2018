@@ -334,6 +334,10 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
       html(res, 200, page(req, user, { ...t, title: lower === '/search/users' ? 'Search Players' : 'Group Search', path: lower }, render(t.content, {})));
       return true;
     }
+    if (lower === '/notification-stream') {
+      html(res, 200, page(req, user, { ...templates.pages.usersearch, title: 'Notifications', path: lower, pageCss: `<link rel=stylesheet href=${site.cdnOrigin('static')}/css/page___2300bb5e77d5a582807589699c6213cc_m.css/fetch>`, pageScripts: '', pageTemplates: '' }, '<div class=notification-page></div>'));
+      return true;
+    }
     const answers = {
       '/catalog/meta-data': () => ({ BuyRobuxUrl: `${www}/upgrades/robux`, CatalogUrl: `${www}/catalog/`, NumberOfSplashResultsToDisplay: 5, IsPhone: false }),
       '/catalog/search-options': () => searchOptions,

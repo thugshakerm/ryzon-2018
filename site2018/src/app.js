@@ -8,6 +8,7 @@ import { createGroups } from './groups.js';
 import { GAME_PICTURES, createAppApi } from './appapi.js';
 import { createChat, createChatRoutes } from './chat.js';
 import { countModel, createMessages } from './messages.js';
+import { createNotifications } from './notifications.js';
 import { createGate } from './gate.js';
 import { landingPage } from './landing.js';
 import { createMailer } from './mailer.js';
@@ -58,8 +59,9 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
+const PHONE = /\b(Mobile|iPhone)\b/i;
 const GROUP_HOSTS = new Set(['groups', 'economy', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'framed.css', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'framed.css', 'framed.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -167,7 +169,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
     voiceUrl: config.voiceChat ? `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/voice-relay` : '',
     canUseVoice: (userId) => pages.settings.canUseVoice(userId, now()),
-    origins: { realtime: site.origin('realtime'), base: site.host('www'), api: site.origin('api'), domain: config.domain },
+    origins: { realtime: site.origin('realtime'), notifications: site.origin('notifications'), base: site.host('www'), api: site.origin('api'), domain: config.domain },
     accountOf: (user) => ({ under13: isUnder13(user.birthday, new Date(now())), membership: pages.economy.membershipOf(user.id) }),
     placeOf(id) {
       const g = games.game(id);
@@ -199,6 +201,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   }
   function onFriendship(type, a, b) {
     for (const id of [a, b]) realtime.publish(id, 'FriendshipNotifications', { Type: type, EventArgs: { UserId1: a, UserId2: b } });
+    notifications.friendship(type, a, b);
   }
   const games = createGames({ groups: () => groups, db, now, dir: path.join(config.gameDir, 'places'), hidden: (id) => Boolean(staff.takedown(id)), connected: (userId) => realtime.connections(userId) > 0, onPresence: tellFriends });
   const gameServers = createGameServers({
@@ -335,7 +338,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': policy,
     });
-    res.end(res.framed ? body.replace(FRAME_BUSTER, '').replace(/<body/i, `<link rel=stylesheet href=/pages/framed.css?v=${PAGE_VERSION}><body`) : body);
+    res.end(res.framed ? body.replace(FRAME_BUSTER, '').replace(/<body/i, `<link rel=stylesheet href=/pages/framed.css?v=${PAGE_VERSION}><script defer src=/pages/framed.js?v=${PAGE_VERSION}></script><body`) : body);
   }
 
   function outOfFrame(res, address) {
@@ -365,18 +368,19 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     };
   }
 
-  function notificationStreamData(user) {
+  function notificationStreamData(user, inApp, onPhone) {
+    if (inApp) notifications.clear(user.id);
     return {
       CurrentUserId: user.id,
-      InApp: false,
-      IsUserOnPhone: false,
-      InAndroidApp: false,
+      InApp: inApp,
+      IsUserOnPhone: onPhone,
+      InAndroidApp: inApp,
       IniOSApp: false,
       InUWPApp: false,
       BannerDismissTimeSpan: 5000,
       SignalRDisconnectionResponseInMilliseconds: 3000,
       IsChatDisabledByPrivacySetting: !chat.enabled(user.id),
-      IsI18nEnabled: false,
+      IsI18nEnabled: true,
       NotificationDomain: site.origin('notifications'),
     };
   }
@@ -632,7 +636,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       if (!user) return notFound(res);
       if (lower === '/navigation/userdata') return json(res, 200, navigationData(user));
       if (lower === '/navigation/friendrequestdata') return json(res, 200, friendsModel(user));
-      if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user));
+      if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user, /^https?:\/\/[^/]+\/notification-stream\/?$/i.test(req.headers.referer ?? ''), PHONE.test(req.headers['user-agent'] ?? '')));
       return notFound(res);
     }
     if (req.method === 'POST' && p.toLowerCase() === '/authentication/logout') {
@@ -673,13 +677,18 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     return notFound(res);
   }
 
-  function notificationsHost(req, res, p, user) {
+  async function notificationsHost(req, res, p, url, user) {
     if (!user) return json(res, 401, { errors: [{ code: 0, message: 'Authorization has been denied for this request.' }] });
-    if (req.method === 'GET' && p === '/v2/stream-notifications/unread-count') return json(res, 200, { unreadNotifications: 0, statusMessage: null });
-    if (req.method === 'GET' && p === '/v2/stream-notifications/get-recent') return json(res, 200, []);
+    if (req.method === 'GET' && p === '/v2/stream-notifications/unread-count') return json(res, 200, { unreadNotifications: notifications.unread(user.id), statusMessage: null });
+    if (req.method === 'GET' && p === '/v2/stream-notifications/get-recent') return json(res, 200, notifications.recent(user.id, url.searchParams.get('startIndex'), url.searchParams.get('maxRows')));
     if (req.method === 'GET' && p === '/v2/notifications/get-settings') return json(res, 200, { notificationBandSettings: [], optedOutNotificationSourceTypes: [], optedOutReceiverDestinationTypes: [] });
     if (req.method === 'POST' && p.startsWith('/v2/')) {
       if (!csrfOk(req, res)) return;
+      if (p === '/v2/stream-notifications/clear-unread') notifications.clear(user.id);
+      if (p === '/v2/stream-notifications/mark-interacted') {
+        const asked = await body(req);
+        notifications.interacted(user.id, Number(asked.eventId));
+      }
       return json(res, 200, {});
     }
     return notFound(res);
@@ -1048,7 +1057,11 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     userExists: (id) => Boolean(userExists.get(id)),
   });
   const gameServices = createGameServices({ mayManage: games.mayManage, products, shop: { buyPass: (userId, pass, price) => pages.economy.buyPass(userId, pass, price, () => products.give(userId, pass.id)), find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk, onFriendship });
-  const messages = createMessages({ db, now, onMessage: (userId) => realtime.publish(userId, 'MessageNotifications', { Type: 'Received' }) });
+  const messages = createMessages({ db, now, onMessage: (userId, senderId, id) => {
+    realtime.publish(userId, 'MessageNotifications', { Type: 'Received' });
+    notifications.message(userId, senderId, id);
+  } });
+  const notifications = createNotifications({ db, now, social: gameServices.social, publish: realtime.publish });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
   const pages = createPages({ filter: gameServices.filter, creations, roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
@@ -1139,7 +1152,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     }
     if (GROUP_HOSTS.has(sub)) return pages.groupApi(req, res, sub, url, session(req).user);
     if (sub === 'auth') return authHost(req, res, p);
-    if (sub === 'notifications') return notificationsHost(req, res, p, session(req).user);
+    if (sub === 'notifications') return notificationsHost(req, res, p, url, session(req).user);
     if (sub === 'presence') return presenceHost(req, res, p);
     if (sub === 'abtesting') return abtestingHost(req, res, p);
     if (sub === 'realtime') return realtimeHost(req, res, url, p);

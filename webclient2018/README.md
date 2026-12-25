@@ -123,4 +123,5 @@ Limits:
 - Sound effects such as reverb and echo, and `PlaybackLoudness`, have no effect.
 - Most old user-uploaded audio can't be downloaded from Roblox any more, so it stays silent.
 - The core interface scripts are compiled into the engine, so replacing the CoreScripts files has no effect. The engine shows its desktop interface when there is a keyboard and mouse.
+- Phones have only been tested by emulating one in Chromium. The engine needs about 400 MB of memory and a browser with WebGL 2 in workers.
 - Voice chat needs a browser with WebCodecs and AudioWorklet and an https address, or it won't give the page a microphone. Only Chromium has been tested.

@@ -29,3 +29,19 @@ html body .container-main {
     padding-top: 0 !important;
   }
 }
+body:has(.notification-page) #container-main {
+  display: none;
+}
+body:has(.notification-page) #notification-stream {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  background: #e3e3e3;
+}
+body:has(.notification-page) .notification-stream-content {
+  height: 100%;
+}
+body:has(.notification-page) .notification-stream-body {
+  height: 100%;
+  max-height: none;
+}

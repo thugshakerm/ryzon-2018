@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <base href="/webclient/web/">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, interactive-widget=resizes-visual">
 <title>RYZON</title>
 <link rel="preload" as="image" href="../content/content/textures/loading/robloxTilt.png">
 <style>
@@ -28,7 +28,7 @@ html, body { margin: 0; height: 100%; background: #2d2d2d; overflow: hidden; }
 #loading-close { position: absolute; top: 5px; right: 5px; width: 32px; height: 32px; padding: 0; border: 0; background: url(../content/content/textures/loading/cancelButton.png) center / 100% 100%; opacity: 0; visibility: hidden; transition: opacity 0.59s linear; }
 #loading-close.shown { opacity: 1; visibility: visible; }
 .app #loading { background: #e3e3e3; }
-.app #field { font-weight: 400; background: #fff; }
+.app #field { font-weight: 400; background: #fff; clip-path: inset(2px); }
 .app #loading::before { content: ""; position: absolute; inset: 0 0 auto; height: 44px; background: #0074bd; }
 #web { position: fixed; left: 0; right: 0; display: flex; flex-direction: column; background: #e3e3e3; }
 #web-bar { flex: none; position: relative; height: 44px; background: #0074bd; color: #fff; font: 700 18px/44px "Source Sans", Arial, sans-serif; text-align: center; user-select: none; }

@@ -40,7 +40,7 @@ export function createMessages({ db, now, onMessage = () => {} }) {
   };
   function deliver(from, to, subject, body) {
     const sent = q.send.run(from, to, subject, body, now());
-    onMessage(to);
+    onMessage(to, from, Number(sent.lastInsertRowid));
     return sent;
   }
   const each = (ids, act) => ids.reduce((n, id) => n + Number(act(id).changes), 0);
