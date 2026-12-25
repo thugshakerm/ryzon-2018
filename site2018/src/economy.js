@@ -251,13 +251,15 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     });
   }
 
-  function buyPlain(userId, plain, expected, give) {
+  function buyPlain(userId, plain, expected, give, sellerId = null) {
     return atomic(() => {
       const price = plain.price ?? 0;
       if (expected !== price) refuse('Price changed', { price });
       charge(userId, price);
       give();
-      log(userId, 'purchase', -price, { item: plain });
+      const creator = sellerId && sellerId !== userId ? sellerId : null;
+      log(userId, 'purchase', -price, { otherId: creator, item: plain });
+      if (creator) log(creator, 'sale', price ? price - saleFee(price) : 0, { otherId: userId, item: plain, release: now() + pendingMinutes * 60000 });
       return { price };
     });
   }

@@ -1,6 +1,8 @@
 import { ASSET_TYPES } from './avatar.js';
 import { createEconomy } from './economy.js';
 
+const DECAL = 13;
+
 export const TYPE_NAMES = { 2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 41: 'Hair Accessory', 42: 'Face Accessory', 43: 'Neck Accessory', 44: 'Shoulder Accessory', 45: 'Front Accessory', 46: 'Back Accessory', 47: 'Waist Accessory' };
 export const typeLabel = (item) => (item.type === 8 ? 'Accessory | Hat' : / Accessory$/.test(item.typeName ?? '') ? `Accessory | ${item.typeName.replace(' Accessory', '')}` : item.typeName);
 
@@ -27,7 +29,7 @@ export function createMarket({ db, now, wardrobe, prices = {}, economy = createE
   };
   const items = new Map();
   const added = new Map();
-  const nameOf = (kind, type) => (kind === 'bundle' ? (type === 'AvatarAnimations' ? 'Animation Package' : 'Bundle') : TYPE_NAMES[type] ?? ASSET_TYPES[type] ?? 'Item');
+  const nameOf = (kind, type) => (kind === 'bundle' ? (type === 'AvatarAnimations' ? 'Animation Package' : 'Bundle') : type === DECAL ? 'Decal' : TYPE_NAMES[type] ?? ASSET_TYPES[type] ?? 'Item');
   for (const a of wardrobe.assets) items.set(`asset:${a.id}`, { kind: 'asset', id: a.id, name: a.name, type: a.type, typeName: TYPE_NAMES[a.type] ?? 'Item', price: prices.assets?.[a.id] ?? 0 });
   for (const b of wardrobe.bundles) items.set(`bundle:${b.id}`, { kind: 'bundle', id: b.id, name: b.name, type: b.kind, typeName: b.kind === 'AvatarAnimations' ? 'Animation Package' : 'Bundle', items: b.items, price: prices.bundles?.[b.id] ?? 0 });
   const named = (i) => i && { ...i, typeName: nameOf('asset', i.type), added: added.get(i.id) ?? 0 };
@@ -47,7 +49,7 @@ export function createMarket({ db, now, wardrobe, prices = {}, economy = createE
       const limited = economy.limiteds().map(named);
       const ids = new Set(limited.map((i) => i.id));
       const list = collectible ? limited : [...[...items.values()].filter((i) => i.kind !== 'asset' || !ids.has(i.id)), ...limited];
-      return list.filter((i) => (filter === null || filter.includes(i.type)) && (!word || i.name.toLowerCase().includes(word)));
+      return list.filter((i) => (filter === null ? i.type !== DECAL : filter.includes(i.type)) && (!word || i.name.toLowerCase().includes(word)));
     },
     find,
     put({ added: at = 0, ...item }) {
@@ -65,7 +67,7 @@ export function createMarket({ db, now, wardrobe, prices = {}, economy = createE
     remove: (userId, item) => (item.limited ? economy.discard(userId, item.id) : q.drop.run(userId, item.kind, item.id)),
     owns: (userId, item) => (item.limited || (item.kind === 'asset' && economy.item(item.id)) ? economy.owned(userId, item.id).length > 0 : Boolean(q.has.get(userId, item.kind, item.id))),
     copies: (userId, item) => (item.limited ? economy.owned(userId, item.id) : []),
-    buy: (userId, item, expected) => (item.offSale ? { error: 'This item is not currently for sale.' } : item.limited ? economy.buyNew(userId, item, expected) : economy.buyPlain(userId, item, expected, () => q.add.run(userId, item.kind, item.id, now()))),
+    buy: (userId, item, expected) => (item.offSale ? { error: 'This item is not currently for sale.' } : item.limited ? economy.buyNew(userId, item, expected) : economy.buyPlain(userId, item, expected, () => q.add.run(userId, item.kind, item.id, now()), item.creatorId ?? null)),
     inventory,
     distinct: (userId) => [...new Map(inventory(userId).map((i) => [`${i.kind}:${i.id}`, i])).values()],
   };

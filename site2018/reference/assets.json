@@ -778,5 +778,15 @@
     "url": "https://static.rbxcdn.com/images/Shared/thumbnail_status.svg",
     "source": "https://static.rbxcdn.com/images/Shared/thumbnail_status.svg",
     "sha256": "0b636218f15d363e32a61ead0eaff651fa792d3a38799a5d44601bfa07173ef1"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Template-Shirts-R15_04202017.png",
+    "source": "https://static.rbxcdn.com/images/Template-Shirts-R15_04202017.png",
+    "sha256": "1f3bceebd63e491c86113ff7bcbb36bdab762165d1f3a6b08b3fd9af2f30e0e2"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Template-Pants-R15_04202017.png",
+    "source": "https://static.rbxcdn.com/images/Template-Pants-R15_04202017.png",
+    "sha256": "16025a5cfab038ce4dbd6d9608bd98584b7bfb238f33d0184f7de153e8c77b29"
   }
 ]

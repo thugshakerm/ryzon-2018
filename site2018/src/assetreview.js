@@ -41,7 +41,10 @@ export function createAssetReview({ db, now, vendorDir, placeholder }) {
     }
   }
 
+  const watchers = [];
+
   const review = {
+    watch: (fn) => watchers.push(fn),
     of: (kind, id) => q.of.get(kind, id) ?? null,
     state: (kind, id) => q.of.get(kind, id)?.state ?? 'Completed',
     find: (id) => (Number.isSafeInteger(id) ? q.find.get(id) ?? null : null),
@@ -52,7 +55,10 @@ export function createAssetReview({ db, now, vendorDir, placeholder }) {
     drop: (kind, id) => q.drop.run(kind, id),
     decide(id, state, byId, reason = '') {
       if (!Object.hasOwn(STATES, state) || state === 'InReview') return false;
-      return q.decide.run(state, reason, byId, now(), id).changes > 0;
+      if (!q.decide.run(state, reason, byId, now(), id).changes) return false;
+      const row = q.find.get(id);
+      for (const fn of watchers) fn(row.kind, row.target_id);
+      return true;
     },
     list: (state, limit, offset) => (state === 'InReview' ? q.waiting : q.done).all(state, limit, offset),
     byUser: (userId) => q.byUser.all(userId),

@@ -29,6 +29,7 @@ import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo 
 import { createGameReportRoute, createReports } from './reports.js';
 import { createPlaceholders } from './placeholders.js';
 import { createAssetReview } from './assetreview.js';
+import { createCreations } from './creations.js';
 import { brandFiles, rename } from './brand.js';
 import { contentPolicy, stayHome } from './links.js';
 import { createNews } from './news.js';
@@ -775,8 +776,9 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
         res.end(place);
         return true;
       }
-      const found = mannequin(id) ?? products.icon(id);
-      return (found || products.find(id) ? Promise.resolve(found) : assets.get(id)).then((data) => {
+      const upload = creations.asset(id);
+      const found = upload ?? mannequin(id) ?? products.icon(id);
+      return (found || upload === null || products.find(id) ? Promise.resolve(found) : assets.get(id)).then((data) => {
         if (!data) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
           res.end('');
@@ -962,7 +964,11 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     return false;
   }
 
-  const catalogInfo = createCatalogInfo({ faces: WARDROBE.assets.filter((a) => a.type === 18), db });
+  const creations = createCreations({
+    db, now, review, dir: path.join(config.gameDir, 'creations'), origin: site.origin('www'),
+    taken: (id) => wardrobeIds.has(id) || pages.copied(id) || Boolean(products.find(id)) || Boolean(pages.economy.item(id)),
+  });
+  const catalogInfo = createCatalogInfo({ own: creations.info, faces: WARDROBE.assets.filter((a) => a.type === 18), db });
   const avatars = createAvatars({ db, info: catalogInfo });
   const userExists = db.prepare('SELECT 1 FROM users WHERE id = ?');
   const avatarRoutes = createAvatarRoutes({ avatars, info: catalogInfo, recent: (userId, kind) => pages.recentItems(userId, kind), json, readBody: body, session, csrfOk, userExists: (id) => Boolean(userExists.get(id)) });
@@ -970,7 +976,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   const mannequin = createMannequin({ dir: path.join(HERE, '..', 'reference', 'mannequin'), origin: site.origin('www') });
   const thumbnails = createThumbnails({
     missing: assets.failures,
-    assetFile: assets.get,
+    assetFile: async (id) => creations.asset(id) ?? (creations.used(id) ? null : assets.get(id)),
     dir: config.thumbnailDir,
     rcc: config.thumbnailRccUrl ? createRcc(config.thumbnailRccUrl, { timeoutMs: 60000 }) : null,
     avatars,
@@ -981,12 +987,13 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     log: (text) => console.error(text),
   });
   const wardrobeIds = new Set(WARDROBE.assets.map((a) => a.id));
-  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id), approved: (id) => review.state('product', id) === 'Completed' });
+  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id) || Boolean(creations.used(id)), approved: (id) => review.state('product', id) === 'Completed' });
   const thumbnailRoutes = createThumbnailRoutes({
     itemOf: (kind, id) => pages.item(kind, id),
     animationOf: async (id) => pages.item('asset', id) ?? { kind: 'asset', id, type: (await catalogInfo.asset(id))?.type },
-    held: (req, res, id, width, height) => review.held(req, res, products.find(id) ? 'product' : 'place', id, width, height),
-    picture: (id) => products.icon(id),
+    held: (req, res, id, width, height) => review.held(req, res, creations.find(id) ? 'creation' : products.find(id) ? 'product' : 'place', id, width, height),
+    picture: (id) => creations.icon(id) ?? products.icon(id),
+    uploaded: (id) => Boolean(creations.used(id)),
     productPlace: (id) => products.find(id)?.placeId ?? 0,
     thumbnails,
     origin: site.origin,
@@ -1000,7 +1007,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   const groups = createGroups({ db, now, dir: config.emblemDir });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
-  const pages = createPages({ roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
+  const pages = createPages({ creations, roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
   const chat = createChat({ db, now, social: gameServices.social, settings: pages.settings, blocked: pages.blockedEither, filter: gameServices.filter, games, publish: realtime.publish });
   const chatRoutes = createChatRoutes({
     chat, games, social: gameServices.social, json, csrfOk, readBody: body, throttle: { sender: 1000, receiver: 5000 },

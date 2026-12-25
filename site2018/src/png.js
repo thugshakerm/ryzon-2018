@@ -34,19 +34,57 @@ function paeth(a, b, c) {
   return y <= z ? b : c;
 }
 
+const SAMPLES = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+function widen({ width, height, kind, bits, stride, data, palette, clear }) {
+  if (bits === 8 && CHANNELS[kind]) return { width, height, channels: CHANNELS[kind], data };
+  const out = Buffer.alloc(width * height * 4, 255);
+  const top = 2 ** bits - 1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const to = (y * width + x) * 4;
+      if (kind === 4) {
+        const at = y * stride + x * 2;
+        out.fill(data[at], to, to + 3);
+        out[to + 3] = data[at + 1];
+        continue;
+      }
+      const bit = x * bits;
+      const value = (data[y * stride + (bit >> 3)] >> (8 - bits - (bit & 7))) & top;
+      if (kind === 0) out.fill(Math.round((value * 255) / top), to, to + 3);
+      else {
+        if (value * 3 + 2 >= palette.length) throw new Error('bad PNG palette');
+        palette.copy(out, to, value * 3, value * 3 + 3);
+        if (value < clear.length) out[to + 3] = clear[value];
+      }
+    }
+  }
+  return { width, height, channels: 4, data: out };
+}
+
 export function decodePng(file) {
-  if (!file.subarray(0, 8).equals(SIGNATURE)) throw new Error('not a PNG');
+  if (file.length < 57 || !file.subarray(0, 8).equals(SIGNATURE)) throw new Error('not a PNG');
   const width = file.readUInt32BE(16);
   const height = file.readUInt32BE(20);
-  const channels = CHANNELS[file[25]];
-  if (file[24] !== 8 || !channels || file[28] || !width || !height || width > MAX_SIDE || height > MAX_SIDE) throw new Error('unsupported PNG');
+  const bits = file[24];
+  const kind = file[25];
+  const samples = SAMPLES[kind];
+  const packed = (kind === 0 || kind === 3) && [1, 2, 4].includes(bits);
+  if (!samples || !(bits === 8 || packed) || file[28] || !width || !height || width > MAX_SIDE || height > MAX_SIDE) throw new Error('unsupported PNG');
   const parts = [];
+  let palette = Buffer.alloc(0);
+  let clear = Buffer.alloc(0);
   for (let at = 8; at + 12 <= file.length;) {
     const size = file.readUInt32BE(at);
-    if (file.toString('latin1', at + 4, at + 8) === 'IDAT') parts.push(file.subarray(at + 8, at + 8 + size));
+    const name = file.toString('latin1', at + 4, at + 8);
+    const body = file.subarray(at + 8, at + 8 + size);
+    if (name === 'IDAT') parts.push(body);
+    else if (name === 'PLTE') palette = body;
+    else if (name === 'tRNS') clear = body;
     at += size + 12;
   }
-  const stride = width * channels;
+  const stride = Math.ceil((width * samples * bits) / 8);
+  const step = Math.max(1, (samples * bits) >> 3);
   const raw = inflateSync(Buffer.concat(parts), { maxOutputLength: (stride + 1) * height });
   if (raw.length !== (stride + 1) * height) throw new Error('truncated PNG');
   const data = Buffer.alloc(stride * height);
@@ -56,14 +94,14 @@ export function decodePng(file) {
     const from = y * (stride + 1) + 1;
     const to = y * stride;
     for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? data[to + x - channels] : 0;
+      const left = x >= step ? data[to + x - step] : 0;
       const up = y ? data[to + x - stride] : 0;
-      const corner = y && x >= channels ? data[to + x - stride - channels] : 0;
+      const corner = y && x >= step ? data[to + x - stride - step] : 0;
       const guess = [0, left, up, (left + up) >> 1, filter === 4 ? paeth(left, up, corner) : 0][filter];
       data[to + x] = raw[from + x] + guess;
     }
   }
-  return { width, height, channels, data };
+  return widen({ width, height, kind, bits, stride, data, palette, clear });
 }
 
 export function encodePng({ width, height, channels, data }) {

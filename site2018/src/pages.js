@@ -3,6 +3,7 @@ import { escapeHtml, render } from './templates.js';
 import { slug } from './games.js';
 import { createCreatorPages, createPlaces } from './creator.js';
 import { createAdminPages } from './adminpages.js';
+import { createCreationPages } from './creationpages.js';
 import { createCopier } from './copier.js';
 import { createRoblox } from './roblox.js';
 import { createEconomy } from './economy.js';
@@ -38,7 +39,7 @@ export function short(n) {
   return count(n);
 }
 
-export function createPages({ db, roblox = createRoblox({ db }), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile, mail = null, visitor }) {
+export function createPages({ creations, db, roblox = createRoblox({ db }), assets, onSetting = () => {}, transcript = () => '', review, staff, news, reports, products, now, templates, site, config, games, gameServers, social, avatars, thumbnails, shellValues, version, json, html, notFound, redirect, readBody, csrfOk, wardrobe, limiteds = [], prices = {}, messages, token, info, groups, sendFile, mail = null, visitor }) {
   const www = site.origin('www');
   const q = {
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
@@ -266,7 +267,7 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
   const feed = createFeed({ db, now });
   const groupPages = createGroupPages({ ...common, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, readBody, membershipOf: economy.membershipOf, setting: settings.choice, user: (id) => q.user.get(id) });
   const feedView = createFeedView({ template: templates.pages.home.groupFeedItem, www, headshot: (id) => image('headshot', id, 60), emblem: groupPages.emblem, picture: `${site.cdnOrigin('images')}/dcc8386a64c5e9917a5c0cee9f9f166a.png` });
-  const real = createRealPages({ ...common, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
+  const real = createRealPages({ ...common, creations, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
   const shop = {
     find: (id) => real.lookup('asset', id),
@@ -302,18 +303,21 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
   const copier = createCopier({
     db, now, roblox, assets, thumbnails, info, market, economy, stockScale: config.economy.stockScale,
     log: (...entry) => staff.log(...entry),
-    used: (id) => games.game(id)?.name ?? products.find(id)?.name ?? null,
+    used: (id) => games.game(id)?.name ?? products.find(id)?.name ?? creations.used(id),
   });
   copier.start();
+  creations.attach(market);
+  const creationPages = createCreationPages({ ...common, creations, review, membershipOf: economy.membershipOf, templates, www, cdn: site.cdnOrigin, count });
   const extras = [
     trading.handle,
+    creationPages.handle,
     groupPages.handle,
     infoPages.handle,
-    createAdminPages({ ...common, recovery, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
+    createAdminPages({ ...common, creations,  recovery, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
     createReportPages({ ...common, reports, template: templates.pages.groupadmin, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
-    createCreatorPages({ ...common, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: productPages.creations }),
+    createCreatorPages({ ...common, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: (u, view) => creationPages.rows(u, view) ?? productPages.creations(u, view) }),
   ];
   const imageLists = createImageLists({
     json,
@@ -336,7 +340,7 @@ export function createPages({ db, roblox = createRoblox({ db }), assets, onSetti
       },
     },
   });
-  const MEMBER_PATHS = /^\/(admin(?:\/|$)|blog$|abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(build\/|library\/|admin(?:\/|$)|blog$|abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');

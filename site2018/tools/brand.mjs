@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { decodePng, encodePng } from '../src/png.js';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -61,5 +62,20 @@ const files = {
 for (const [name, text] of Object.entries(files)) await writeFile(path.join(outLogos, name), text);
 await writeFile(path.join(out, 'backdrop-marks.svg'), drift);
 await writeFile(path.join(out, 'backdrop-wordmark.svg'), plain('#e4e6e8'));
+const TEMPLATES = ['Template-Shirts-R15_04202017.png', 'Template-Pants-R15_04202017.png'];
+const PATCHES = [{ from: [0, 0], to: [397, 256], size: [158, 30] }, { from: [0, 30], to: [362, 204], size: [180, 14] }];
+const patch = decodePng(await readFile(path.join(root, 'reference', 'template-mark.png')));
+for (const name of TEMPLATES) {
+  const sheet = decodePng(await readFile(path.join(root, 'vendor', 'cdn', 'static.rbxcdn.com', 'images', name)));
+  for (const { from, to, size } of PATCHES) {
+    for (let y = 0; y < size[1]; y++) {
+      for (let x = 0; x < size[0]; x++) {
+        const at = ((from[1] + y) * patch.width + from[0] + x) * patch.channels;
+        patch.data.copy(sheet.data, ((to[1] + y) * sheet.width + to[0] + x) * sheet.channels, at, at + 3);
+      }
+    }
+  }
+  await writeFile(path.join(out, 'static.rbxcdn.com', 'images', name), encodePng(sheet));
+}
 await cp(path.join(root, 'reference', 'brand'), path.join(out, 'images.rbxcdn.com'), { recursive: true });
 console.log(`logos written to vendor/brand: ${Object.keys(files).length}`);

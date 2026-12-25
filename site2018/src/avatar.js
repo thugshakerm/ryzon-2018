@@ -54,7 +54,7 @@ const listColors = (a) => Object.fromEntries(COLOR_PARTS.map((p) => [`${p}ColorI
 const listAssets = (a) => a.assets.map((x) => ({ id: x.id, name: x.name, assetType: { id: x.type, name: ASSET_TYPES[x.type] }, currentVersionId: x.id }));
 const depthOf = (width) => Math.round((0.5 + width / 2) * 100) / 100;
 
-export function createCatalogInfo({ db, faces = [], fetchImpl = fetch, retries = 5, delay = 1000 }) {
+export function createCatalogInfo({ own = () => undefined, db, faces = [], fetchImpl = fetch, retries = 5, delay = 1000 }) {
   db.exec('CREATE TABLE IF NOT EXISTS catalog_info (kind TEXT NOT NULL, id INTEGER NOT NULL, info TEXT NOT NULL, PRIMARY KEY (kind, id))');
   const faceByName = new Map(faces.map((f) => [f.name, f]));
   const find = db.prepare('SELECT info FROM catalog_info WHERE kind = ? AND id = ?');
@@ -81,8 +81,11 @@ export function createCatalogInfo({ db, faces = [], fetchImpl = fetch, retries =
   }
 
   return {
-    asset: (id) =>
-      cached('asset2018', id, `https://economy.roblox.com/v2/assets/${id}/details`, (d) => ({ id, name: String(d.Name ?? ''), type: Number(d.AssetTypeId) })),
+    asset: async (id) => {
+      const mine = own(id);
+      if (mine !== undefined) return mine;
+      return cached('asset2018', id, `https://economy.roblox.com/v2/assets/${id}/details`, (d) => ({ id, name: String(d.Name ?? ''), type: Number(d.AssetTypeId) }));
+    },
     put: (kind, id, value) => save.run(`${kind}2018`, id, JSON.stringify(value)),
     bundle: (id) =>
       cached('bundle2018', id, `https://catalog.roblox.com/v1/bundles/${id}/details`, (d) => ({

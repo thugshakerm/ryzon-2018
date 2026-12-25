@@ -5,6 +5,7 @@ import { slug } from './games.js';
 import { TYPE_NAMES, typeLabel } from './market.js';
 import { productUrl } from './productpages.js';
 
+const DECAL = 13;
 const PER_PAGE = 8;
 const RESULTS = 42;
 const MAX_KEYWORD = 50;
@@ -37,13 +38,14 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ staff = { rank: () => 0, takedown: () => null }, products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ creations = { find: () => null }, staff = { rank: () => 0, takedown: () => null }, products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS profile_items (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, blocked_id)) WITHOUT ROWID;
   `);
   const q = {
+    named: db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE'),
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
     people: db.prepare("SELECT id, username FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY LENGTH(username), username COLLATE NOCASE LIMIT ? OFFSET ?"),
     peopleCount: db.prepare("SELECT COUNT(*) AS n FROM users WHERE username LIKE ? ESCAPE '\\'"),
@@ -110,6 +112,8 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     return page(req, user, { ...t, title: `${target.username} - Profile`, path: `/users/${target.id}/profile` }, content);
   }
 
+  const makerOf = (item) => ({ id: item.creatorId ?? 1, name: item.creatorId ? q.user.get(item.creatorId)?.username ?? item.creatorName : 'RYZON' });
+  const madeBy = (item) => ({ Name: makerOf(item).name, CreatorProfileLink: profileUrl(makerOf(item).id) });
   const priceText = (n) => Number(n).toLocaleString('en-US');
   const robux = (n) => (n > 0 ? `<div class="icon-text-wrapper clearfix icon-robux-price-container"><span class="icon-robux"></span><span class="text-robux-lg">${priceText(n)}</span></div>` : '<span class="text-robux-lg">Free</span>');
   const priceArea = (first, label, price, button, note = '') => `<div class="clearfix price-container"><div class="price-container-text">${first ? `<div class="item-first-line">${first}</div>` : ''}${label ? `<div class="text-label field-label price-label">${label}</div>` : ''}<div class="price-info">${price}</div></div><div class="action-button">${button}</div>${note}</div>`;
@@ -123,7 +127,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       const note = '<div class="item-note has-price-label">See more <a id="resellersLink" class="text-link">Resellers</a></div>';
       return resale ? priceArea(have, 'Best Price', robux(resale.price), mine ? editButton : buyButton(false, false), note) : priceArea(have || 'No one is currently selling this item.', '', '', count ? editButton : buyButton(false, true));
     }
-    if (count) return priceArea(have, '', '', editButton);
+    if (count) return priceArea(have, '', '', item.type === DECAL ? '' : editButton);
     if (item.offSale) return priceArea('This item is not currently for sale.', '', '', buyButton(false, true));
     return priceArea('', 'Price', robux(item.price ?? 0), buyButton(!item.price, false));
   }
@@ -135,8 +139,9 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const forSale = copies.filter((c) => c.price !== null);
     const idle = copies.filter((c) => c.price === null);
     const shown = Boolean(q.collected.all(user.id).some((r) => r.id === item.id));
+    const edit = item.creatorId === user.id && creations.find(item.id) ? `<li><a href="/build/${item.id}/update">Configure</a></li>` : '';
     const list = owned ? [
-      bundle ? '' : `<li><a class="toggle-wear" data-toggle="${wearing ? 'True' : 'False'}" href="javascript:void(0)">${wearing ? 'Take Off' : 'Wear'}</a></li>`,
+      bundle || item.type === DECAL ? '' : `<li><a class="toggle-wear" data-toggle="${wearing ? 'True' : 'False'}" href="javascript:void(0)">${wearing ? 'Take Off' : 'Wear'}</a></li>`,
       item.limited && !item.onSale ? entry('sell', 'Sell', !idle.length) + entry('take-off-sale', 'Take Off Sale', !forSale.length) : '',
       bundle ? '' : `<li><a class="toggle-profile" data-toggle="${shown ? 'True' : 'False'}" href="javascript:void(0)">${shown ? 'Remove from Profile' : 'Add to Profile'}</a></li>`,
       entry('delete-item', 'Delete'),
@@ -150,7 +155,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const dialogs = item.limited && owned ? `<div id="sell-modal-content" class="sell-modal hidden">${serials(idle)}<div class="form-group price-form"><input type="text" class="form-control input-field sell-price" placeholder="Price (minimum 1)" maxlength="9" autocomplete="off"><p class="form-control-label invisible">Price is invalid</p></div><div class="text-label commission-label" data-rate="0.3">Marketplace fee (at 30%):${coin}<span class="text-robux commission"></span></div><div class="text-label after-commission-label">You get:${coin}<span class="text-robux after-commission"></span></div></div>`
       + `<div id="take-off-sale-modal-content" class="hidden"><p>Are you sure you want to take the item off sale?</p>${serials(forSale)}</div>`
       + `<div id="confirm-sell-modal" class="sell-modal hidden"><p class="below-market-warning" data-low-price-warning-percentage="10">${name}'s recent average price is ${coin}<span class="text-robux average-price"></span>.</p><p>Are you sure you want to sell ${name} for ${coin}<span class="text-robux attempted-sell-price"></span>?</p></div>` : '';
-    return `<div id="item-context-menu"><a class="rbx-menu-item item-context-menu" data-toggle="popover" data-bind="popover-content"><span class="icon-more"></span></a><div class="rbx-popover-content" data-toggle="popover-content"><ul class="dropdown-menu" role="menu">${list.join('')}${report}</ul></div></div>${dialogs}`;
+    return `<div id="item-context-menu"><a class="rbx-menu-item item-context-menu" data-toggle="popover" data-bind="popover-content"><span class="icon-more"></span></a><div class="rbx-popover-content" data-toggle="popover-content"><ul class="dropdown-menu" role="menu">${edit}${list.join('')}${report}</ul></div></div>${dialogs}`;
   }
 
   async function lookup(kind, id) {
@@ -190,7 +195,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const resale = item.limited && !item.onSale ? market.economy.resellers(item.id, 0, 1)[0] ?? null : null;
     const content = movingViewer(render(hasModel(item) ? t.content : t.content.replace(/<button class="enable-three-dee[^>]*><\/button>/, ''), {
       itemId: item.id, itemName: item.name, assetType: bundle ? 'Bundle' : item.typeName, assetTypeId: item.type, productId: productId(item), price: resale ? resale.price : item.price ?? 0,
-      creatorName: resale ? resale.owner : 'RYZON', creatorId: resale ? resale.userId : 1, creatorUrl: profileUrl(1), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
+      creatorName: resale ? resale.owner : makerOf(item).name, creatorId: resale ? resale.userId : makerOf(item).id, creatorUrl: profileUrl(makerOf(item).id), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
       wearUrl: `${avatar}/v1/avatar/${bundle ? 'bundles' : 'assets'}/${item.id}/wear`, removeUrl: `${avatar}/v1/avatar/assets/${item.id}/remove`,
       itemUrl: link(item), itemImage: picture(item, 420), thumbnailUrl: picture(item, 420), threeDeeUrl: hasModel(item) ? `${www}/${item.kind}-thumbnail-3d/json?${item.kind}Id=${item.id}` : '', menuShown: ' menu-shown', menu: itemMenu(user, item, copies, owned, worn),
       equipped: worn ? ' equipped' : '', isUnique: bool(item.unique), bestAssetId: resale?.id ?? '', membership: market.economy.membershipOf(user.id),
@@ -213,7 +218,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
 
   const listed = (item) => ({
     Name: item.name, AbsoluteUrl: link(item), Thumbnail: { Final: true, Url: picture(item, 150), RetryUrl: null }, ...cardPrice(item),
-    Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price && !item.offSale,
+    Creator: madeBy(item), AssetStatusIcon: null, AssetRestrictionIcon: restriction(item), IsFree: !item.limited && !item.price && !item.offSale,
   });
 
   function catalogItems(params) {
@@ -224,8 +229,10 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     const current = Math.max(1, Math.floor(Number(params.get('pagenumber')) || 1));
     const creator = String(params.get('creatorname') ?? '').trim();
     const creatorId = Number(params.get('creatorid')) || 0;
-    const mine = String(params.get('creatortype') ?? '').toLowerCase() !== 'group' && (!(creator || creatorId) || creator.toLowerCase() === 'roblox' || creatorId === 1);
-    let list = mine ? market.all({ keyword, filter: wanted, collectible: category === 2 }) : [];
+    const group = String(params.get('creatortype') ?? '').toLowerCase() === 'group';
+    const owner = creatorId || (!creator ? 0 : creator.toLowerCase() === 'roblox' ? 1 : q.named.get(creator)?.id ?? -1);
+    let list = group ? [] : market.all({ keyword, filter: wanted, collectible: category === 2 });
+    if (owner) list = list.filter((i) => makerOf(i).id === owner);
     if (Number(params.get('sorttype')) === 1) {
       const n = new Map(list.map((i) => [i, i.kind === 'asset' ? q.favorites.get(i.id).n : 0]));
       list = [...list].sort((a, b) => n.get(b) - n.get(a));
@@ -308,7 +315,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
       const target = q.user.get(Number(member[1]));
       return target ? (html(res, 200, profile(req, user, target)), true) : false;
     }
-    const item = /^\/(catalog|bundles)\/(\d+)(?:\/.*)?$/.exec(lower);
+    const item = /^\/(catalog|bundles|library)\/(\d+)(?:\/.*)?$/.exec(lower);
     if (item) {
       const found = await lookup(item[1] === 'bundles' ? 'bundle' : 'asset', Number(item[2]));
       return found ? (html(res, 200, await detail(req, user, found)), true) : false;
@@ -373,7 +380,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
           else if ('price' in answer && answer.error) json(res, 200, { statusCode: 500, showDivID: 'PriceChangedView', title: 'Item Price Has Changed', expectedPrice: price, currentPrice: answer.price, expectedCurrency: 1, currentCurrency: 1, balanceAfterSale: market.economy.balance(user.id) - answer.price, AssetID: item.id });
           else if (answer.error) failed('Error', answer.error);
           else {
-            json(res, 200, { statusCode: 200, Price: answer.price, AssetID: item.id, AssetName: item.name, AssetType: item.typeName, AssetIsWearable: true, SellerName: answer.seller ?? 'RYZON', TransactionVerb: 'bought', IsMultiPrivateSale: Boolean(copy) });
+            json(res, 200, { statusCode: 200, Price: answer.price, AssetID: item.id, AssetName: item.name, AssetType: item.typeName, AssetIsWearable: item.type !== DECAL, SellerName: answer.seller ?? makerOf(item).name, TransactionVerb: 'bought', IsMultiPrivateSale: Boolean(copy) });
           }
         }
       }
@@ -422,7 +429,7 @@ export function createRealPages({ staff = { rank: () => 0, takedown: () => null 
     recommendations(assetTypeId, contextId, n) {
       const list = market.all({ filter: [assetTypeId] }).filter((i) => i.id !== contextId);
       const from = list.length ? contextId % list.length : 0;
-      return { data: [...list.slice(from), ...list.slice(0, from)].slice(0, n).map((i) => ({ Item: { Name: i.name, AbsoluteUrl: link(i), Price: currentPrice(i) }, Creator: { Name: 'RYZON', CreatorProfileLink: profileUrl(1) }, Product: { PriceInRobux: currentPrice(i), NoPriceText: currentPrice(i) === null ? 'No Resellers' : currentPrice(i) ? null : 'Free', IsFree: currentPrice(i) === 0 }, Thumbnail: { Final: true, Url: picture(i, 150), RetryUrl: null }, AssetRestrictionIcon: restriction(i) })) };
+      return { data: [...list.slice(from), ...list.slice(0, from)].slice(0, n).map((i) => ({ Item: { Name: i.name, AbsoluteUrl: link(i), Price: currentPrice(i) }, Creator: madeBy(i), Product: { PriceInRobux: currentPrice(i), NoPriceText: currentPrice(i) === null ? 'No Resellers' : currentPrice(i) ? null : 'Free', IsFree: currentPrice(i) === 0 }, Thumbnail: { Final: true, Url: picture(i, 150), RetryUrl: null }, AssetRestrictionIcon: restriction(i) })) };
     },
     names: { link, picture, profileUrl },
   };

@@ -107,6 +107,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
   }
 
   let lost = 0;
+  let stalled = 0;
 
   async function run(type, args, userId, placeId) {
     const id = `thumbnail-${randomUUID()}`;
@@ -114,6 +115,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
       return await rcc.batchJob({ id, expiration: 60, name: id, args: [], script: thumbnailJob({ type, userId, placeId, domain, args }) });
     } catch (err) {
       if (/ECONN|hang up/.test(err.message)) lost = Date.now();
+      if (/timed out/.test(err.message)) stalled = Date.now();
       throw err;
     } finally {
       await rcc.closeJob(id).catch(() => {});
@@ -138,6 +140,15 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
   }
 
   const refused = new Map();
+  const slow = new Set();
+
+  function pause(name) {
+    if (Date.now() - lost < 5000) return 5000;
+    if (Date.now() - stalled >= 5000 || slow.has(name)) return RETRY;
+    slow.add(name);
+    return 5000;
+  }
+
   const itemName = (item) => `${isAnimation(item) ? 'pose' : 'item'}-${item.kind}-${item.id}`;
 
   async function item(it, width) {
@@ -156,7 +167,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
       return large && resizePng(large, size);
     }));
     if (image) refused.delete(name);
-    else refused.set(name, Date.now() - (Date.now() - lost < 5000 ? RETRY - 5000 : 0));
+    else refused.set(name, Date.now() - RETRY + pause(name));
     return image;
   }
 
@@ -285,7 +296,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
 const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumbs\/(avatar)\.ashx|thumbnail\/(avatar-headshots?|user-avatar))$/;
 const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
 
-export function createThumbnailRoutes({ animationOf = async () => null, itemOf = () => null, patience = 1500, held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
+export function createThumbnailRoutes({ uploaded = () => false, animationOf = async () => null, itemOf = () => null, patience = 1500, held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
   const reply = (req, res, image, age, kind, width, height) => {
     const { body, type } = image ? { body: image, type: 'image/png' } : placeholder(req, kind, width, height);
     res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.length, 'Cache-Control': image ? `private, max-age=${age}` : 'no-store' });
@@ -301,7 +312,7 @@ export function createThumbnailRoutes({ animationOf = async () => null, itemOf =
     const item = itemOf(kind, id) ?? (kind === 'asset' ? await poseOf(id) : null);
     const drawn = item && await Promise.race([thumbnails.item(item, width), new Promise((r) => setTimeout(r, item && isAnimation(item) ? patience * 10 : patience, null))]);
     if (drawn) return send(res, drawn);
-    if (item && isAnimation(item)) return send(res, null, 0);
+    if ((item && isAnimation(item)) || (kind === 'asset' && uploaded(id))) return send(res, null, 0);
     return send(res, await thumbnails.asset(id, width, kind === 'bundle'), item ? 0 : 3600);
   }
 

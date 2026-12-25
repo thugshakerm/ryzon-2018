@@ -32,7 +32,7 @@ The whole setup, with the game server and the web client, is in [SETUP.md](../SE
 
 `tools/add-captures.py` pins a new capture and the bundles it loads.
 
-These were not in any archive, so they are ours, in the style of the pages around them: Send New Message, Report Abuse, Create Group, Create New Place, Configure Place, and creating or configuring badges and game passes. `src/pages/nav.css` is also ours: Roblox's December 2018 stylesheet opens the left navigation only from 1688 pixels wide, and this opens it from 1145.
+These were not in any archive, so they are ours, in the style of the pages around them: Send New Message, Report Abuse, Create Group, Create New Place, Configure Place, creating or configuring badges and game passes, and the box that uploads shirts, T-shirts, pants and decals with its Configure page. `src/pages/nav.css` is also ours: Roblox's December 2018 stylesheet opens the left navigation only from 1688 pixels wide, and this opens it from 1145.
 
 - `reference/bundles.json` lists the 2018 JS and CSS bundles those pages load (all still on Roblox's CDN), each with the source files its header names.
 - `reference/libs.json` lists jQuery and jQuery Migrate from ajax.aspnetcdn.com.
@@ -86,6 +86,7 @@ The signed-out front page is ours, not Roblox's: a plain white page with a Log I
 | `src/groupapi.js` | Roblox's `groups`, `thumbnails` and related APIs, which the group page's own Angular app calls |
 | `src/products.js`, `productpages.js`, `productservices.js` | badges and game passes: storage, pages, in-game calls |
 | `src/creator.js` | Develop, places and uploads |
+| `src/creations.js`, `creationpages.js` | shirts, T-shirts, pants and decals made by players |
 | `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings and documents |
 | `src/economy.js`, `market.js`, `trading.js` | Robux, limiteds, resales, trades, the catalog and the Money and trade endpoints |
 | `src/reports.js` | abuse reports from the site and from inside games |
@@ -120,7 +121,7 @@ The stock scale is only read when a limited is first added to the database. `nod
 | Setting | Default | Holds |
 |---|---|---|
 | `NEWS_FILE` | `data/news.json` | `[{"title", "url"}]` for Blog News on Home; `terms.txt` and `privacy.txt` beside it are the Terms of Use and Privacy Policy (`# ` starts a heading) |
-| `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, `chatfilter.txt` |
+| `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, uploaded clothing and decals in `creations/`, `chatfilter.txt` |
 | `EMBLEM_DIR` | `data/emblems` | group emblems |
 | `ASSET_CACHE_DIR` | `data/assets` | assets fetched from Roblox, in the version that was current at the end of 2018 |
 | `DB_PATH` | `data/site2018.sqlite` | accounts and everything else |
@@ -170,6 +171,16 @@ The code is `src/roblox.js` (Roblox's API), `src/copier.js` (the queue), `src/ad
 Animations are drawn by the engine's own `AvatarAnimation.lua` and `AnimationManifest.lua` on the orange 2018 mannequin (`src/mannequin.js`). Its shirt and trousers are our own drawings in `reference/mannequin`, with the Ryzon wordmark. Packs use Roblox's MrGrey model through `Package.lua`.
 
 ## Pending assets
+
+### Clothing and decals
+
+Develop > Shirts, T-Shirts, Pants and Decals each have an upload box. Shirts and pants must be 585 by 559 PNGs, and the box links to Roblox's own 2017-2018 templates with the Ryzon wordmark on them (`tools/brand.mjs`). T-shirts and decals can be any PNG up to 4 MB.
+
+- An upload stays private until staff approve it on Pending Assets. Blocking it later takes it out of the catalog and out of games.
+- Creating shirts and pants, and selling anything, needs Builders Club. The lowest price is 5 Robux for shirts and pants and 2 for T-shirts.
+- A sale pays the creator 70%, held for `SALE_PENDING_MINUTES` like a limited's resale.
+- Decals are free copies and stay out of the catalog. Their Configure page shows the image ID to use in a game.
+- Each player can upload 30 pictures a day.
 
 Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.
 

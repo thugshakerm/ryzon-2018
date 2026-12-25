@@ -39,6 +39,8 @@
     var file = input && input.files[0];
     button.disabled = true;
     say(form, file ? 'Uploading…' : '', true);
+    var named = document.getElementById(form.getAttribute('data-upload-name'));
+    if (to && named) to += '&name=' + encodeURIComponent(named.value);
     var work = to ? send(to, file, 'application/octet-stream') : send(post, new URLSearchParams(new FormData(form)).toString(), 'application/x-www-form-urlencoded').then(function (data) {
       if (!file || !data.upload) return data;
       return send(data.upload, file, 'application/octet-stream').then(function () {
