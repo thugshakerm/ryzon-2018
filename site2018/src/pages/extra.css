@@ -22,3 +22,17 @@
 .upload-box p { margin: 0 0 8px; }
 .upload-row { margin-bottom: 8px; }
 .upload-row label { display: inline-block; width: 120px; }
+.tab-container > div > a, .tab-container > div > a:hover { display: block; margin: -7px; padding: 7px; color: inherit; text-decoration: none; }
+#LibraryTab { box-sizing: border-box; width: 970px; }
+#LibraryTab .right-content { box-sizing: border-box; width: 780px; }
+#LibraryTab .right-content > h2 { margin: 0; }
+#LibraryTab .right-content > p { clear: both; margin: 10px 0 0 11px; }
+#LibraryTab .CatalogSearchBar { font-size: 12px; }
+.library-items { overflow: visible; }
+.library-items::after { content: ''; display: block; clear: both; }
+#LibraryTab .pager-holder { clear: both; padding: 20px 0; text-align: center; }
+@media (max-width: 991px) {
+  #Body.body-width:has(#LibraryTab.tab-active), #LibraryTab, #LibraryTab .right-content { width: auto !important; float: none; }
+  #BodyWrapper { margin-top: 20px; }
+  #LibraryTab .left-nav-menu { float: none; width: auto; }
+}

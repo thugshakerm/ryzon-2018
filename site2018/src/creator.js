@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { slug } from './games.js';
 import { escapeHtml, render } from './templates.js';
 
 const PLACE_LIMIT = 200;
@@ -96,7 +97,11 @@ export function createPlaces({ dir, games }) {
 
 const VIEWS = [['View=9', 'Places'], ['Page=universes', 'Games'], ['View=10', 'Models'], ['View=13', 'Decals'], ['View=21', 'Badges'], ['View=34', 'Game Passes'], ['View=3', 'Audio'], ['View=24', 'Animations'], ['View=40', 'Meshes'], ['View=11', 'Shirts'], ['View=2', 'T-Shirts'], ['View=12', 'Pants'], ['View=38', 'Plugins']];
 
-export function createCreatorPages({ review, places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
+const LIBRARY = [[10, 'Models'], [13, 'Decals'], [3, 'Audio'], [40, 'Meshes'], [38, 'Plugins']];
+const LIBRARY_PAGE = 42;
+const ORDERS = [['relevance', 'Relevance'], ['updated', 'Recently updated'], ['name', 'Name']];
+
+export function createCreatorPages({ market, membershipOf, review, places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
   const t = templates.pages.develop;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC' });
   const types = { PlayerChoice: 'Player Choice', MorphToR6: 'R6', MorphToR15: 'R15' };
@@ -116,10 +121,34 @@ export function createCreatorPages({ review, places, games, gameServers, templat
     const rows = list.map((g) => render(t.placeRow, { placeId: g.id, rowType: selected === 'View=9' ? 'game' : 'universes', gameUrl: `/games/${g.id}/${g.slug}`, picture: placeImage(g.id, 69, 69), placeName: g.name, updated: day(g.updated), visits: count(g.visits), playing: count(g.players) })).join('');
     const made = creations(user, Number(selected.slice(5)));
     send(req, res, user, { title: 'Develop', path: '/develop' }, render(t.content, {
-      heading, rows: rows || made?.rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.</p>`,
+      heading, rows: rows || made?.rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.${isPlaces ? ' <a href=/create>See how to get started</a>' : ''}</p>`,
+      creationsClass: ' class=tab-active', libraryClass: '', library: '',
       menu: VIEWS.map(([v, label]) => `<a href="/develop?${v}" class="tab-item${v === selected ? ' tab-item-selected' : ''}">${label}</a>`).join(''),
       createButton: isPlaces ? '<a href=/places/create id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>' : made?.button ?? '',
     }));
+  }
+
+  function library(req, res, user, params) {
+    const type = LIBRARY.find(([id]) => id === Number(params.get('category')))?.[0] ?? 13;
+    const keyword = String(params.get('keyword') ?? '').slice(0, 50);
+    const order = ORDERS.find(([id]) => id === params.get('sort'))?.[0] ?? 'relevance';
+    const found = market.all({ keyword, filter: [type] }).sort(order === 'name' ? (a, b) => a.name.localeCompare(b.name) : (a, b) => (b.added ?? 0) - (a.added ?? 0) || b.id - a.id);
+    const pages = Math.max(1, Math.ceil(found.length / LIBRARY_PAGE));
+    const at = Math.min(Math.max(1, Number.parseInt(params.get('pagenumber'), 10) || 1), pages);
+    const to = (more) => escapeHtml(`/develop/library?${new URLSearchParams({ Category: type, ...(keyword ? { Keyword: keyword } : {}), ...(order === 'relevance' ? {} : { Sort: order }), ...more })}`);
+    const label = LIBRARY.find(([id]) => id === type)[1];
+    const info = (name, value) => `<div><span class=CatalogItemInfoLabel>${name}</span> <span class=HoverInfo>${value}</span></div>`;
+    const cards = found.slice((at - 1) * LIBRARY_PAGE, at * LIBRARY_PAGE).map((item) => {
+      const name = escapeHtml(item.name);
+      const url = `/library/${item.id}/${slug(item.name)}`;
+      const overlay = ['', 'bc', 'tbc', 'obc'][item.creatorId ? membershipOf(item.creatorId) : 0];
+      const maker = item.creatorId ? `<a class=notranslate href="/users/${item.creatorId}/profile">${escapeHtml(item.creatorName ?? '')}</a>` : '<span>Ryzon</span>';
+      const price = item.offSale ? '<span class=NotAPrice>Off Sale</span>' : item.price ? `<span class=robux-price>R$ ${count(item.price)}</span>` : '<span class=NotAPrice>Free</span>';
+      return `<div class="CatalogItemOuter SmallOuter"><div class="SmallCatalogItemView SmallView"><div class="CatalogItemInner SmallInner"><div class="roblox-item-image image-small"><div class=item-image-wrapper><a href="${url}"><img title="${name}" alt="${name}" src="/asset-thumbnail/image?assetId=${item.id}&amp;width=110&amp;height=110&amp;format=png" width=110 height=110></a>${overlay ? `<img class=bc-overlay alt="" src="/images/Icons/overlay_${overlay}Only.png">` : ''}</div></div><div id=textDisplay><div class="CatalogItemName notranslate"><a class="name notranslate" href="${url}" title="${name}">${name}</a></div><div>${price}</div></div><div class=CatalogHoverContent>${info('Creator:', maker)}${item.added ? info('Updated:', day(item.added)) : ''}</div></div></div></div>`;
+    }).join('');
+    const pager = pages > 1 ? `<div class="PagingContainerDivTop pager-holder">${at > 1 ? `<a class=pager-previous href="${to({ PageNumber: at - 1 })}">Previous</a>` : ''} <span>Page ${at} of ${pages}</span> ${at < pages ? `<a class=pager-next href="${to({ PageNumber: at + 1 })}">Next</a>` : ''}</div>` : '';
+    const content = `<div id=catalog><div class=left-nav-menu><h2 class=filter-title>Category</h2><ul>${LIBRARY.map(([id, name]) => `<li><a href="/develop/library?Category=${id}"${id === type ? ' class=selected' : ''}>${name}</a>`).join('')}</ul></div><div class=right-content><form class=CatalogSearchBar action=/develop/library><input type=hidden name=Category value=${type}><input name=Keyword class="translate text-box text-box-small" maxlength=50 placeholder="Search ${label}" value="${escapeHtml(keyword)}"> <select name=Sort onchange=this.form.submit()>${ORDERS.map(([id, name]) => `<option value=${id}${id === order ? ' selected' : ''}>${name}</option>`).join('')}</select> <button type=submit class="btn-control btn-control-small">Search</button></form><h2>${label}</h2><p>${found.length ? `Showing ${count((at - 1) * LIBRARY_PAGE + 1)} - ${count(Math.min(at * LIBRARY_PAGE, found.length))} of ${count(found.length)} results` : 'No results found.'}</p><div class=library-items>${cards}</div>${pager}</div><div style=clear:both></div></div>`;
+    send(req, res, user, { title: 'Library', path: '/develop/library', pageScripts: '' }, render(t.content.replace(/<script>[\s\S]*?<\/script>/g, ''), { heading: '', rows: '', menu: '', createButton: '', creationsClass: '', libraryClass: ' class=tab-active', library: content }));
   }
 
   function create(req, res, user) {
@@ -141,6 +170,7 @@ export function createCreatorPages({ review, places, games, gameServers, templat
     const place = /^\/places\/(\d+)\/(update|file|picture|shutdown)$/.exec(lower);
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (lower === '/develop') return develop(req, res, user, params), true;
+      if (lower === '/develop/library') return library(req, res, user, params), true;
       if (lower === '/places/create') return create(req, res, user), true;
       const g = place?.[2] === 'update' && places.owned(user.id, Number(place[1]));
       if (g) return update(req, res, user, g), true;

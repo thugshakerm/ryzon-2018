@@ -40,3 +40,6 @@
 .bundle-animation-btn-container .bundle-animation-btn { padding: 4px; line-height: 1; }
 @media (min-width: 992px) { #current-animation-name { margin-bottom: 18px; } }
 @media (max-width: 543px) { .bundle-animation-btn-container .bundle-animation-btn { padding: 5px; } }
+.icon-nav-forum { display: inline-block; width: 28px; height: 28px; vertical-align: middle; background: url(/images/Shared/navigation_06282017.svg) 0 -364px no-repeat; }
+a:hover .icon-nav-forum { background-position: -28px -364px; }
+#nav-forum:hover { color: #00a2ff; }

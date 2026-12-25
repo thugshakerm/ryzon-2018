@@ -42,10 +42,7 @@ export function createInfoPages({ templates, page, html, redirect, news }) {
       const doc = /^\/info\/(terms|privacy|about|jobs|parents|help)(?:-of-service)?$/.exec(lower)?.[1];
       if (doc) return document(req, res, user, DOCUMENTS[doc], `/info/${doc}`, documentBody(news.text(doc) || 'The owner of this site has not published this page yet.'));
       if (lower === '/info/blog' || lower === '/blog') return document(req, res, user, 'Blog', '/info/blog', news.posts().map(post).join('') || '<p>There is no news yet.</p>');
-      if (lower === '/develop/library' || lower === '/develop/library/') {
-        redirect(res, `/catalog/?Keyword=${encodeURIComponent(params.get('keyword') ?? '')}`);
-        return true;
-      }
+      if (lower === '/create') return show(req, res, user, t.create, { title: 'Create', path: '/create' });
       return false;
     }
     return false;

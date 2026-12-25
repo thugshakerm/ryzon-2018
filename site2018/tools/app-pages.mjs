@@ -1,4 +1,5 @@
 import { developContent } from './develop-page.mjs';
+import { createContent } from './create-page.mjs';
 import { productContent } from './product-page.mjs';
 import { badgesContent, documentContent, errorContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
@@ -191,6 +192,7 @@ const APP_PAGES = {
   terms: { older: true, signedOut: true, content: documentContent },
   privacy: { older: true, signedOut: true, content: documentContent },
   requesterror: { older: true, signedOut: true, content: errorContent },
+  create: { older: true, signedOut: true, content: createContent, css: ['page___17b9302780b8ca4bba67cde5ab53ea7d'] },
   usersearch: { content: (s) => s },
   groupsearch: { content: (s) => s },
 };

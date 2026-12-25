@@ -788,5 +788,65 @@
     "url": "https://static.rbxcdn.com/images/Template-Pants-R15_04202017.png",
     "source": "https://static.rbxcdn.com/images/Template-Pants-R15_04202017.png",
     "sha256": "16025a5cfab038ce4dbd6d9608bd98584b7bfb238f33d0184f7de153e8c77b29"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Forums/topic.gif",
+    "source": "https://archive.hamblo.xyz/Unsorted/2011-2012%20cache/February-May%202011/http%20roblox.com/topic%5B1%5D.gif",
+    "sha256": "64f9d80ecaa1eaac8b450756d6583408c82413b6075f7dd836e6221e2c4cb0ad"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Forums/topic_notread.gif",
+    "source": "https://archive.hamblo.xyz/Unsorted/2011-2012%20cache/February-May%202011/http%20roblox.com/topic_notread%5B1%5D.gif",
+    "sha256": "2d5c40f2139641a2664d92a0662cd5dcb757bfb09f720af26a33c73efe69bddd"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Forums/topic-popular.gif",
+    "source": "https://archive.hamblo.xyz/Unsorted/2011-2012%20cache/February-May%202011/http%20roblox.com/topic-popular%5B1%5D.gif",
+    "sha256": "2facc1320243eecd328d5e0876ddaa3f8107db0835bfa9bc6fc3b66c722cfc4e"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Forums/user_IsOnline.gif",
+    "source": "https://archive.hamblo.xyz/Unsorted/2011-2012%20cache/February-May%202011/http%20roblox.com/user_IsOnline%5B1%5D.gif",
+    "sha256": "a0e2191ecd67177371bbc60671114ecc80a23e2797ad9f1ba7716b78c7ac1544"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Forums/user_IsOffline.gif",
+    "source": "https://archive.hamblo.xyz/Unsorted/2011-2012%20cache/February-May%202011/http%20roblox.com/user_IsOffline%5B1%5D.gif",
+    "sha256": "c384bce3b7f061c05104f4e13c22d2848800bb6c819a2f90e88cc27f1ac007e5"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/overlay_bcOnly.png",
+    "source": "https://static.rbxcdn.com/images/Icons/overlay_bcOnly.png",
+    "sha256": "bf1fcb8459effb629974ff9d4b28800bb7104418d57192154dd6046c29b22090"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/overlay_tbcOnly.png",
+    "source": "https://static.rbxcdn.com/images/Icons/overlay_tbcOnly.png",
+    "sha256": "ea46a6fc3bbcf49a8312909447e4633555048e4363494052d7a2c09dd0a25507"
+  },
+  {
+    "url": "https://static.rbxcdn.com/images/Icons/overlay_obcOnly.png",
+    "source": "https://static.rbxcdn.com/images/Icons/overlay_obcOnly.png",
+    "sha256": "6fd028b6d8bab6c34e6e5fcc6fc45b8addc8a2d619f6d7d93d68de93a638370c"
+  },
+  {
+    "url": "https://images.rbxcdn.com/073daf5170c485489b1c75e5ecee150f.png",
+    "source": "https://images.rbxcdn.com/073daf5170c485489b1c75e5ecee150f.png",
+    "sha256": "245e8e9c88923556fc832d38ae7e890013bb99121a9db51400d8c5d7a9be2f57"
+  },
+  {
+    "url": "https://images.rbxcdn.com/b8510508e30c743ed7cbfabb06875ffa.png",
+    "source": "https://images.rbxcdn.com/b8510508e30c743ed7cbfabb06875ffa.png",
+    "sha256": "7c18730898956fdc080a674bb79f3ff581235db9a32608014d131732b99553d9"
+  },
+  {
+    "url": "https://images.rbxcdn.com/d05437d87e84efe4ee4d4c7fd97cf8d7.png",
+    "source": "https://images.rbxcdn.com/d05437d87e84efe4ee4d4c7fd97cf8d7.png",
+    "sha256": "9553d86e07c9d381071cee629aa75fd11d17ca5ba2769c9beaecc63650a110b9"
+  },
+  {
+    "url": "https://images.rbxcdn.com/98d711725b1a4e84666b34315d5454f0.jpg",
+    "source": "https://images.rbxcdn.com/98d711725b1a4e84666b34315d5454f0.jpg",
+    "sha256": "5f3b550c5b2919a63abf2a754891cc3f15b06882f33ccc91eb526532341d83c7"
   }
 ]

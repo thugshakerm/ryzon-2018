@@ -30,5 +30,10 @@ export function developContent(content, slots) {
   s = replaceOnce(s, /<a [^>]*id=CreatePlace[^>]*>Create New Place<\/a>/, '@@raw:createButton@@', 'create button');
   s = replaceOnce(s, /<div class=creation-context-filters-and-sorts[\s\S]*?<\/select>\s*<\/div>\s*<\/div>/, '', 'context filter');
   s = replaceOnce(s, /<a [^>]*places\/0\/stats[^>]*>Developer Stats<\/a>/, '', 'stats link');
+  const [from, to] = region(s, '<div id=LibraryTab>');
+  s = `${s.slice(0, from)}<div id=LibraryTab@@raw:libraryClass@@>@@raw:library@@</div>${s.slice(to)}`;
+  s = replaceOnce(s, /<div id=MyCreationsTabLink class=tab-active data-url=\/develop>My Creations<\/div>/, '<div id=MyCreationsTabLink@@raw:creationsClass@@><a href=/develop>My Creations</a></div>', 'creations tab');
+  s = replaceOnce(s, /<div id=LibraryTabLink[^>]*>Library<\/div>/, '<div id=LibraryTabLink@@raw:libraryClass@@><a href=/develop/library>Library</a></div>', 'library tab');
+  s = replaceOnce(s, /<div id=MyCreationsTab class=tab-active>/, '<div id=MyCreationsTab@@raw:creationsClass@@>', 'creations panel');
   return cut(s, '<div class=Ads_WideSkyscraper');
 }

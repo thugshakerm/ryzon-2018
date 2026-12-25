@@ -39,11 +39,11 @@ export function loadTemplates(vendorDir, rewrite, backdrop = '') {
   return {
     forgot: { before: forgot.slice(0, from), content: forgot.slice(from, to).replace(/\s*<\/div>\s*<\/div>\s*$/, ''), after: `</div></div>${forgot.slice(to)}` },
     signedOut: `${login.slice(0, login.indexOf('</head>'))}@@raw:pageCss@@</head>${login.slice(login.indexOf('</head>') + 7, start)}<div class="content">@@raw:content@@</div></div>${login.slice(end)}`.replace(/<title>[^<]*<\/title>/, '<title>@@title@@ - Ryzon</title>').replace(/<link rel="canonical"[^>]*>/, ''),
-    shell: read('shell.html').replace(/<li class=rbx-upgrade-now>/, '@@raw:staffLink@@$&').replace('<div class=container-main>', '<div class="container-main content-no-ads">'),
+    shell: read('shell.html').replace(/(?=<li><a href=\S+ id=nav-blog>)/, '<li><a href=/Forum/Default.aspx id=nav-forum> <span class=icon-nav-forum></span><span>Forum</span> </a>').replace(/<li class=rbx-upgrade-now>/, '@@raw:staffLink@@$&').replace('<div class=container-main>', '<div class="container-main content-no-ads">'),
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupadmin', 'groupdetails', 'develop', 'money', 'robux2019', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupadmin', 'groupdetails', 'develop', 'create', 'money', 'robux2019', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }

@@ -1,6 +1,6 @@
 const PUBLIC = {
   www: /^GET \/(?:pages\/(?:landing\.(?:css|js)|source-sans-(?:400|600)\.woff2|backdrop\.css|backdrop-(?:marks|wordmark)\.svg|reset\.js|none\.js)|account\/signupredir|regex\/email|login\/(?:forgot-?password(?:-or-username|orusername)?(?:\.aspx)?\/?|forgot-credentials-meta|reset-password))?$|^POST \/login\/(?:getusernamebyemail|getpasswordbyemail|reset-password)$/,
-  api: /^POST \/(?:signup\/v1|v2\/login)$/,
+  api: /^(?:POST \/(?:signup\/v1|v2\/login)|GET \/v1\/countries\/phone-prefix-list)$/,
   auth: /^POST \/v1\/login$/,
 };
 const PREVIEWS = /bot\b|crawl|spider|slurp|preview|embed|externalhit|facebookcatalog|meta-external|whatsapp|skype|snapchat|pinterest|vkshare|tumblr|valve\/steam|mastodon|bluesky|cardyb|iframely|bitrix|viber/i;

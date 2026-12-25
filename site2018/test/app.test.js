@@ -221,3 +221,40 @@ test('gives link previews and search engines nothing', { skip: !ready && 'run np
     server.close();
   }
 });
+
+test('forum threads can be opened, answered, reported and moderated through the site', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
+  const { server, port } = await start();
+  try {
+    const host = `www.${DOMAIN}`;
+    const join = async (username) => {
+      const form = new URLSearchParams({ username, password: 'correcthorse2018', birthday: '5 Jan 2004', isTosAgreementBoxChecked: 'true', context: 'RollerCoasterSignupForm' }).toString();
+      const guest = cookies(await request(port, host, '/'));
+      return cookies(await withCsrf(port, `api.${DOMAIN}`, '/signup/v1', { method: 'POST', headers: { Cookie: guest, Origin: WWW, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form }));
+    };
+    const [asker, helper] = [await join('Asker2018'), await join('Helper2018')];
+    const get = (url, cookie) => request(port, host, url, { headers: { Cookie: cookie } });
+    const post = (url, fields, cookie) => withCsrf(port, host, url, { method: 'POST', headers: { Cookie: cookie, Origin: WWW, 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields).toString() });
+    const made = JSON.parse((await post('/Forum/AddPost.aspx', { forumid: 18, subject: 'Hi <b>all</b>', body: '<script>x</script>\nline' }, asker)).body);
+    assert.equal(made.next, '/Forum/ShowPost.aspx?PostID=1#1');
+    assert.equal((await post('/Forum/AddPost.aspx', { postid: 1, body: 'An answer' }, helper)).status, 200);
+    const thread = await get('/Forum/ShowPost.aspx?PostID=2', asker);
+    assert.equal(thread.status, 200);
+    assert.match(thread.body, /Hi &lt;b&gt;all&lt;\/b&gt;/);
+    assert.match(thread.body, /&lt;script&gt;x&lt;\/script&gt;<br>line/);
+    assert.match(thread.body, /An answer/);
+    assert.match(thread.body, /<b>Joined:<\/b> \d\d \w{3} \d{4}/);
+    assert.doesNotMatch(thread.body, /Delete Post|Pin Thread/);
+    for (const url of ['/Forum', '/Forum/Default.aspx', '/forum/showforum.aspx?forumid=18', '/Forum/ShowForumGroup.aspx?ForumGroupID=8', '/Forum/AddPost.aspx?PostID=1', '/Forum/AddPost.aspx?ForumID=18', '/Forum/Search/default.aspx?SearchText=answer', '/Forum/User/MyForums.aspx', '/abuseReport/forumpost?id=2']) {
+      const page = await get(url, helper);
+      assert.equal(page.status, 200, url);
+      assert.match(page.body, /id=nav-forum/, url);
+    }
+    for (const url of ['/Forum/ShowPost.aspx?PostID=77', '/Forum/ShowForum.aspx?ForumID=1', '/Forum/ShowPost.aspx?PostID=abc']) assert.equal((await get(url, helper)).status, 404, url);
+    assert.equal((await post('/Forum/delete', { postid: 1 }, helper)).status, 403);
+    assert.equal((await post('/Forum/moderate', { postid: 1, locked: 1 }, asker)).status, 403);
+    assert.match((await request(port, host, '/Forum/ShowPost.aspx?PostID=1', { headers: { Accept: 'text/html' } })).headers.location, /returnUrl/);
+    assert.notEqual((await request(port, host, '/Forum/AddPost.aspx', { method: 'POST', body: 'forumid=18&subject=a&body=b' })).status, 200);
+  } finally {
+    server.close();
+  }
+});

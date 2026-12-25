@@ -28,6 +28,7 @@ The whole setup, with the game server and the web client, is in [SETUP.md](../SE
 | Robux (app view) | December 2018 | miikart archive, 2018 export |
 | Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
 | Group page (Roblox's new design, footer ©2018) with its own CSS and scripts | 16 February 2019, the earliest copy in any public archive. The crawls from November 2018 to January 2019 only have the older design | Common Crawl CC-MAIN-2019-09 |
+| Create | November 2018 | Common Crawl |
 | Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
 
 `tools/add-captures.py` pins a new capture and the bundles it loads.
@@ -85,7 +86,8 @@ The signed-out front page is ours, not Roblox's: a plain white page with a Log I
 | `src/groups.js`, `grouppages.js` | groups, ranks, wall, join requests, Group Admin |
 | `src/groupapi.js` | Roblox's `groups`, `thumbnails` and related APIs, which the group page's own Angular app calls |
 | `src/products.js`, `productpages.js`, `productservices.js` | badges and game passes: storage, pages, in-game calls |
-| `src/creator.js` | Develop, places and uploads |
+| `src/creator.js` | Develop, Library, places and uploads |
+| `src/forums.js`, `src/forumpages.js` | The forum: threads, posts, unread state, search; and its pages |
 | `src/creations.js`, `creationpages.js` | shirts, T-shirts, pants and decals made by players |
 | `src/messages.js`, `settings.js`, `infopages.js` | inbox, account settings and documents |
 | `src/economy.js`, `market.js`, `trading.js` | Robux, limiteds, resales, trades, the catalog and the Money and trade endpoints |
@@ -183,6 +185,22 @@ Develop > Shirts, T-Shirts, Pants and Decals each have an upload box. Shirts and
 - Each player can upload 30 pictures a day.
 
 Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.
+
+## Forum
+
+`/Forum/Default.aspx`, linked from the sidebar. The page structure, wording, forum names and numbers, 25 threads or posts a page, and the `ShowForum.aspx?ForumID=`, `ShowPost.aspx?PostID=` addresses are from Roblox's own forum pages, archived between June and November 2017. Roblox closed its forum in December 2017.
+
+- Its stylesheet (`/Forum/skins/default/style/default.css`) was not in any archive, so `src/pages/forum.css` is ours: the link colours are from the 2012 version, the table colours from `MainCSS`. The thread icons are Roblox's from 2011, because the 2017 PNGs are lost too.
+- New Thread, Reply and MyForums were never captured, so those pages are ours in the same style.
+- A player can post every 15 seconds and 60 times an hour. Posts go through the chat filter (`chatfilter.txt`).
+- Staff can pin, lock and delete. Each action goes in the staff log. Report Abuse sends the post to the admin panel's Reports.
+- The forums themselves are listed at the top of `src/forums.js`.
+
+## Library and Create
+
+`/develop/library` is the Library tab of Roblox's Develop page. Its cards use Roblox's own catalog card styles, but the card list was never captured, so its layout is ours. It lists approved decals and any models, audio, meshes or plugins in the catalog.
+
+`/create` is Roblox's Create page from November 2018. The developers' quotes and earnings figures are left out, because they were about Roblox, and the Studio download is replaced by Create New Place.
 
 ## Presence
 
