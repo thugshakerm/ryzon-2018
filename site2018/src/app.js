@@ -214,7 +214,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   const sockRelay = createSockRelay({
     terminateTls: { accepts: (host) => siteHost(String(host).toLowerCase()) || robloxHost(String(host).toLowerCase()), context: relayTls.context },
     links: {
-      accepts: (host) => siteHost(String(host).toLowerCase()),
+      accepts: (host) => siteHost(String(host).toLowerCase()) || robloxHost(String(host).toLowerCase()),
       attach: (port, token) => relayLinks.set(port, token),
       detach: (port) => relayLinks.delete(port),
     },
@@ -282,7 +282,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
 
   function csrfBinding(req, res) {
     const cookies = parseCookies(req.headers.cookie);
-    if (cookies[SESSION_COOKIE]) return `u:${hashToken(cookies[SESSION_COOKIE])}`;
+    const signedIn = cookies[SESSION_COOKIE] || session(req).token;
+    if (signedIn) return `u:${hashToken(signedIn)}`;
     let guest = cookies[GUEST_COOKIE];
     if (!guest) {
       guest = newToken();
@@ -671,6 +672,15 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     } catch {
       return null;
     }
+  }
+
+  function friendsHost(req, res, p, user) {
+    const asked = req.method === 'GET' && /^\/v1\/(?:users\/(\d+)|my)\/friends(\/count)?\/?$/i.exec(p);
+    const id = asked && (asked[1] ? Number(asked[1]) : user?.id);
+    if (!id) return notFound(res);
+    const friends = gameServices.social.friends(id);
+    if (asked[2]) return json(res, 200, { count: friends.length });
+    return json(res, 200, { data: friends.map((f) => ({ isOnline: games.presence(f.id).online, isDeleted: false, id: f.id, name: f.username })) });
   }
 
   async function presenceHost(req, res, p) {
@@ -1074,6 +1084,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     if (sub !== 'www' && (await gameServices.handle(req, res, url, sub)) !== false) return;
     if ((sub === 'www' || sub === 'assetgame' || sub === 'api' || sub === 'avatar') && (req.method === 'GET' || req.method === 'POST') && (await gameRoute(req, res, url, sub))) return;
     if (sub === 'www') return wwwHost(req, res, url, p);
+    if (sub === 'friends') return friendsHost(req, res, p, session(req).user);
     if (sub === 'chat') return chatRoutes.host(req, res, url, session(req).user);
     if (sub === 'api') return apiHost(req, res, p);
     if (sub === 'search' && req.method === 'GET' && p.toLowerCase() === '/catalog/items') {

@@ -18,7 +18,7 @@ const WWW = `http://www.${DOMAIN}`;
 function start() {
   const config = loadConfig({ RCC_ACCESS_KEY: 'server-key', RCC_URL: 'http://127.0.0.1:9/', SITE_DOMAIN: DOMAIN, PORT: '0', PUBLIC_PORT: '80', SITE_SECRET: 'test-secret', KEYS_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'keys-')) });
   const server = createApp({ db: openDb(':memory:'), config });
-  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port })));
+  return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, port: (config.port = server.address().port) })));
 }
 
 function request(port, host, pathName, { method = 'GET', headers = {}, body } = {}) {
@@ -255,6 +255,64 @@ test('forum threads can be opened, answered, reported and moderated through the 
     assert.match((await request(port, host, '/Forum/ShowPost.aspx?PostID=1', { headers: { Accept: 'text/html' } })).headers.location, /returnUrl/);
     assert.notEqual((await request(port, host, '/Forum/AddPost.aspx', { method: 'POST', body: 'forumid=18&subject=a&body=b' })).status, 200);
   } finally {
+    server.close();
+  }
+});
+
+test('a player invites a friend over the connection the game client uses', { skip: !ready && 'run npm run fetch and npm run build first' }, async () => {
+  const { server, port } = await start();
+  const sockets = [];
+  const join = async (name) => {
+    const guest = cookies(await request(port, `www.${DOMAIN}`, '/'));
+    const form = new URLSearchParams({ username: name, password: 'test-password-1', birthday: '01 Jan 2000', gender: '2', isTosAgreementBoxChecked: 'true' }).toString();
+    return cookies(await withCsrf(port, `api.${DOMAIN}`, '/signup/v1', { method: 'POST', headers: { Cookie: guest, Origin: WWW, 'Content-Type': 'application/x-www-form-urlencoded' }, body: form }));
+  };
+  const fromGame = (cookie, sub, line, { token = '', body = '', domain = DOMAIN } = {}) => new Promise((resolve, reject) => {
+    const socket = net.connect(port, '127.0.0.1');
+    sockets.push(socket);
+    const mask = Buffer.from([1, 2, 3, 4]);
+    const text = Buffer.from(`${line} HTTP/1.1\r\nHost: ${sub}.${domain}\r\nContent-Type: application/json\r\nX-CSRF-TOKEN: ${token}\r\nContent-Length: ${Buffer.byteLength(body)}\r\nConnection: close\r\n\r\n${body}`);
+    let got = Buffer.alloc(0);
+    let open = false;
+    socket.on('error', reject);
+    socket.on('data', (d) => {
+      got = Buffer.concat([got, d]);
+      const end = got.indexOf('\r\n\r\n');
+      if (!open && end > 0) {
+        open = true;
+        got = got.subarray(end + 4);
+        socket.write(Buffer.concat([Buffer.from([0x82, 0xfe, text.length >> 8, text.length & 255]), mask, text.map((v, i) => v ^ mask[i % 4])]));
+      }
+    });
+    socket.on('close', () => {
+      const answer = got.toString('latin1');
+      const json = /\r\n\r\n[^[{]*([[{].*[\]}])/s.exec(answer)?.[1];
+      resolve({ status: Number(/HTTP\/1\.1 (\d+)/.exec(answer)?.[1]), token: /x-csrf-token: (\S+)/i.exec(answer)?.[1], body: json && json[1] !== 'P' ? JSON.parse(json) : null });
+    });
+    socket.write(`GET /sock-relay?t=tcp&h=${sub}.${domain}&p=80 HTTP/1.1\r\nHost: www.${DOMAIN}\r\nOrigin: ${WWW}\r\nCookie: ${cookie}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: x\r\nSec-WebSocket-Version: 13\r\n\r\n`);
+  });
+  const post = async (cookie, sub, path, fields) => {
+    const body = JSON.stringify(fields);
+    const first = await fromGame(cookie, sub, `POST ${path}`, { body });
+    return first.status === 403 && first.token ? fromGame(cookie, sub, `POST ${path}`, { body, token: first.token }) : first;
+  };
+  try {
+    const host = await join('HostPlayer');
+    const friend = await join('FriendPlayer');
+    assert.deepEqual((await fromGame(host, 'friends', 'GET /v1/users/1/friends')).body, { data: [] });
+    assert.equal((await post(host, 'api', '/user/request-friendship?recipientUserId=2', {})).status, 200);
+    assert.equal((await post(friend, 'api', '/user/accept-friend-request?requesterUserId=1', {})).status, 200);
+    assert.deepEqual((await fromGame(host, 'friends', 'GET /v1/users/1/friends')).body.data.map((f) => [f.id, f.name]), [[2, 'FriendPlayer']]);
+    assert.equal((await post(host, 'presence', '/v1/presence/users', { userIds: [2] })).body.userPresences[0].userId, 2);
+    assert.equal((await fromGame(host, 'games', 'GET //v1/games/multiget-place-details?placeIds=987654')).status, 200);
+    const { conversation } = (await post(host, 'chat', '/v2/start-one-to-one-conversation', { participantuserId: '2' })).body;
+    assert.equal((await post(host, 'chat', '/v2/send-message', { conversationId: conversation.id, message: `${WWW}/games/7` })).body.resultType, 'Success');
+    const read = await request(port, `chat.${DOMAIN}`, `/v2/get-messages?conversationId=${conversation.id}&pageSize=5`, { headers: { Cookie: friend } });
+    assert.equal(JSON.parse(read.body)[0].content, `${WWW}/games/7`);
+    assert.notEqual((await fromGame(host, 'assetgame', 'GET /avatar-thumbnail/image?width=100&height=100&format=png&userId=1', { domain: 'roblox.com' })).status, 401);
+    assert.equal((await request(port, `friends.${DOMAIN}`, '/v1/users/1/friends')).status, 401);
+  } finally {
+    for (const socket of sockets) socket.destroy();
     server.close();
   }
 });

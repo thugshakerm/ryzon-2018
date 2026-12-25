@@ -379,7 +379,7 @@ export function createChatRoutes({ chat, games, social, json, csrfOk, readBody, 
   const posts = {
     '/v2/send-message': (me, b) => chat.send(me, integer(b.conversationId), b.message),
     '/v2/start-one-to-one-conversation': (me, b) => {
-      const conversation = chat.oneToOne(me, integer(b.participantUserId));
+      const conversation = chat.oneToOne(me, integer(b.participantUserId ?? b.participantuserId));
       return conversation && { conversation, resultType: SUCCESS };
     },
     '/v2/start-group-conversation': (me, b) => {

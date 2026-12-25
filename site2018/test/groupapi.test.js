@@ -136,3 +136,9 @@ test('how many groups you can join follows your membership', (t) => {
   assert.equal(joined(), 5);
   assert.equal(groups.of(2).length, 10);
 });
+
+test('the invite screen reads a place by its id', async (t) => {
+  const { call } = setup(t);
+  const found = (await call(2, 'GET', '//v1/games/multiget-place-details?placeIds=9&placeIds=10', undefined, 'games')).body;
+  assert.deepEqual(found.map((p) => [p.placeId, p.name, p.universeId, p.universeRootPlaceId]), [[9, 'Club Place', 9, 9]]);
+});

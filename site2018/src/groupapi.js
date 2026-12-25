@@ -163,13 +163,20 @@ export function createGroupApi({ games, funds, groups, membershipOf, findUser, j
   }
 
   return function handle(req, res, sub, url, user) {
-    const p = url.pathname.toLowerCase().replace(/(.)\/$/, '$1');
+    const p = url.pathname.toLowerCase().replace(/^\/+/, '/').replace(/(.)\/$/, '$1');
     const params = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
     if (sub === 'economy') return economyHost(req, res, p, user);
     if (sub === 'groups') return groupsHost(req, res, p, params, user);
     if (sub === 'thumbnails') return thumbnailsHost(req, res, p, params);
     if (sub === 'captcha' && req.method === 'GET' && p === '/v1/captcha/metadata') return json(res, 200, { funCaptchaPublicKeys: [] });
     if (sub === 'accountsettings' && req.method === 'GET' && p === '/v1/app-chat-privacy') return json(res, 200, { appChatPrivacy: setting(user.id, 'app-chat-privacy') });
+    if (sub === 'games' && req.method === 'GET' && p === '/v1/games/multiget-place-details') {
+      const ids = [...url.searchParams].filter(([k]) => k.toLowerCase() === 'placeids').flatMap(([, v]) => v.split(',')).slice(0, PAGE).map(Number);
+      return json(res, 200, ids.map((id) => games.game(id)).filter(Boolean).map((x) => ({
+        placeId: x.id, name: x.name, description: x.description, url: `${www}/games/${x.id}/${x.slug}`, builder: x.creatorName, builderId: x.groupId || x.creatorId,
+        isPlayable: true, reasonProhibited: 'None', universeId: x.id, universeRootPlaceId: x.id, price: 0, imageToken: `T_${x.id}`,
+      })));
+    }
     if (sub === 'games' && req.method === 'GET') {
       const at = /^\/v2\/groups\/(\d+)\/games$/.exec(p);
       const g = at && groups.get(Number(at[1]));
