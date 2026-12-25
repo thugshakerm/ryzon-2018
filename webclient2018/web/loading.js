@@ -3,6 +3,7 @@ const TURN_SECONDS = 2;
 const CLOSE_AFTER_MS = 5000;
 const FADE_MS = 1000 / 1.8;
 const LOOK_EVERY_MS = 80;
+const SETTLE_MS = 150;
 const BACKGROUND = 45;
 const NEAR = 8;
 const PARTS = { icon: 'place-icon', name: 'place-name', creator: 'place-creator', message: 'ui-message', spinner: 'spinner', close: 'loading-close', error: 'loading-error' };
@@ -11,9 +12,10 @@ const turn = (t) => (t < 0.5 ? 4 * t ** 3 : 0.5 * ((2 * t - 2) ** 3 + 2) + 1);
 
 export function createLoading(el, onClose) {
   const part = Object.fromEntries(Object.entries(PARTS).map(([key, id]) => [key, document.getElementById(id)]));
-  const started = performance.now();
+  let started = performance.now();
   let gone = false;
   let watching = false;
+  let fading = 0;
 
   function fit(node, width, height) {
     node.style.width = `${width}px`;
@@ -60,10 +62,29 @@ export function createLoading(el, onClose) {
     if (gone) return;
     el.style.transition = `opacity ${FADE_MS}ms linear`;
     el.style.opacity = '0';
-    setTimeout(() => {
+    clearTimeout(fading);
+    fading = setTimeout(() => {
       gone = true;
       el.hidden = true;
     }, FADE_MS);
+  }
+
+  function show() {
+    clearTimeout(fading);
+    started = performance.now();
+    watching = false;
+    el.style.transition = 'none';
+    el.style.opacity = '1';
+    el.hidden = false;
+    part.error.hidden = true;
+    part.close.classList.remove('shown');
+    part.icon.classList.remove('shown');
+    part.icon.removeAttribute('src');
+    for (const key of ['name', 'creator', 'message']) part[key].firstElementChild.textContent = '';
+    const stopped = gone;
+    gone = false;
+    layout();
+    if (stopped) frame();
   }
 
   part.close.addEventListener('click', onClose);
@@ -81,6 +102,8 @@ export function createLoading(el, onClose) {
       part.icon.src = icon;
     },
     showing: () => !gone,
+    show,
+    finish,
     message: (text) => write(part.message, text),
     error(text) {
       part.error.firstElementChild.textContent = text;
@@ -97,7 +120,7 @@ export function createLoading(el, onClose) {
         if (colors && !colors.every(isLoading)) finish();
         else setTimeout(look, LOOK_EVERY_MS);
       };
-      look();
+      setTimeout(look, SETTLE_MS);
     },
   };
 }

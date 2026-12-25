@@ -1,0 +1,31 @@
+#header,
+#navigation,
+#chat-container,
+.container-footer,
+.alert-container {
+  display: none !important;
+}
+html body .alert-system-feedback .alert {
+  top: -60px;
+}
+html body .alert-system-feedback .alert.on {
+  top: 0;
+}
+#wrap {
+  padding-top: 0 !important;
+}
+html body .container-main {
+  margin: 0 auto !important;
+  padding-top: 12px !important;
+}
+@media (min-width: 768px) {
+  html body .container-main {
+    padding-left: 12px !important;
+  }
+}
+@media (max-width: 767px) {
+  html body .container-main,
+  html body .container-main > .content {
+    padding-top: 0 !important;
+  }
+}

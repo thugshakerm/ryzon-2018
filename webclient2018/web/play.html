@@ -27,12 +27,23 @@ html, body { margin: 0; height: 100%; background: #2d2d2d; overflow: hidden; }
 #spinner { position: absolute; right: 5%; bottom: 5%; }
 #loading-close { position: absolute; top: 5px; right: 5px; width: 32px; height: 32px; padding: 0; border: 0; background: url(../content/content/textures/loading/cancelButton.png) center / 100% 100%; opacity: 0; visibility: hidden; transition: opacity 0.59s linear; }
 #loading-close.shown { opacity: 1; visibility: visible; }
+.app #loading { background: #e3e3e3; }
+.app #field { font-weight: 400; background: #fff; }
+.app #loading::before { content: ""; position: absolute; inset: 0 0 auto; height: 44px; background: #0074bd; }
+#web { position: fixed; left: 0; right: 0; display: flex; flex-direction: column; background: #e3e3e3; }
+#web-bar { flex: none; position: relative; height: 44px; background: #0074bd; color: #fff; font: 700 18px/44px "Source Sans", Arial, sans-serif; text-align: center; user-select: none; }
+#web-back { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border: 0; background: url(../content/content/textures/ui/LuaApp/icons/ic-back.png) center / 24px 24px no-repeat; cursor: pointer; }
+#web-page { flex: 1; min-height: 0; }
+#web-page iframe { display: block; width: 100%; height: 100%; border: 0; background: #e3e3e3; }
+#web.phone iframe { max-width: 543px; margin: 0 auto; }
+.app #place-info { display: none; }
 #loading-error { position: fixed; top: 36px; left: 25%; width: 50%; height: 80px; display: flex; align-items: center; justify-content: center; text-align: center; background: #fd4448; color: #fff; font: 700 14px "Source Sans", Arial, sans-serif; }
 </style>
 </head>
 <body>
 <div id="screen" tabindex="0"></div>
 <textarea id="field" hidden autocomplete="off" autocapitalize="sentences" enterkeyhint="send" aria-label="Game text"></textarea>
+<div id="web" hidden><div id="web-bar"><button id="web-back" type="button" aria-label="Back"></button><span id="web-title"></span></div><div id="web-page"></div></div>
 <div id="loading">
 <div id="place-info"><img id="place-icon" alt=""><div id="place-name" class="label"><span></span></div><div id="place-creator" class="label"><span></span></div><div id="ui-message" class="label" role="status"><span></span></div></div>
 <img id="spinner" alt="Loading" src="../content/content/textures/loading/robloxTilt.png">

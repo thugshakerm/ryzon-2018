@@ -1,7 +1,10 @@
 const TAP_MS = 300;
 const SLOP = 10;
+const WHEEL_HOLD_MS = 90;
+const WHEEL_REACH = 260;
+const WHEEL_UNITS = [1, 32, 400];
 
-export function createTouch(target, send) {
+export function createTouch(target, send, { mouse = false } = {}) {
   const touches = new Map();
   let pan = null;
   let pinch = null;
@@ -86,4 +89,63 @@ export function createTouch(target, send) {
   target.addEventListener('touchmove', move, { passive: false });
   target.addEventListener('touchend', end, { passive: false });
   target.addEventListener('touchcancel', end, { passive: false });
+  const finger = (e, type) => ({ type, timeStamp: e.timeStamp, preventDefault() {}, changedTouches: [{ identifier: 'mouse', clientX: e.clientX, clientY: e.clientY }] });
+  target.addEventListener('mousedown', (e) => {
+    if (mouse() && e.button === 0 && !touches.has('mouse')) start(finger(e, 'touchstart'));
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (touches.has('mouse')) move(finger(e, 'touchmove'));
+  });
+  window.addEventListener('mouseup', (e) => {
+    if (e.button === 0 && touches.has('mouse')) end(finger(e, 'touchend'));
+  });
+  let glide = null;
+  const wheelFinger = (type) => ({ type, timeStamp: performance.now(), preventDefault() {}, changedTouches: [{ identifier: 'wheel', clientX: glide.x, clientY: glide.y }] });
+  const letGo = () => {
+    if (!glide) return;
+    end(wheelFinger('touchcancel'));
+    glide = null;
+  };
+  const step = () => {
+    if (!glide) return;
+    const now = performance.now();
+    const [dx, dy] = [glide.dx, glide.dy].map((d) => (Math.abs(d) < 2 ? d : d * 0.35));
+    if (dx || dy) {
+      glide.dx -= dx;
+      glide.dy -= dy;
+      glide.x -= dx;
+      glide.y -= dy;
+      glide.moved += Math.abs(dx) + Math.abs(dy);
+      glide.at = now;
+      move(wheelFinger('touchmove'));
+      if (glide.moved > WHEEL_REACH) {
+        const { fromX, fromY, dx: restX, dy: restY } = glide;
+        letGo();
+        if (restX || restY) grab(fromX, fromY, restX, restY);
+        return;
+      }
+    } else if (now - glide.at > WHEEL_HOLD_MS) return void letGo();
+    requestAnimationFrame(step);
+  };
+  const grab = (x, y, dx, dy) => {
+    glide = { x, y, fromX: x, fromY: y, dx, dy, moved: 0, at: performance.now() };
+    start(wheelFinger('touchstart'));
+    requestAnimationFrame(step);
+  };
+  target.addEventListener('wheel', (e) => {
+    if (!mouse()) return;
+    e.preventDefault();
+    if (touches.has('mouse')) return;
+    const unit = WHEEL_UNITS[e.deltaMode] ?? 1;
+    const [dx, dy] = e.shiftKey && !e.deltaX ? [e.deltaY * unit, 0] : [e.deltaX * unit, e.deltaY * unit];
+    if (glide) {
+      glide.dx += dx;
+      glide.dy += dy;
+    } else grab(e.clientX, e.clientY, dx, dy);
+  }, { passive: false });
+  target.addEventListener('mousedown', letGo, { capture: true });
+  window.addEventListener('blur', (e) => {
+    const t = touches.get('mouse');
+    if (t) end({ ...finger(e, 'touchcancel'), changedTouches: [{ identifier: 'mouse', clientX: t.x, clientY: t.y }] });
+  });
 }

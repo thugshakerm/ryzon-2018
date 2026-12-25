@@ -3,6 +3,8 @@ import { CACHE_DIR, FILES_DIR } from './env.mjs';
 const GL = 'Java_com_roblox_engine_jni_NativeGLInterface_';
 const SETTINGS = 'Java_com_roblox_engine_jni_NativeSettingsInterface_';
 const VERSION = '2.366.266498';
+const APP_PLACE = 'rbxasset://places/Mobile.rbxl';
+const APP_SCRIPT = 'LuaAppStarterScript';
 
 export function createBoot({ x, java, exports: table, config, log = () => {} }) {
   const env = x.rt_jni_env();
@@ -30,13 +32,14 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
   };
   const aligned = (head, value) => (head.length % 2 ? [...head, 0, ...long(value)] : [...head, ...long(value)]);
 
-  function platformParams() {
-    return java.newObject('com/roblox/engine/params/PlatformParams', {
+  function platformParams(name = 'PlatformParams', more = {}) {
+    return java.newObject(`com/roblox/engine/params/${name}`, {
       assetFolderPath: FILES_DIR + '/content/',
       dpiScale: config.dpiScale ?? 1,
       isKeyboardDevice: config.touch ? 0 : 1,
       isMouseDevice: config.touch ? 0 : 1,
       isTouchDevice: config.touch ? 1 : 0,
+      ...more,
     });
   }
 
@@ -83,6 +86,24 @@ export function createBoot({ x, java, exports: table, config, log = () => {} }) 
       args = aligned(args, placeId);
       args = [...args, ...long(userId), str(accessCode), str(gameId), joinType];
       return call(GL + 'nativeStartGame', args);
+    },
+    startApp({ surface, user, theme = 'Classic' }) {
+      call(SETTINGS + 'nativeSetCookiesForDomain', [str(cookieHost()), str(config.cookies ?? '')]);
+      const params = platformParams('AppShellPlatformParams', { isLuaHomePageEnabled: 1, isLuaGamesPageEnabled: 1, isLuaChatEnabled: 1, isTablet: 1 });
+      const args = aligned([surface, params, deviceParams(), str(APP_PLACE), str(APP_SCRIPT), str(theme)], user.id);
+      return call(GL + 'nativeStartApp', [...args, user.under13 ? 1 : 0, str(user.name), user.membership ?? 0]);
+    },
+    stopApp() {
+      call(GL + 'nativeStopApp', []);
+    },
+    stopGame() {
+      call(GL + 'nativeStopGame', []);
+    },
+    event(namespace, detail, type) {
+      call(GL + 'nativeBroadcastEventWithNamespace', [namespace, detail, type].map(str));
+    },
+    appSizes(width, statusBar, topBar, bottomBar, rightBar) {
+      call(GL + 'updateAppUISizes', [width, statusBar, topBar, bottomBar, rightBar]);
     },
     startGraphics(surface, width, height) {
       return call(GL + 'nativeStartUpGraphics', [surface, width, height]);

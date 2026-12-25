@@ -83,6 +83,15 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 `/webclient/web/config` gives the page the place, the player, the base and API URLs, the relay URL and a game session cookie for the engine. Content files are read on demand with synchronous requests from the workers (`out/content.json` lists them).
 
+## The app
+
+`/app` runs the same engine as Roblox's 2018 app: Home, Games, Avatar, Friends, Chat, More and Events are the engine's own LuaApp screens, and leaving a game returns to it. The rest are site pages in a frame over the canvas, where the app used web views.
+
+- Game and app swap inside one engine, in Android's order (`nativeShutDownGraphics`, `nativeStopGame` or `nativeStopApp`, then the other start and `nativeStartUpGraphics`), so the page loads once. Leaving waits for the engine's `gameDidLeave`; stopping sooner crashes it. If a swap fails or takes over 25 seconds, the page reloads.
+- `web/app.js` answers what the app tells Android (open a page, launch a game, log out), and `web/hub.js` keeps the live connection for chat and notifications.
+- `app/AppFlags.lua` turns on the bottom bar and the Lua Home and Games pages. `app/NativePage.lua` tells the page which tab is a site page. `app/Events.lua` fixes the Events screen, whose 2018 script never sent its request.
+- Finished threads give their stacks to new ones (`runtime/hostthread.c`), so memory stays level over many swaps.
+
 ## Checking the recompiler
 
 `python3 test/insntest.py ['<mnemonic regex>'] [encodings per shape] [cases]` finds every distinct instruction shape in the engine, translates each one alone and compares registers, flags, vector registers and memory with the Unicorn emulator. The remaining differences are data decoded as code (`vmul.p8`, `vld4` with wrapped registers, unpredictable `ldrd`) and `adr`, whose result depends on where the test puts it.

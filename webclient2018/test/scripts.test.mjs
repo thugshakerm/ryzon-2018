@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { sitePath } from '../web/app.js';
 import test from 'node:test';
 import { fillScript, findScript, installScript, openScript, sealScript, xxhash32 } from '../host/scripts.mjs';
 import { createDevices, listDevices } from '../web/devices.js';
@@ -53,15 +54,15 @@ test('game settings are kept per player', () => {
   const kept = new Map();
   const storage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) };
   const first = createSavedSettings(7, storage);
-  assert.equal(first.text, '{}');
+  assert.equal(first.text(), '{}');
   first.onNotification(JSON.stringify({ to: 'VoiceChat', op: 'ready' }));
   first.onNotification(JSON.stringify({ to: 'SavedSettings', values: '[1]' }));
   assert.equal(kept.size, 0);
   first.onNotification(JSON.stringify({ to: 'SavedSettings', values: '{"MasterVolume":0.3}' }));
-  assert.equal(createSavedSettings(7, storage).text, '{"MasterVolume":0.3}');
-  assert.equal(createSavedSettings(8, storage).text, '{}');
+  assert.equal(createSavedSettings(7, storage).text(), '{"MasterVolume":0.3}');
+  assert.equal(createSavedSettings(8, storage).text(), '{}');
   kept.set('game-settings-7', 'not json');
-  assert.equal(createSavedSettings(7, storage).text, '{}');
+  assert.equal(createSavedSettings(7, storage).text(), '{}');
 });
 
 test('voices fade with distance and stop at 80 studs', () => {
@@ -112,4 +113,15 @@ test('only named devices are offered, and the chosen ones are remembered', async
   assert.deepEqual([second.current('Input'), second.preferred('Input'), seen.Input.selected], ['', 'a', 1]);
   kept.set('voice-devices', 'broken');
   assert.equal(make().preferred('Input'), '');
+});
+
+test('the app only opens pages of its own site', () => {
+  const base = 'http://www.a.test/';
+  assert.equal(sitePath('http://www.a.test/Friends', base), '/Friends');
+  assert.equal(sitePath('http://www.a.test//users/3/profile?x=1#!/about', base), '/users/3/profile?x=1#!/about');
+  assert.equal(sitePath('/catalog', base), '/catalog');
+  assert.equal(sitePath('https://corp.example.com/parents/', base), '/info/parents');
+  assert.equal(sitePath('https://evil.test/login', base), null);
+  assert.equal(sitePath('//evil.test/login', base), null);
+  assert.equal(sitePath('javascript:alert(1)', base), null);
 });

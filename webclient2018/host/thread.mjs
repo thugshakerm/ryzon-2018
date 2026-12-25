@@ -32,6 +32,8 @@ const host = createEnv({
 const instance = await WebAssembly.instantiate(module, { env: host.env });
 const x = instance.exports;
 host.bind({ ...x, memory });
+const gone = new Int32Array(memory.buffer, x.rt_thread_gone(tid), 1);
 x.rt_set_stack(stackTop);
 x.rt_thread_main(tid);
+Atomics.store(gone, 0, 1);
 parentPort?.close();

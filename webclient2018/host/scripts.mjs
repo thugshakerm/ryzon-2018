@@ -81,4 +81,5 @@ export function installScript({ x, memory, base, size, code, takes, spare }) {
   for (const offset of [4, 8]) view.setUint32(second + offset, view.getUint32(first + offset, true), true);
   view.setUint32(first + 4, at, true);
   view.setUint32(first + 8, code.length, true);
+  return at;
 }

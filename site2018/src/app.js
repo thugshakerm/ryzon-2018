@@ -5,6 +5,7 @@ import { createGameServices, placeInfo } from './gameservices.js';
 import { createGames } from './games.js';
 import { createPages } from './pages.js';
 import { createGroups } from './groups.js';
+import { GAME_PICTURES, createAppApi } from './appapi.js';
 import { createChat, createChatRoutes } from './chat.js';
 import { countModel, createMessages } from './messages.js';
 import { createGate } from './gate.js';
@@ -24,7 +25,7 @@ import { createProducts } from './products.js';
 import { MANNEQUIN_LOOK, MANNEQUIN_USER, createMannequin } from './mannequin.js';
 import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
 import { createVoice } from './voice.js';
-import { createWebclient } from './webclient.js';
+import { createWebclient, missingClientFiles } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
 import { createGameReportRoute, createReports } from './reports.js';
@@ -34,6 +35,7 @@ import { createCreations } from './creations.js';
 import { brandFiles, rename } from './brand.js';
 import { contentPolicy, stayHome } from './links.js';
 import { createNews } from './news.js';
+import { createAppSite } from './appsite.js';
 import { createNotApproved } from './notapproved.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { createStaff } from './staff.js';
@@ -57,7 +59,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
 const GROUP_HOSTS = new Set(['groups', 'economy', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'framed.css', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -165,10 +167,11 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
     voiceUrl: config.voiceChat ? `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/voice-relay` : '',
     canUseVoice: (userId) => pages.settings.canUseVoice(userId, now()),
-    origins: { base: site.host('www'), api: site.origin('api'), domain: config.domain },
+    origins: { realtime: site.origin('realtime'), base: site.host('www'), api: site.origin('api'), domain: config.domain },
+    accountOf: (user) => ({ under13: isUnder13(user.birthday, new Date(now())), membership: pages.economy.membershipOf(user.id) }),
     placeOf(id) {
       const g = games.game(id);
-      return g && { name: g.name, creator: g.creatorName, icon: `/asset-thumbnail/image?assetId=${id}&width=576&height=324&format=png`, leaveUrl: `/games/${id}/${g.slug}` };
+      return g && { name: g.name, creator: g.creatorName, icon: `/asset-thumbnail/image?assetId=${id}&width=576&height=324&format=png`, leaveUrl: '/app' };
     },
   });
   const GAME_SESSION_MS = 6 * 60 * 60 * 1000;
@@ -324,6 +327,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   }
 
   function html(res, status, body) {
+    if (res.inApp && status === 200) return redirect(res, res.inApp);
     res.writeHead(status, {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'no-store',
@@ -331,7 +335,11 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': policy,
     });
-    res.end(body);
+    res.end(res.framed ? body.replace(FRAME_BUSTER, '').replace(/<body/i, `<link rel=stylesheet href=/pages/framed.css?v=${PAGE_VERSION}><body`) : body);
+  }
+
+  function outOfFrame(res, address) {
+    html(res, 200, `<!DOCTYPE html><title>Ryzon</title><script>(top.openHere||function(a){top.location.replace(a)})(${JSON.stringify(address).replace(/</g, '\\u003c')})</script>`);
   }
 
   function pixel(res) {
@@ -582,12 +590,14 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       if (!Number.isSafeInteger(placeId) || placeId <= 0) return notFound(res);
       return redirect(res, `/play?placeId=${placeId}`);
     }
-    if (req.method === 'GET' && /^\/play\/?$/i.test(p)) {
+    if (req.method === 'GET' && /^\/(play|app)\/?$/i.test(p)) {
       if (!user) return redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (/^\/app/i.test(p)) appSite.back(res);
       if (await webclient(req, res, new URL('/webclient/web/play.html', url), user, mintGameToken)) return;
       return notFound(res);
     }
     if (user) {
+      res.inApp = appSite.opens(req, res, url, user);
       games.touch(user.id);
       pages.economy.visit(user.id);
       user.robux = pages.economy.balance(user.id);
@@ -799,6 +809,10 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     if (lp === '/asset/' || lp === '/asset' || lp === '/v1/asset/' || lp === '/v1/asset') {
       const query = new Map([...url.searchParams].map(([k, v]) => [k.toLowerCase(), v]));
       const id = Number(query.get('id') ?? query.get('assetversionid'));
+      if (id > GAME_PICTURES && games.game(id - GAME_PICTURES)) {
+        redirect(res, `${site.origin('www')}/asset-thumbnail/image?assetId=${id - GAME_PICTURES}&width=768&height=432&format=png`);
+        return true;
+      }
       const place = placeForEra(path.join(config.gameDir, 'places'), id);
       if (place) {
         res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': place.length, 'Cache-Control': 'no-cache' });
@@ -1039,6 +1053,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
   const pages = createPages({ filter: gameServices.filter, creations, roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });
   const chat = createChat({ db, now, social: gameServices.social, settings: pages.settings, blocked: pages.blockedEither, filter: gameServices.filter, games, publish: realtime.publish });
+  const appApi = createAppApi({ games, social: gameServices.social, chat, json, csrfOk, readBody: body, image: (id, width, height) => pages.placeImage(id, width, height) });
   const chatRoutes = createChatRoutes({
     chat, games, social: gameServices.social, json, csrfOk, readBody: body, throttle: { sender: 1000, receiver: 5000 },
     isUnder13: (user) => isUnder13(user.birthday, new Date(now())),
@@ -1060,14 +1075,18 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
 
   const notApproved = createNotApproved({ staff, templates, html, json, csrfOk, version: PAGE_VERSION, now });
 
+  const appSite = createAppSite({ enabled: config.appSite, ready: () => missingClientFiles(config.webclientDir).length === 0, cookieOf: (req, name) => parseCookies(req.headers.cookie)[name] });
+
   const gate = createGate({ fromServer: gameServices.fromServer, json, redirect });
 
   async function route(req, res) {
     const cdn = site.cdnSubdomainOf(req.headers.host);
     const sub = site.subdomainOf(req.headers.host);
     const url = new URL(`http://localhost${req.url.startsWith('/') ? '' : '/'}${req.url}`);
-    const p = sub === 'realtime' ? url.pathname.replace(/^\/+/, '/') : url.pathname;
+    if (url.pathname.startsWith('//')) url.pathname = url.pathname.replace(/^\/+/, '/');
+    const p = url.pathname;
     if (gate.preview(req, res, url.pathname)) return;
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-site');
     if (cdn !== null) return cdnHost(req, res, cdn, url.pathname);
     if (sub === null) return notFound(res);
     if (sub === '') return redirect(res, `${site.origin('www')}${req.url}`);
@@ -1083,7 +1102,13 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       });
       return res.end();
     }
+    if (sub === 'www' && req.headers['sec-fetch-dest'] === 'iframe') {
+      res.framed = true;
+      res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+      if (/^\/(play|app)\/?$/i.test(p) || (p === '/' && !session(req).user)) return outOfFrame(res, p + url.search);
+    }
     if (gate.signedOut(req, res, sub, p, url.search, session(req).user)) return;
+    if ((await appApi(req, res, sub, url, session(req).user)) !== false) return;
     if (sub === 'ecsv2') return pixel(res);
     if (sub === 'games.api' && /^\/v[\d.]+\/refresh\/?$/i.test(p)) return json(res, 200, {});
     if (sub === 'ephemeralcounters.api' || sub === 'ephemeralcounters') {
@@ -1142,9 +1167,15 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   return server;
 }
 
+const FRAME_BUSTER = '<script>if(top.location!=self.location){top.location=self.location.href;}</script>';
 const CLIENT_SETTINGS_DEFAULTS = {
+  androidappsettings: {
+    FIntLuaHomePageShowFriendAvatarFace150By150V366: '100',
+  },
   rccservicerccservice: {
     DFFlagCLI120342: 'True',
+    FFlagRCCKickDuplicatePlayersOnJoin: 'True',
+    DFFlagRCCKickDuplicatePlayersOnJoin: 'True',
     FFlagAvatarJointPositionsEnabled: 'True',
     DFFlagAvatarJointPositionsEnabled: 'True',
     FFlagAvatarPartScaleTypeFix: 'True',

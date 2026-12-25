@@ -35,7 +35,7 @@ export function missingClientFiles(dir) {
   return [...OUT_FILES, 'content'].filter((name) => !existsSync(path.join(dir, 'out', name)));
 }
 
-export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null, voiceUrl = '', canUseVoice = () => false }) {
+export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null, voiceUrl = '', canUseVoice = () => false, accountOf = () => ({}) }) {
   const info = async (file) => {
     try {
       const s = await stat(file);
@@ -113,23 +113,26 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
     };
     if (rest === 'web/config') {
       if (!user) return json(res, 401, { error: 'signed out' });
-      const placeId = Number(url.searchParams.get('placeId'));
+      const app = url.searchParams.get('app') === '1';
+      const placeId = app ? 0 : Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId < 0) return json(res, 400, { error: 'bad place' });
       if (missingClientFiles(dir).length) return json(res, 503, { error: 'not built' });
-      const place = placeOf(placeId);
+      const place = app ? { name: '', creator: '', icon: null, leaveUrl: '/home' } : placeOf(placeId);
       if (!place) return json(res, 404, { error: 'no such place' });
       return json(res, 200, {
         placeId,
+        app,
         place: { name: place.name, creator: place.creator, icon: place.icon },
         leaveUrl: place.leaveUrl,
-        user: { id: user.id, name: user.username },
+        user: { id: user.id, name: user.username, ...accountOf(user) },
         baseHost: origins.base,
         apiUrl: origins.api,
         cookieDomain: origins.domain,
         cookies: `.ROBLOSECURITY=${mintToken(user.id)}`,
         relayUrl,
+        realtimeUrl: origins.realtime,
         voice: voiceUrl && canUseVoice(user.id) ? { url: voiceUrl } : null,
-        scripts: { voice: await tag('VoiceChat.rsb'), settings: await tag('SavedSettings.rsb') },
+        scripts: { voice: await tag('VoiceChat.rsb'), settings: await tag('SavedSettings.rsb'), app: await tag('AppFlags.rsb'), page: await tag('NativePage.rsb'), events: await tag('Events.rsb') },
         publicKeys,
         versions: await versions(),
         engineSize: (await stat(path.join(dir, 'out', 'roblox.wasm'))).size,

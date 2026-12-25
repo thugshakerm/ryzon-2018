@@ -4,7 +4,9 @@ import { createAudioOut } from './audio-out.js';
 import { createField } from './field.js';
 import { createSavedSettings } from './saved.js';
 import { createVoice } from './voice.js';
+import { createHub } from './hub.js';
 import { createLoading } from './loading.js';
+import { createApp } from './app.js';
 import { createTouch } from './touch.js';
 import { PRELOAD } from './preload.js';
 
@@ -36,8 +38,14 @@ const fieldEl = document.getElementById('field');
 const logs = [];
 
 const query = new URLSearchParams([...new URLSearchParams(location.search)].map(([k, v]) => [k.toLowerCase(), v]));
-let leaveUrl = '/home';
-const loading = createLoading(document.getElementById('loading'), () => location.assign(leaveUrl));
+const isAppPath = () => /^\/app\/?$/i.test(location.pathname);
+let mode = isAppPath() ? 'app' : 'game';
+const inApp = () => mode === 'app';
+const CLASSIC_HOME = '/home?classic=1';
+let leaveUrl = inApp() ? CLASSIC_HOME : '/app';
+let closeLoading = () => location.replace(leaveUrl);
+document.body.classList.toggle('app', inApp());
+const loading = createLoading(document.getElementById('loading'), () => closeLoading());
 
 function log(tid, fd, text) {
   logs.push(`[${tid}] ${text}`);
@@ -45,6 +53,10 @@ function log(tid, fd, text) {
   (fd === 2 ? console.warn : console.log)(`[${tid}] ${text}`);
 }
 
+const SEND_BUTTON_INSET = 15;
+const TAP_MS = 60;
+const SWITCH_LIMIT_MS = 25000;
+const GOODBYE_LIMIT_MS = 2500;
 const HAVE_ENGINE = 'rbx18-engine';
 
 async function loadEngine(url, size) {
@@ -87,20 +99,26 @@ async function setFullscreen(on) {
   }
 }
 
+async function fetchConfig(placeId) {
+  const res = await fetch(new URL(`config?${new URLSearchParams(placeId ? { placeId } : { app: 1 })}`, import.meta.url), { credentials: 'include' });
+  if (res.ok) return { config: await res.json() };
+  return { error: { 401: 'Sign in to play.', 404: 'This game does not exist.', 503: 'The web client has not been built on this server yet.' }[res.status] ?? 'This game cannot be started right now.' };
+}
+
 async function main() {
   if (!crossOriginIsolated) {
     loading.error(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
     return;
   }
-  const configRes = await fetch(new URL(`config?placeId=${encodeURIComponent(query.get('placeid') ?? '0')}`, import.meta.url), { credentials: 'include' });
-  if (!configRes.ok) {
-    loading.error({ 401: 'Sign in to play.', 404: 'This game does not exist.', 503: 'The web client has not been built on this server yet.' }[configRes.status] ?? 'This game cannot be started right now.');
+  const first = await fetchConfig(inApp() ? '' : query.get('placeid') ?? '0');
+  if (!first.config) {
+    loading.error(first.error);
     return;
   }
-  const config = await configRes.json();
-  leaveUrl = config.leaveUrl;
+  const { config } = first;
+  if (!inApp()) leaveUrl = config.leaveUrl;
   document.title = config.place.name;
-  loading.place(config.place);
+  if (!inApp()) loading.place(config.place);
   const versions = config.versions;
   const file = (name) => new URL(`out/${name}?v=${versions[name]}`, ROOT);
   fetch(file('image.bin'), { priority: 'high' }).then((r) => r.arrayBuffer()).catch(() => {});
@@ -118,7 +136,7 @@ async function main() {
 
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
   config.dpiScale = dpr;
-  config.touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
+  config.touchScreen = (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches);
   config.audioTable = createAudioBuffer();
   config.pageId = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('');
   config.size = new SharedArrayBuffer(12);
@@ -128,50 +146,135 @@ async function main() {
   const screen = createScreen(canvasEl);
 
   let handleField = () => {};
+  let opening = false;
+  let hub = null;
   const saved = createSavedSettings(config.user.id);
-  config.savedSettings = saved.text;
+  config.savedSettings = saved.text();
   let voice = null;
-  let left = false;
+  let app = null;
+  let started = false;
+  let broken = false;
+  let guard = 0;
+  let switching = false;
+  let afterGoodbye = null;
+
   function leave(message) {
-    if (left) return;
-    left = true;
+    if (inApp() || switching) return;
     voice?.leave();
-    if (message) {
-      loading.error(message);
-      return;
-    }
-    engine.terminate();
-    for (const w of threads.values()) w.terminate();
-    if (loading.showing()) {
-      loading.error('This game could not be started. Please try again in a moment.');
-      return;
-    }
-    location.assign(leaveUrl);
+    voice = null;
+    if (message) loading.error(message);
+    else if (loading.showing()) loading.error('This game could not be started. Please try again in a moment.');
+    else openApp({ leaving: true });
   }
+
+  function goodbye() {
+    const go = afterGoodbye;
+    afterGoodbye = null;
+    go?.();
+  }
+
+  function switchTo(to, more = {}, leaving = false) {
+    mode = to;
+    switching = true;
+    voice?.leave();
+    voice = null;
+    releaseHeld();
+    handleField({ show: false });
+    document.body.classList.toggle('app', inApp());
+    loading.show();
+    clearTimeout(guard);
+    if (inApp()) guard = setTimeout(() => location.replace('/app'), SWITCH_LIMIT_MS);
+    goodbye();
+    const go = () => engine.postMessage({ op: 'enter', to, savedSettings: saved.text(), ...more });
+    if (!leaving) return void go();
+    afterGoodbye = go;
+    setTimeout(() => afterGoodbye === go && goodbye(), GOODBYE_LIMIT_MS);
+  }
+
+  function openApp({ moved = false, leaving = false } = {}) {
+    if (inApp()) return;
+    if (!started || broken) {
+      location.replace('/app');
+      return;
+    }
+    if (!moved) history.replaceState(null, '', '/app');
+    document.title = 'RYZON';
+    app ??= makeApp();
+    switchTo('app', {}, leaving);
+  }
+
+  async function openGame(address, { moved = false } = {}) {
+    if (opening) return;
+    opening = true;
+    try {
+      const reply = await fetch(address, { credentials: 'include' });
+      const target = new URL(reply.url);
+      const placeId = [...target.searchParams].find(([k]) => k.toLowerCase() === 'placeid')?.[1];
+      const next = started && !broken && reply.ok && /^\/play\/?$/i.test(target.pathname) && placeId ? await fetchConfig(placeId) : {};
+      if (!next.config && inApp() && !/^\/play\/?$/i.test(target.pathname)) {
+        app.open(target.pathname + target.search);
+        return;
+      }
+      if (!next.config) {
+        location.assign(address);
+        return;
+      }
+      if (!moved) history.pushState(null, '', target.pathname + target.search);
+      document.title = next.config.place.name;
+      app?.close();
+      switchTo('game', { placeId: next.config.placeId, cookies: next.config.cookies });
+      loading.place(next.config.place);
+      if (next.config.voice) voice = makeVoice(next.config);
+    } finally {
+      opening = false;
+    }
+  }
+
+  closeLoading = () => (inApp() ? location.replace(CLASSIC_HOME) : openApp());
+  window.openHere = (address) => {
+    if (/^\/app\/?$/i.test(address)) openApp();
+    else openGame(address);
+  };
+  window.addEventListener('popstate', () => {
+    if (isAppPath()) openApp({ moved: true });
+    else if (inApp()) openGame(location.pathname + location.search, { moved: true });
+  });
 
   function onMessage(ev) {
     const m = ev.data;
     if (m.op === 'frame') {
       screen.show(m);
-    } else if (m.op === 'drawn') loading.handOver(screen.sample);
+    } else if (m.op === 'drawn') {
+      if (!inApp()) loading.handOver(screen.sample);
+    }
     else if (m.op === 'canvas') {
       const canvas = screen.offer(m.width, m.height);
       ev.target.postMessage({ op: 'canvas', canvas }, [canvas]);
     } else if (m.op === 'leave') leave(m.message);
+    else if (m.op === 'left') {
+      if (afterGoodbye) goodbye();
+      else leave();
+    }
+    else if (m.op === 'started') started = true;
+    else if (m.op === 'entered') switching = false;
     else if (m.op === 'log') log(m.tid, m.fd, m.text);
     else if (m.op === 'status') loading.message('');
     else if (m.op === 'fatal') {
+      broken = true;
       log('engine', 2, m.text);
       loading.error('The game stopped because of an error.');
     } else if (m.op === 'field') handleField(m);
     else if (m.op === 'audio') audio.handle(m.cmd, m.data);
     else if (m.op === 'fullscreen') setFullscreen(m.on);
     else if (m.op === 'notification') {
+      if (inApp()) app.onNotification(m.type, m.data);
       saved.onNotification(m.data);
       voice?.onNotification(m.data);
     }
     else if (m.op === 'spawn') spawnThread(m.tid, m.stackTop);
-    else if (m.op === 'exit') threads.delete(m.tid);
+    else if (m.op === 'exit') {
+      if (threads.get(m.tid) === ev.target) threads.delete(m.tid);
+    }
     else if (m.op === 'net') {
       net = new Worker(new URL('net.js', import.meta.url), { type: 'module' });
       net.onmessage = onMessage;
@@ -201,7 +304,35 @@ async function main() {
   engine.postMessage({ op: 'start', module, memory, config, layout, manifest, netPort }, [netPort]);
 
   const send = (m) => engine.postMessage({ op: 'input', ...m });
-  if (config.voice) voice = createVoice({ url: config.voice.url, userId: config.user.id, send, onSpeaker: audio.useSpeaker });
+  const makeVoice = ({ voice: { url }, user }) => createVoice({ url, userId: user.id, send, onSpeaker: audio.useSpeaker });
+  const openHub = () => createHub({
+    base: config.realtimeUrl,
+    onConnection: (connected, sequence) => inApp() && send({ kind: 'connection', connected, sequence }),
+    onEvent: (namespace, detail, type) => inApp() && send({ kind: 'event', namespace, detail, type }),
+  });
+  const makeApp = () => createApp({
+    user: config.user,
+    base: `${location.origin}/`,
+    view: document.getElementById('web'),
+    event: (namespace, detail, type) => send({ kind: 'event', namespace, detail, type }),
+    back: () => send({ kind: 'back' }),
+    play: openGame,
+    onReady: () => {
+      if (!loading.showing()) return;
+      clearTimeout(guard);
+      loading.finish();
+      const wanted = query.get('open');
+      if (wanted) {
+        query.delete('open');
+        history.replaceState(null, '', '/app');
+        app.open(wanted);
+      }
+      if (hub) hub.repeat();
+      else hub = openHub();
+    },
+  });
+  if (inApp()) app = makeApp();
+  else if (config.voice) voice = makeVoice(config);
   const resume = () => {
     audio.resume();
     voice?.resume();
@@ -211,31 +342,44 @@ async function main() {
     return { x: e.clientX - r.left, y: e.clientY - r.top };
   };
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
-  canvasEl.addEventListener('mousemove', (e) => send({ kind: 'move', ...pos(e), dx: e.movementX, dy: e.movementY }));
+  canvasEl.addEventListener('mousemove', (e) => !inApp() && send({ kind: 'move', ...pos(e), dx: e.movementX, dy: e.movementY }));
   canvasEl.addEventListener('mousedown', (e) => {
     resume();
-    send({ kind: 'button', ...pos(e), down: true, button: e.button });
+    if (inApp()) app.touched();
+    else send({ kind: 'button', ...pos(e), down: true, button: e.button });
   });
-  window.addEventListener('mouseup', (e) => send({ kind: 'button', ...pos(e), down: false, button: e.button }));
+  window.addEventListener('mouseup', (e) => !inApp() && send({ kind: 'button', ...pos(e), down: false, button: e.button }));
   canvasEl.addEventListener('wheel', (e) => {
+    if (inApp()) return;
     e.preventDefault();
     send({ kind: 'wheel', ...pos(e), delta: -Math.sign(e.deltaY) });
   }, { passive: false });
+  const tap = (clientX, clientY) => {
+    const at = { bubbles: true, cancelable: true, button: 0, clientX, clientY };
+    canvasEl.dispatchEvent(new MouseEvent('mousedown', at));
+    setTimeout(() => canvasEl.dispatchEvent(new MouseEvent('mouseup', at)), TAP_MS);
+  };
   createTouch(canvasEl, (m) => {
     if (m.kind === 'touch' && m.state === 2) resume();
     send(m);
-  });
+  }, { mouse: inApp });
   const held = new Map();
   const releaseHeld = () => {
     for (const m of held.values()) send({ ...m, down: false, repeat: false });
     held.clear();
   };
-  handleField = createField(fieldEl, canvasEl, { send, onFocus: releaseHeld });
+  const field = createField(fieldEl, canvasEl, { send, onFocus: releaseHeld, inApp, onSubmit: (y) => tap(canvasEl.clientWidth - SEND_BUTTON_INSET, y) });
+  handleField = field.update;
+  canvasEl.addEventListener('mousedown', (e) => e.isTrusted && field.pressed(e.clientX, e.clientY), { capture: true });
   const key = (down) => (e) => {
     if (e.target === fieldEl) return;
     if (e.code === 'F11') {
       e.preventDefault();
       if (down && !e.repeat) setFullscreen(!document.fullscreenElement);
+      return;
+    }
+    if (inApp()) {
+      if (down && e.code === 'Escape') app.back();
       return;
     }
     const code = KEYCODES[e.code];
@@ -254,7 +398,7 @@ async function main() {
   window.addEventListener('resize', () => {
     send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
   });
-  window.rbx18 = { logs, threads, frames: () => Atomics.load(size, 2), voice: () => voice?.state() ?? null };
+  window.rbx18 = { memory: () => memory.buffer.byteLength, logs, threads, frames: () => Atomics.load(size, 2), voice: () => voice?.state() ?? null };
 }
 
 main().catch((e) => {

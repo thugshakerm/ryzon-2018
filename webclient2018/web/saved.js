@@ -17,7 +17,7 @@ export function createSavedSettings(userId, storage = globalThis.localStorage) {
     }
   };
   return {
-    text: read(),
+    text: read,
     onNotification(data) {
       if (!data.includes(NAMESPACE)) return;
       try {

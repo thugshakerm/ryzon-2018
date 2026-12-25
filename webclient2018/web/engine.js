@@ -29,7 +29,11 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   const count = x.rt_start();
   const slot = { x, memory, base: BASE, size: image.length };
   const settings = fetchSync(`web/SavedSettings.rsb?v=${config.scripts.settings}`);
-  installScript({ ...slot, code: fillScript(settings, SETTINGS_ROOM, config.savedSettings ?? '{}'), takes: 'CoreScripts/Topbar', spare: 'ServerCoreScripts/ServerSocialScript' });
+  const settingsAt = installScript({ ...slot, code: fillScript(settings, SETTINGS_ROOM, config.savedSettings ?? '{}'), takes: 'CoreScripts/Topbar', spare: 'ServerCoreScripts/ServerSocialScript' });
+  writeSettings = (text) => new Uint8Array(memory.buffer, settingsAt, settings.length).set(fillScript(settings, SETTINGS_ROOM, text));
+  installScript({ ...slot, code: fetchSync(`web/AppFlags.rsb?v=${config.scripts.app}`), takes: 'LuaApp/FlagSettings', spare: 'Shell/AchievementManager' });
+  installScript({ ...slot, code: fetchSync(`web/NativePage.rsb?v=${config.scripts.page}`), takes: 'LuaApp/Components/RoactDummyPageWrap', spare: 'Shell/AccountLinkingView' });
+  installScript({ ...slot, code: fetchSync(`web/Events.rsb?v=${config.scripts.events}`), takes: 'LuaApp/Thunks/SponsoredEvents', spare: 'Shell/AccountScreen' });
   if (config.voice) installScript({ ...slot, code: fetchSync(`web/VoiceChat.rsb?v=${config.scripts.voice}`), takes: 'CoreScripts/VehicleHud', spare: 'CoreScripts/HealthScript' });
   postMessage({ op: 'net', seqAddr: x.rt_net_seq(), ringSize: x.rt_net_ring_size() });
   mountContent(x, memory, manifest);
@@ -39,22 +43,61 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   boot.settings();
   boot.initClientSettings();
   boot.globalInit();
-  const window = boot.surface();
   status('Joining game');
-  boot.startGame({ surface: window, placeId: config.placeId, userId: config.user.id, accessCode: config.accessCode ?? '', gameId: config.gameId ?? '', joinType: config.joinType ?? 0 });
-  boot.startGraphics(window, size[0], size[1]);
-  boot.surfaceHandle = window;
-  if (config.touch) return;
-  const started = Date.now();
-  const nudge = setInterval(() => {
-    if (realInput || Date.now() - started > NUDGE_MS) return clearInterval(nudge);
-    input({ kind: 'move', x: Atomics.load(size, 0) / 2, y: Atomics.load(size, 1) / 2, dx: 0, dy: 0 });
-  }, 250);
+  boot.config = config;
+  begin(config.app ? 'app' : 'game', config);
+  postMessage({ op: 'started' });
 }
 
 const SETTINGS_ROOM = 1024;
 const NUDGE_MS = 60000;
 let realInput = false;
+
+function begin(to, { placeId, accessCode, gameId, joinType }) {
+  const { config } = boot;
+  config.touch = to === 'app' || config.touchScreen;
+  const surface = boot.surface();
+  if (to === 'app') {
+    boot.startApp({ surface, user: config.user });
+    boot.appSizes(Math.round(size[0] / config.dpiScale), 0, APP_TOP_BAR, 0, 0);
+  } else boot.startGame({ surface, placeId, userId: config.user.id, accessCode: accessCode ?? '', gameId: gameId ?? '', joinType: joinType ?? 0 });
+  boot.startGraphics(surface, size[0], size[1]);
+  boot.surfaceHandle = surface;
+  running = to;
+  nudgeMouse();
+}
+
+function end() {
+  releaseText();
+  boot.call(GL + 'nativeShutDownGraphics', [boot.surfaceHandle]);
+  if (running === 'app') boot.stopApp();
+  else boot.stopGame();
+  Atomics.store(size, 2, 0);
+}
+
+function enter(m) {
+  end();
+  if (m.cookies) boot.config.cookies = m.cookies;
+  if (m.savedSettings) writeSettings(m.savedSettings);
+  begin(m.to, m);
+  postMessage({ op: 'entered' });
+}
+
+function nudgeMouse() {
+  clearInterval(nudging);
+  realInput = false;
+  if (boot.config.touch) return;
+  const started = Date.now();
+  nudging = setInterval(() => {
+    if (realInput || Date.now() - started > NUDGE_MS) return clearInterval(nudging);
+    input({ kind: 'move', x: Atomics.load(size, 0) / 2, y: Atomics.load(size, 1) / 2, dx: 0, dy: 0 });
+  }, 250);
+}
+
+const APP_TOP_BAR = 44;
+let nudging = 0;
+let running = '';
+let writeSettings = () => {};
 
 const BUTTONS = { 0: 0, 1: 3, 2: 1 };
 let javaHost = null;
@@ -117,7 +160,9 @@ function input(m) {
   else if (m.kind === 'pan') boot.call(I + 'nativePassPanGesture', [m.state, f(m.x), f(m.y), f(m.dx), f(m.dy), f(0)]);
   else if (m.kind === 'pinch') boot.call(I + 'nativePassPinchGesture', [m.state, f(m.scale), f(0), f(m.x1), f(m.y1), f(m.x2), f(m.y2)]);
   else if (m.kind === 'text') typeText(m);
+  else if (m.kind === 'connection') boot.call(GL + 'nativeBroadcastConnection', [m.connected ? 1 : 0, javaHost.jstring(String(m.sequence))]);
   else if (m.kind === 'event') boot.call(GL + 'nativeBroadcastEventWithNamespace', [m.namespace, m.detail, m.type].map((v) => javaHost.jstring(v)));
+  else if (m.kind === 'back') boot.call(GL + 'nativeHandleBackPressed', []);
   else if (m.kind === 'release') releaseText();
   else if (m.kind === 'key') boot.call(GL + 'nativePassKeyEvent', [m.down ? 1 : 0, m.scan, m.code, m.repeat ? 1 : 0]);
   else if (m.kind === 'resize') {
@@ -131,8 +176,14 @@ onmessage = (ev) => {
   const m = ev.data;
   if (m.op === 'start') {
     start(m).catch((e) => postMessage({ op: 'fatal', text: String(e?.stack ?? e) }));
+  } else if (m.op === 'enter') {
+    try {
+      enter(m);
+    } catch (e) {
+      postMessage({ op: 'fatal', text: `could not switch: ${e?.stack ?? e}` });
+    }
   } else if (m.op === 'input') {
-    if (m.kind !== 'resize' && m.kind !== 'event') realInput = true;
+    if (!['resize', 'event', 'connection'].includes(m.kind)) realInput = true;
     try {
       input(m);
     } catch (e) {

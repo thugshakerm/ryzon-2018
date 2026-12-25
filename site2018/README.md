@@ -128,6 +128,7 @@ The stock scale is only read when a limited is first added to the database. `nod
 
 | Setting | Default | Holds |
 |---|---|---|
+| `APP_SITE` | `on` | `off` keeps the classic website instead of opening pages in the 2018 app |
 | `VOICE_CHAT` | `on` | `off` turns voice chat off for everyone |
 | `NEWS_FILE` | `data/news.json` | `[{"title", "url"}]` for Blog News on Home; `terms.txt` and `privacy.txt` beside it are the Terms of Use and Privacy Policy (`# ` starts a heading) |
 | `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, uploaded clothing and decals in `creations/`, `chatfilter.txt` |
@@ -267,3 +268,12 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 - `RCC_ACCESS_KEY` must equal the RCC's `AccessKey` registry value. Data stores and the chat filter refuse every call without it, and refuse everything when it isn't set.
 - `game/places/<id>.json` (`name`, `description`, `creatorId`, `creatorName`) describes the place in `game/places/<id>.rbxlx`.
 - `game/chatfilter.txt`, one word or phrase per line, is hidden in chat. Without it nothing is filtered.
+
+## The app as the website
+
+On a computer, signed-in visitors get Roblox's 2018 mobile app at desktop size (`/app`, see `webclient2018`). `src/appsite.js` decides: opening any page sends the browser to `/app?open=<page>`, and the page shows inside the app under its blue bar. The admin panel, the trade window, `/play` and phones are left out, and so is everything when the client isn't built.
+
+- `/home?classic=1` opens the classic website for the rest of the browser session, and `/app` goes back.
+- A page inside the app (`Sec-Fetch-Dest: iframe`) loses its header, sidebar, chat and footer (`src/pages/framed.css`) and Roblox's frame-buster. The game page is its phone layout, as in the 2018 app.
+- `src/appapi.js` answers the lists only the app asks for: game sorts, lists, pictures and friend activity.
+- `RCCKickDuplicatePlayersOnJoin` is on, so reloading the page in a game lets the player back in at once.

@@ -62,10 +62,10 @@ export function createJava(getExports, config, log) {
       onLuaTextBoxChangedCallback: () => keyboard?.postMessage({ op: 'move' }),
       exitGame: () => config.onExit?.(),
       exitGameWithError: (_, msg) => config.onExit?.(readString(msg)),
-      gameDidLeave: () => config.onExit?.(),
+      gameDidLeave: () => (config.onLeft ?? config.onExit)?.(),
       onLeaveGameFinished: () => 0,
       gameLoadedCallback: () => config.onGameLoaded?.(),
-      onDataModelNotificationCallback: (_, data) => config.onNotification?.(readString(data) ?? ''),
+      onDataModelNotificationCallback: (type, data) => config.onNotification?.(readString(data) ?? '', readString(type) ?? ''),
     },
     'com/roblox/client/jni/NativeUserJavaInterface': {
       getUserId: () => BigInt(user.id ?? 0),

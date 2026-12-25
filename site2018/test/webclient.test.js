@@ -21,7 +21,7 @@ test('serves the client with isolation headers and a signed-in config', async ()
   mkdirSync(path.join(dir, 'web'));
   mkdirSync(path.join(dir, 'out', 'content', 'fonts'), { recursive: true });
   writeFileSync(path.join(dir, 'web', 'play.html'), '<!DOCTYPE html>');
-  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
+  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb', 'AppFlags.rsb', 'NativePage.rsb', 'Events.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
   writeFileSync(path.join(dir, 'out', 'layout.json'), '{}');
   writeFileSync(path.join(dir, 'out', 'secret.txt'), 'no');
   writeFileSync(path.join(dir, 'out', 'content', 'fonts', 'a.ttf'), 'font');
@@ -55,6 +55,10 @@ test('serves the client with isolation headers and a signed-in config', async ()
     assert.equal(cfg.placeId, 5);
     assert.deepEqual(cfg.place, { name: 'Town', creator: 'Bob', icon: '/i' });
     assert.equal(cfg.leaveUrl, '/games/5/Town');
+    const app = JSON.parse((await get('/webclient/web/config?app=1')).body);
+    assert.equal(app.app, true);
+    assert.equal(app.place.name, '');
+    assert.equal(app.leaveUrl, '/home');
     assert.equal((await get('/webclient/web/config?placeId=6')).status, 404);
     assert.deepEqual(cfg.user, { id: 3, name: 'Builder' });
     assert.equal(cfg.cookies, '.ROBLOSECURITY=tok');
@@ -73,7 +77,7 @@ test('lets browsers keep versioned files and sends the smaller copy', async () =
   mkdirSync(path.join(dir, 'out', 'content'), { recursive: true });
   mkdirSync(path.join(dir, 'out', 'packed'), { recursive: true });
   mkdirSync(path.join(dir, 'web'));
-  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
+  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb', 'AppFlags.rsb', 'NativePage.rsb', 'Events.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
   for (const name of ['roblox.wasm', 'image.bin', 'content.json', 'layout.json']) writeFileSync(path.join(dir, 'out', name), name.repeat(50));
   writeFileSync(path.join(dir, 'out', 'content', 'a.csv'), 'text');
   writeFileSync(path.join(dir, 'out', 'packed', 'roblox.wasm.br'), brotliCompressSync('roblox.wasm'.repeat(50)));

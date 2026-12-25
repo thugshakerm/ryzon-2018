@@ -168,6 +168,8 @@ typedef struct {
     uint32_t detached;
     uint32_t start, arg, ret;
     uint32_t wasm_stack;
+    uint32_t stack_top, stack_size;
+    uint32_t gone;
     Cpu *cpu;
 } Thread;
 
@@ -176,29 +178,72 @@ static uint32_t thread_next = 2;
 
 WASM_IMPORT(js_thread_spawn) uint32_t js_thread_spawn(uint32_t tid, uint32_t wasm_stack_top);
 
+#define ENDED 2u
+#define CLAIMED 3u
+#define WASM_STACK (1u << 20)
+
+static int claim(Thread *t) {
+    if (__atomic_load_n(&t->state, __ATOMIC_ACQUIRE) != ENDED) return 0;
+    if (!__atomic_load_n(&t->gone, __ATOMIC_ACQUIRE)) return 0;
+    if (!__atomic_load_n(&t->detached, __ATOMIC_ACQUIRE)) return 0;
+    uint32_t ended = ENDED;
+    return __atomic_compare_exchange_n(&t->state, &ended, CLAIMED, 0, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED);
+}
+
+static uint32_t reuse(uint32_t size, uint32_t most) {
+    uint32_t used = __atomic_load_n(&thread_next, __ATOMIC_ACQUIRE);
+    if (used > MAX_THREADS) used = MAX_THREADS;
+    for (uint32_t tid = 2; tid < used; tid++) {
+        Thread *t = &threads[tid];
+        if (t->stack_size >= size && t->stack_size <= most && claim(t)) return tid;
+    }
+    return 0;
+}
+
 H(pthread_create) {
-    uint32_t tid = __atomic_fetch_add(&thread_next, 1, __ATOMIC_RELAXED);
-    if (tid >= MAX_THREADS) { RET32(11); return; }
     uint32_t size = A1 && LD32(A1 + 8) ? LD32(A1 + 8) : 1u << 20;
     if (size < (256u << 10)) size = 256u << 10;
+    size = (size + 15u) & ~15u;
+    uint32_t tid = reuse(size, 2 * size);
+    if (!tid) {
+        tid = __atomic_fetch_add(&thread_next, 1, __ATOMIC_RELAXED);
+        if (tid >= MAX_THREADS) {
+            __atomic_store_n(&thread_next, MAX_THREADS, __ATOMIC_RELAXED);
+            tid = reuse(size, 0xffffffffu);
+            if (!tid) { RET32(11); return; }
+        }
+    }
     Thread *t = &threads[tid];
+    ThreadData *data;
+    if (t->cpu) {
+        data = (ThreadData *)t->cpu->host;
+        rt_memset(t->cpu, 0, sizeof(Cpu));
+        rt_memset(data, 0, sizeof(ThreadData));
+        t->cpu->r[13] = t->stack_top;
+    } else {
+        t->cpu = rt_cpu_new(size);
+        t->stack_top = t->cpu->r[13];
+        t->stack_size = size;
+        data = HP(rt_calloc(1, sizeof(ThreadData)));
+        t->wasm_stack = rt_memalign(16, WASM_STACK);
+    }
+    t->cpu->tid = tid;
+    t->cpu->host = data;
     t->detached = A1 ? LD32(A1) & 1u : 0;
     t->start = A2;
     t->arg = A3;
-    t->cpu = rt_cpu_new(size);
-    t->cpu->tid = tid;
-    t->cpu->host = HP(rt_calloc(1, sizeof(ThreadData)));
-    uint32_t ws = 1u << 20;
-    t->wasm_stack = rt_memalign(16, ws);
+    t->gone = 0;
     __atomic_store_n(&t->state, 1, __ATOMIC_RELEASE);
-    if (!js_thread_spawn(tid, t->wasm_stack + ws)) {
+    ST32(A0, tid);
+    if (!js_thread_spawn(tid, t->wasm_stack + WASM_STACK)) {
         rt_log("could not start thread %u (start image 0x%x)\n", tid, A2 - RT_BASE);
         RET32(11);
         return;
     }
-    ST32(A0, tid);
     RET32(0);
 }
+
+WASM_EXPORT(rt_thread_gone) uint32_t rt_thread_gone(uint32_t tid) { return (uint32_t)(uintptr_t)&threads[tid].gone; }
 
 WASM_EXPORT(rt_thread_main) void rt_thread_main(uint32_t tid) {
     Thread *t = &threads[tid];
@@ -223,7 +268,7 @@ WASM_EXPORT(rt_thread_main) void rt_thread_main(uint32_t tid) {
 }
 
 H(pthread_detach) {
-    if (A0 < MAX_THREADS) threads[A0].detached = 1;
+    if (A0 < MAX_THREADS) __atomic_store_n(&threads[A0].detached, 1, __ATOMIC_RELEASE);
     RET32(0);
 }
 
@@ -236,6 +281,7 @@ H(pthread_join) {
         rt_wait(&t->state, s, -1);
     }
     if (A1) ST32(A1, t->ret);
+    __atomic_store_n(&t->detached, 1, __ATOMIC_RELEASE);
     RET32(0);
 }
 
