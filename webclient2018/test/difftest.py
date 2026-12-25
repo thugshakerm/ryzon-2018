@@ -146,7 +146,7 @@ def main():
             pc = uc.reg_read(U.UC_ARM_REG_PC)
             if err or (pc & ~1) != SENTINEL:
                 stats['skip'] += 1
-                image_restore(uc, image, proc, addr, regs, vfp, mem)
+                uc.mem_write(BASE, image)
                 continue
             u_regs = [uc.reg_read(r) for r in CORE[:15]]
             u_vfp = b''.join(struct.pack('<Q', uc.reg_read(U.UC_ARM_REG_D0 + i)) for i in range(32))
@@ -192,15 +192,6 @@ def main():
         print(f'F_{addr:x} case {k}: {", ".join(bad[:6])}')
         if len(seen) > 40:
             break
-
-
-def image_restore(uc, image, proc, addr, regs, vfp, mem):
-    proc.stdin.write(struct.pack('<4I', BASE + addr, REGION, REGION_LEN, 0))
-    proc.stdin.write(struct.pack('<16I', *regs))
-    proc.stdin.write(vfp)
-    proc.stdin.write(bytes(mem))
-    proc.stdin.flush()
-    proc.stdout.read(4 + 64 + 256 + REGION_LEN)
 
 
 def load_modes():

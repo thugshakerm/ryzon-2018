@@ -57,6 +57,8 @@ const SEND_BUTTON_INSET = 15;
 const TAP_MS = 60;
 const SWITCH_LIMIT_MS = 25000;
 const GOODBYE_LIMIT_MS = 2500;
+const RECOVER_ONCE_MS = 30000;
+const STOPPED = 'The game stopped because of an error.';
 const HAVE_ENGINE = 'rbx18-engine';
 
 async function loadEngine(url, size) {
@@ -157,6 +159,7 @@ async function main() {
   let guard = 0;
   let switching = false;
   let afterGoodbye = null;
+  let appStopping = false;
 
   function leave(message) {
     if (inApp() || switching) return;
@@ -165,6 +168,22 @@ async function main() {
     if (message) loading.error(message);
     else if (loading.showing()) loading.error('This game could not be started. Please try again in a moment.');
     else openApp({ leaving: true });
+  }
+
+  function crashed(text) {
+    log('engine', 2, text);
+    if (broken) return;
+    broken = true;
+    const last = Number(sessionStorage.getItem('recovered') ?? 0);
+    if ((switching || inApp()) && Date.now() - last > RECOVER_ONCE_MS) {
+      sessionStorage.setItem('recovered', String(Date.now()));
+      location.replace(inApp() ? '/app' : location.pathname + location.search);
+      return;
+    }
+    voice?.leave();
+    voice = null;
+    if (!loading.showing()) loading.show();
+    loading.error(STOPPED);
   }
 
   function goodbye() {
@@ -176,6 +195,7 @@ async function main() {
   function switchTo(to, more = {}, leaving = false) {
     mode = to;
     switching = true;
+    appStopping = to === 'game';
     voice?.leave();
     voice = null;
     releaseHeld();
@@ -253,6 +273,7 @@ async function main() {
     } else if (m.op === 'leave') leave(m.message);
     else if (m.op === 'left') {
       if (afterGoodbye) goodbye();
+      else if (appStopping) appStopping = false;
       else leave();
     }
     else if (m.op === 'started') started = true;
@@ -260,9 +281,7 @@ async function main() {
     else if (m.op === 'log') log(m.tid, m.fd, m.text);
     else if (m.op === 'status') loading.message('');
     else if (m.op === 'fatal') {
-      broken = true;
-      log('engine', 2, m.text);
-      loading.error('The game stopped because of an error.');
+      crashed(m.text);
     } else if (m.op === 'field') handleField(m);
     else if (m.op === 'audio') audio.handle(m.cmd, m.data);
     else if (m.op === 'fullscreen') setFullscreen(m.on);
@@ -293,6 +312,7 @@ async function main() {
   function spawnThread(tid, stackTop) {
     const w = new Worker(new URL('thread.js', import.meta.url), { type: 'module' });
     w.onmessage = onMessage;
+    w.onerror = (e) => crashed(`thread ${tid}: ${e.message}`);
     const netPort = netLine();
     w.postMessage({ module, memory, config, tid, stackTop, netPort }, [netPort]);
     threads.set(tid, w);
