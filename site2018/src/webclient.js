@@ -35,7 +35,7 @@ export function missingClientFiles(dir) {
   return [...OUT_FILES, 'content'].filter((name) => !existsSync(path.join(dir, 'out', name)));
 }
 
-export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null, voiceUrl = '', canUseVoice = () => false, accountOf = () => ({}) }) {
+export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null, appSite = false, voiceUrl = '', canUseVoice = () => false, accountOf = () => ({}) }) {
   const info = async (file) => {
     try {
       const s = await stat(file);
@@ -114,6 +114,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
     if (rest === 'web/config') {
       if (!user) return json(res, 401, { error: 'signed out' });
       const app = url.searchParams.get('app') === '1';
+      if (app && !appSite) return json(res, 404, { error: 'the app is off' });
       const placeId = app ? 0 : Number(url.searchParams.get('placeId'));
       if (!Number.isSafeInteger(placeId) || placeId < 0) return json(res, 400, { error: 'bad place' });
       if (missingClientFiles(dir).length) return json(res, 503, { error: 'not built' });
@@ -122,6 +123,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
       return json(res, 200, {
         placeId,
         app,
+        appSite,
         place: { name: place.name, creator: place.creator, icon: place.icon },
         leaveUrl: place.leaveUrl,
         user: { id: user.id, name: user.username, ...accountOf(user) },

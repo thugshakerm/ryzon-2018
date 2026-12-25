@@ -36,7 +36,7 @@ import { createCreations } from './creations.js';
 import { brandFiles, rename } from './brand.js';
 import { contentPolicy, stayHome } from './links.js';
 import { createNews } from './news.js';
-import { createAppSite } from './appsite.js';
+import { createAppSite, pageFrom } from './appsite.js';
 import { createNotApproved } from './notapproved.js';
 import { cdnOriginHost, createSite } from './rewrite.js';
 import { createStaff } from './staff.js';
@@ -167,13 +167,14 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     dir: config.webclientDir,
     publicKeys: joinKeys.publicKeys,
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
+    appSite: config.appSite,
     voiceUrl: config.voiceChat ? `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/voice-relay` : '',
     canUseVoice: (userId) => pages.settings.canUseVoice(userId, now()),
     origins: { realtime: site.origin('realtime'), notifications: site.origin('notifications'), base: site.host('www'), api: site.origin('api'), domain: config.domain },
     accountOf: (user) => ({ under13: isUnder13(user.birthday, new Date(now())), membership: pages.economy.membershipOf(user.id) }),
     placeOf(id) {
       const g = games.game(id);
-      return g && { name: g.name, creator: g.creatorName, icon: `/asset-thumbnail/image?assetId=${id}&width=576&height=324&format=png`, leaveUrl: '/app' };
+      return g && { name: g.name, creator: g.creatorName, icon: `/asset-thumbnail/image?assetId=${id}&width=576&height=324&format=png`, leaveUrl: config.appSite ? '/app' : `/games/${id}/${g.slug}` };
     },
   });
   const GAME_SESSION_MS = 6 * 60 * 60 * 1000;
@@ -596,6 +597,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     }
     if (req.method === 'GET' && /^\/(play|app)\/?$/i.test(p)) {
       if (!user) return redirect(res, `/?returnUrl=${encodeURIComponent(url.pathname + url.search)}`);
+      if (/^\/app/i.test(p) && !config.appSite) return redirect(res, pageFrom(url));
       if (/^\/app/i.test(p)) appSite.back(res);
       if (await webclient(req, res, new URL('/webclient/web/play.html', url), user, mintGameToken)) return;
       return notFound(res);
@@ -1130,7 +1132,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       return res.end();
     }
     res.phone = PHONE.test(req.headers['user-agent'] ?? '');
-    if (sub === 'www' && req.headers['sec-fetch-dest'] === 'iframe') {
+    if (config.appSite && sub === 'www' && req.headers['sec-fetch-dest'] === 'iframe') {
       res.framed = true;
       res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
       if (/^\/(play|app)\/?$/i.test(p) || (p === '/' && !session(req).user)) return outOfFrame(res, p + url.search);

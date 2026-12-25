@@ -128,7 +128,7 @@ The stock scale is only read when a limited is first added to the database. `nod
 
 | Setting | Default | Holds |
 |---|---|---|
-| `APP_SITE` | `on` | `off` keeps the classic website instead of opening pages in the 2018 app |
+| `SITE_AS_APP` | `off` | `on` opens pages inside the 2018 app instead of the regular website |
 | `VOICE_CHAT` | `on` | `off` turns voice chat off for everyone |
 | `NEWS_FILE` | `data/news.json` | `[{"title", "url"}]` for Blog News on Home; `terms.txt` and `privacy.txt` beside it are the Terms of Use and Privacy Policy (`# ` starts a heading) |
 | `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, uploaded clothing and decals in `creations/`, `chatfilter.txt` |
@@ -269,9 +269,9 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 - `game/places/<id>.json` (`name`, `description`, `creatorId`, `creatorName`) describes the place in `game/places/<id>.rbxlx`.
 - `game/chatfilter.txt`, one word or phrase per line, is hidden in chat. Without it nothing is filtered.
 
-## The app as the website
+## The app as the website (off by default)
 
-Signed-in visitors get Roblox's 2018 mobile app, in its phone layout on phones and its tablet layout at desktop size on computers (`/app`, see `webclient2018`). `src/appsite.js` decides: opening any page sends the browser to `/app?open=<page>`, and the page shows inside the app under its blue bar. The admin panel, the trade window, `/play` and phones are left out, and so is everything when the client isn't built.
+Everyone gets the regular website, and leaving a game returns to the game's page. With `SITE_AS_APP=on`, signed-in visitors get Roblox's 2018 mobile app instead, in its phone layout on phones and its tablet layout at desktop size on computers (`/app`, see `webclient2018`). `src/appsite.js` decides: opening any page sends the browser to `/app?open=<page>`, and the page shows inside the app under its blue bar. The admin panel, the trade window, `/play` and phones are left out, and so is everything when the client isn't built.
 
 - `/home?classic=1` opens the classic website for the rest of the browser session, and `/app` goes back.
 - A page inside the app (`Sec-Fetch-Dest: iframe`) loses its header, sidebar, chat and footer (`src/pages/framed.css`) and Roblox's frame-buster. `src/pages/framed.js` stands in for the app's `Roblox.Hybrid` bridge, so Chat buttons open the app's own chat.

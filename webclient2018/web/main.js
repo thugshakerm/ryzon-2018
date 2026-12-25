@@ -43,7 +43,7 @@ const isAppPath = () => /^\/app\/?$/i.test(location.pathname);
 let mode = isAppPath() ? 'app' : 'game';
 const inApp = () => mode === 'app';
 const CLASSIC_HOME = '/home?classic=1';
-let leaveUrl = inApp() ? CLASSIC_HOME : '/app';
+let leaveUrl = inApp() ? CLASSIC_HOME : '/home';
 let closeLoading = () => location.replace(leaveUrl);
 document.body.classList.toggle('app', inApp());
 const loading = createLoading(document.getElementById('loading'), () => closeLoading());
@@ -178,7 +178,8 @@ async function main() {
     voice = null;
     if (message) loading.error(message);
     else if (loading.showing()) loading.error('This game could not be started. Please try again in a moment.');
-    else openApp({ leaving: true });
+    else if (config.appSite) openApp({ leaving: true });
+    else location.assign(leaveUrl);
   }
 
   function crashed(text) {
@@ -262,7 +263,11 @@ async function main() {
     }
   }
 
-  closeLoading = () => (inApp() ? location.replace(CLASSIC_HOME) : openApp());
+  closeLoading = () => {
+    if (inApp()) location.replace(CLASSIC_HOME);
+    else if (config.appSite) openApp();
+    else location.replace(leaveUrl);
+  };
   window.openHere = (address) => {
     if (/^\/app\/?$/i.test(address)) openApp();
     else openGame(address);

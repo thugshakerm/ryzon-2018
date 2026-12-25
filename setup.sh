@@ -95,6 +95,7 @@ if [ ! -f "$site/.env" ]; then
 fi
 chmod 600 "$site/.env"
 put SITE_DOMAIN "$domain"
+drop APP_SITE
 if [ -n "$online" ]; then
   drop TLS_PORT
   put SITE_SCHEME https

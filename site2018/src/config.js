@@ -21,7 +21,7 @@ export function loadConfig(env = process.env) {
     tlsPort: env.TLS_PORT ? Number(env.TLS_PORT) : null,
     trustProxy: env.TRUST_PROXY === '1',
     portSuffix: publicPort && !defaultPort ? `:${publicPort}` : '',
-    appSite: String(env.APP_SITE ?? 'on').toLowerCase() !== 'off',
+    appSite: String(env.SITE_AS_APP ?? 'off').toLowerCase() === 'on',
     webclientDir: env.WEBCLIENT_DIR ?? path.join(root, '..', 'webclient2018'),
     vendorDir: env.VENDOR_DIR ?? path.join(root, 'vendor'),
     rccUrl: env.RCC_URL ?? 'http://127.0.0.1:64989/',

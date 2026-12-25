@@ -5,6 +5,12 @@ export function appAddress(address) {
   return /^\/(home)?\/?$/i.test(address) ? '/app' : `/app?open=${encodeURIComponent(address)}`;
 }
 
+export function pageFrom(url) {
+  const wanted = url.searchParams.get('open') ?? '';
+  if (!/^\/(?![/\\])[^\s\\]*$/.test(wanted) || /^\/app(\/|\?|$)/i.test(wanted)) return '/home';
+  return wanted;
+}
+
 export function createAppSite({ enabled, ready, cookieOf }) {
   function wantsClassic(req, res, url) {
     if (url.searchParams.get('classic') === '1') {

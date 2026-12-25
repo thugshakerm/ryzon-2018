@@ -85,7 +85,7 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 ## The app
 
-`/app` runs the same engine as Roblox's 2018 app: Home, Games, Avatar, Friends, Chat, More and Events are the engine's own LuaApp screens, and leaving a game returns to it. The rest are site pages in a frame over the canvas, where the app used web views.
+`/app` runs the same engine as Roblox's 2018 app: Home, Games, Avatar, Friends, Chat, More and Events are the engine's own LuaApp screens, and leaving a game returns to it. It's off unless the site has `SITE_AS_APP=on`; otherwise leaving a game opens the game's page. The rest are site pages in a frame over the canvas, where the app used web views.
 
 - Game and app swap inside one engine, in Android's order (`nativeShutDownGraphics`, `nativeStopGame` or `nativeStopApp`, then the other start and `nativeStartUpGraphics`), so the page loads once. Leaving waits for the engine's `gameDidLeave`; stopping sooner crashes it. If a swap fails or takes over 25 seconds, the page reloads.
 - `web/app.js` answers what the app tells Android (open a page, launch a game, log out), and `web/hub.js` keeps the live connection for chat and notifications.

@@ -23,9 +23,10 @@ async function site(t, extra = {}, built = true) {
   fs.mkdirSync(path.join(dir, 'places'));
   fs.writeFileSync(path.join(dir, 'places', '7.rbxlx'), '<roblox></roblox>');
   fs.writeFileSync(path.join(client, 'web', 'play.html'), '<!DOCTYPE html>client');
+  for (const name of ['VoiceChat', 'SavedSettings', 'AppFlags', 'NativePage', 'Events']) fs.writeFileSync(path.join(client, 'web', `${name}.rsb`), 'x');
   if (built) for (const name of ['roblox.wasm', 'image.bin', 'content.json', 'layout.json']) fs.writeFileSync(path.join(client, 'out', name), '{}');
   const db = openDb(':memory:');
-  const server = createApp({ db, config: loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, WEBCLIENT_DIR: client, ...extra }) });
+  const server = createApp({ db, config: loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, WEBCLIENT_DIR: client, SITE_AS_APP: 'on', ...extra }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => {
     server.closeAllConnections();
@@ -73,7 +74,23 @@ test('the classic site stays one address away', { skip }, async (t) => {
 
 test('the site stays classic without a built client or with the app turned off', { skip }, async (t) => {
   assert.equal((await (await site(t, {}, false)).call('/home')).status, 200);
-  assert.equal((await (await site(t, { APP_SITE: 'off' })).call('/home')).status, 200);
+});
+
+test('the regular website is the default and nothing leads to the app', { skip }, async (t) => {
+  assert.equal(loadConfig({}).appSite, false);
+  assert.equal(loadConfig({ APP_SITE: 'on' }).appSite, false);
+  const { call } = await site(t, { SITE_AS_APP: undefined });
+  for (const agent of [DESKTOP, 'Mozilla/5.0 (iPhone) Mobile']) {
+    for (const page of ['/home', '/catalog', '/users/2/profile', '/games']) assert.equal((await call(page, { agent })).status, 200, page);
+    assert.equal((await call('/app', { agent })).to, '/home');
+  }
+  assert.equal((await call('/app?open=%2Fcatalog%3FCategory%3D1')).to, '/catalog?Category=1');
+  for (const bad of ['//evil.test', '/\\evil.test', 'https://evil.test', '/%09/evil.test', '/app?open=/app']) assert.equal((await call(`/app?open=${encodeURIComponent(bad.replace('%09', '\t'))}`)).to, '/home', bad);
+  assert.equal((await call('/webclient/web/config?app=1', { dest: 'empty' })).status, 404);
+  const game = JSON.parse((await call('/webclient/web/config?placeId=7', { dest: 'empty' })).body);
+  assert.equal(game.appSite, false);
+  assert.match(game.leaveUrl, /^\/games\/7\//);
+  assert.equal((await call('/play?placeId=7')).status, 200);
 });
 
 test('a page inside the app loses its header and cannot hold the app itself', { skip }, async (t) => {

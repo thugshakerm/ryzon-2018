@@ -25,7 +25,7 @@ test('serves the client with isolation headers and a signed-in config', async ()
   writeFileSync(path.join(dir, 'out', 'layout.json'), '{}');
   writeFileSync(path.join(dir, 'out', 'secret.txt'), 'no');
   writeFileSync(path.join(dir, 'out', 'content', 'fonts', 'a.ttf'), 'font');
-  const handle = createWebclient({ dir, relayUrl: 'ws://www.t/sock-relay', voiceUrl: 'ws://www.t/voice-relay', canUseVoice: (id) => id === 4, origins: { base: 'www.t', api: 'http://api.t', domain: 't' }, placeOf: (id) => (id === 5 ? { name: 'Town', creator: 'Bob', icon: '/i', leaveUrl: '/games/5/Town' } : null) });
+  const handle = createWebclient({ dir, appSite: true, relayUrl: 'ws://www.t/sock-relay', voiceUrl: 'ws://www.t/voice-relay', canUseVoice: (id) => id === 4, origins: { base: 'www.t', api: 'http://api.t', domain: 't' }, placeOf: (id) => (id === 5 ? { name: 'Town', creator: 'Bob', icon: '/i', leaveUrl: '/games/5/Town' } : null) });
   let user = null;
   const server = http.createServer(async (req, res) => {
     if (!(await handle(req, res, new URL(`http://x${req.url}`), user, () => 'tok'))) {
