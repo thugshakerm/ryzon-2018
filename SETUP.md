@@ -107,7 +107,7 @@ Players are found by the email they saved in Settings. Sign-up doesn't ask for o
 git pull && ./setup.sh
 ```
 
-This redoes only what changed. When the engine changed, that includes compiling it again, about 30 minutes; the site stays up meanwhile. If `git pull` complains about local changes, somebody edited the files on this machine. Set the edits aside first with `git stash`.
+This redoes only what changed. When the engine changed, that includes compiling it again, about 30 minutes; the site stays up meanwhile. If `git pull` complains about local changes, somebody edited the files on this machine. Set the edits aside first with `git stash push -- . ':!site2018/game'`, which leaves your places alone.
 
 ## Backups
 

@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OUTFIT_USER_BASE } from './avatar.js';
+import { placeFile } from './baseplate.js';
 import { MANNEQUIN_USER } from './mannequin.js';
 import { createModels } from './models.js';
 import { resizePng, shrinkPng } from './png.js';
@@ -271,7 +272,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
       try {
         return fs.readFileSync(path.join(placesDir, `${id}.png`));
       } catch {}
-      const file = ['rbxlx', 'rbxl'].map((ext) => path.join(placesDir, `${id}.${ext}`)).find((f) => fs.existsSync(f));
+      const file = placeFile(placesDir, id);
       if (!rcc || !file) return null;
       const { mtimeMs } = fs.statSync(file);
       const [w, h] = width > height * 1.2 ? PLACE_SIZES[1] : PLACE_SIZES[0];

@@ -1,3 +1,4 @@
+import { numbered } from './db.js';
 import { FILE_TYPES, itemType, wearable } from './roblox.js';
 
 const MODES = ['same', 'sale', 'off', 'limited', 'limitedu'];
@@ -76,8 +77,8 @@ export function createCopier({ db, now, roblox, assets, thumbnails, info, market
   const q = {
     all: db.prepare('SELECT * FROM copied_items ORDER BY created_at'),
     one: db.prepare(`SELECT ${COLUMNS} ${FROM} WHERE c.kind = ? AND c.id = ?`),
-    list: db.prepare(`SELECT ${COLUMNS} ${FROM} WHERE ${WHERE} ORDER BY c.created_at DESC, c.id DESC LIMIT ?4 OFFSET ?5`),
-    count: db.prepare(`SELECT COUNT(*) AS n ${FROM} WHERE ${WHERE}`),
+    list: numbered(db, `SELECT ${COLUMNS} ${FROM} WHERE ${WHERE} ORDER BY c.created_at DESC, c.id DESC LIMIT ?4 OFFSET ?5`),
+    count: numbered(db, `SELECT COUNT(*) AS n ${FROM} WHERE ${WHERE}`),
     save: db.prepare('INSERT OR REPLACE INTO copied_items (kind, id, name, type, description, creator, price, limited, parts, source, by_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     edit: db.prepare('UPDATE copied_items SET name = ?, description = ?, price = ? WHERE kind = ? AND id = ?'),
     mark: db.prepare('UPDATE copied_items SET limited = ?, price = ? WHERE kind = ? AND id = ?'),

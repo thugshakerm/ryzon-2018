@@ -3,7 +3,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import zlib from 'node:zlib';
 import { toEra } from '../src/assetcompat.js';
 import { baseplate, placeData } from '../src/baseplate.js';
 import { placeForEra } from '../src/game.js';
@@ -24,12 +23,18 @@ test('an untouched handmade place is served as the original, and a changed one i
   const changed = Buffer.concat([fs.readFileSync(shipped), Buffer.from('\n')]);
   fs.writeFileSync(path.join(dir, '4.rbxlx'), changed);
   assert.deepEqual(placeForEra(dir, 4), changed);
+  fs.copyFileSync(shipped, path.join(dir, '5.rbxlx'));
+  fs.writeFileSync(path.join(dir, '5.rbxl'), 'a real game');
+  fs.writeFileSync(path.join(dir, '4.rbxl'), 'an older file');
+  assert.equal(placeForEra(dir, 5).toString(), 'a real game');
+  assert.deepEqual(placeForEra(dir, 4), changed);
+  assert.equal(placeForEra(dir, 6), null);
   fs.rmSync(dir, { recursive: true });
 });
 
 test('a place that cannot be converted says why', () => {
   const head = Buffer.alloc(18);
-  const data = zlib.zstdCompressSync(Buffer.from('hello'));
+  const data = Buffer.from('KLUv/SAFKQAAaGVsbG8=', 'base64');
   const chunk = Buffer.alloc(16);
   chunk.write('META', 0);
   chunk.writeUInt32LE(data.length, 4);

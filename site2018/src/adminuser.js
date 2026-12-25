@@ -1,4 +1,5 @@
 import { bars, card, icon, pill } from './adminview.js';
+import { numbered } from './db.js';
 import { MEMBERSHIPS } from './economy.js';
 import { REASONS } from './reports.js';
 import { ageOn } from './settings.js';
@@ -28,12 +29,12 @@ export function createUserFile({ review, uploadOf, db, now, site, staff, games, 
     gained: db.prepare('SELECT created_at AS at, amount AS value FROM ledger WHERE user_id = ? AND amount > 0 AND created_at >= ?'),
     spent: db.prepare('SELECT created_at AS at, -amount AS value FROM ledger WHERE user_id = ? AND amount < 0 AND created_at >= ?'),
     partners: db.prepare('SELECT l.other_id AS id, u.username, COUNT(*) AS n, SUM(MAX(l.amount, 0)) AS gained, SUM(MIN(l.amount, 0)) AS spent FROM ledger l JOIN users u ON u.id = l.other_id WHERE l.user_id = ? GROUP BY l.other_id ORDER BY SUM(ABS(l.amount)) DESC LIMIT 10'),
-    trades: db.prepare('SELECT t.*, s.username AS sender, r.username AS recipient FROM trades t JOIN users s ON s.id = t.sender_id JOIN users r ON r.id = t.recipient_id WHERE t.sender_id = ?1 OR t.recipient_id = ?1 ORDER BY t.id DESC LIMIT ?2 OFFSET ?3'),
-    tradeCount: db.prepare('SELECT COUNT(*) AS n FROM trades WHERE sender_id = ?1 OR recipient_id = ?1'),
+    trades: numbered(db, 'SELECT t.*, s.username AS sender, r.username AS recipient FROM trades t JOIN users s ON s.id = t.sender_id JOIN users r ON r.id = t.recipient_id WHERE t.sender_id = ?1 OR t.recipient_id = ?1 ORDER BY t.id DESC LIMIT ?2 OFFSET ?3'),
+    tradeCount: numbered(db, 'SELECT COUNT(*) AS n FROM trades WHERE sender_id = ?1 OR recipient_id = ?1'),
     tradeItems: db.prepare('SELECT * FROM trade_items WHERE trade_id = ?'),
     sessions: db.prepare('SELECT expires_at AS expires FROM sessions WHERE user_id = ? AND expires_at > ? ORDER BY expires_at DESC'),
     settings: db.prepare('SELECT name, value FROM user_settings WHERE user_id = ? ORDER BY name'),
-    messages: db.prepare('SELECT COALESCE(SUM(sender_id = ?1), 0) AS sent, COALESCE(SUM(recipient_id = ?1), 0) AS received FROM messages WHERE sender_id = ?1 OR recipient_id = ?1'),
+    messages: numbered(db, 'SELECT COALESCE(SUM(sender_id = ?1), 0) AS sent, COALESCE(SUM(recipient_id = ?1), 0) AS received FROM messages WHERE sender_id = ?1 OR recipient_id = ?1'),
     blocked: db.prepare('SELECT u.id, u.username FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ?'),
     blockedBy: db.prepare('SELECT COUNT(*) AS n FROM user_blocks WHERE blocked_id = ?'),
     outfits: db.prepare('SELECT name FROM outfits WHERE user_id = ? ORDER BY id DESC'),

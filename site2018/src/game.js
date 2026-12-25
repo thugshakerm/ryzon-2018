@@ -3,7 +3,7 @@ import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
 import { toEra } from './assetcompat.js';
-import { placeData } from './baseplate.js';
+import { placeData, placeFile } from './baseplate.js';
 
 const OFFLINE = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
 const HELLO = Buffer.concat([Buffer.from([5]), OFFLINE, Buffer.from([5]), Buffer.alloc(400)]);
@@ -199,21 +199,21 @@ const converted = new Map();
 
 export function placeForEra(dir, placeId) {
   if (!Number.isSafeInteger(placeId) || placeId <= 0) return null;
-  for (const ext of ['rbxlx', 'rbxl']) {
-    const file = path.join(dir, `${placeId}.${ext}`);
-    try {
-      const { mtimeMs, size } = fs.statSync(file);
-      const tag = `${mtimeMs}-${size}`;
-      const known = converted.get(file);
-      if (known?.tag === tag) return known.data;
-      const data = toEra(placeData(file), (err) => console.error(`place ${placeId} could not be converted for the 2018 engine: ${err.message}`));
-      converted.delete(file);
-      converted.set(file, { tag, data });
-      if (converted.size > KEEP_PLACES) converted.delete(converted.keys().next().value);
-      return data;
-    } catch {}
+  const file = placeFile(dir, placeId);
+  if (!file) return null;
+  try {
+    const { mtimeMs, size } = fs.statSync(file);
+    const tag = `${mtimeMs}-${size}`;
+    const known = converted.get(file);
+    if (known?.tag === tag) return known.data;
+    const data = toEra(placeData(file), (err) => console.error(`place ${placeId} could not be converted for the 2018 engine: ${err.message}`));
+    converted.delete(file);
+    converted.set(file, { tag, data });
+    if (converted.size > KEEP_PLACES) converted.delete(converted.keys().next().value);
+    return data;
+  } catch {
+    return null;
   }
-  return null;
 }
 
 export function clientTicket(joinKeys, { userId, userName, characterAppearanceId = userId, jobId, now = new Date() }) {

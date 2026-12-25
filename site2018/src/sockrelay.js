@@ -8,7 +8,7 @@ import { frame, parseFrames } from './realtime.js';
 const WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 const MAX_FRAME = 1 << 20;
 const MAX_BUFFERED = 8 << 20;
-const MAX_PER_USER = 32;
+const MAX_PER_USER = 128;
 const CONNECT_TIMEOUT_MS = 10000;
 
 export function parseAllow(text) {

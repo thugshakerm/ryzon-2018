@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ORIGINAL = fileURLToPath(new URL('../vendor/places/baseplate.rbxlx', import.meta.url));
@@ -11,8 +12,15 @@ const LARGEST = 1941;
 
 export const baseplate = () => fs.readFileSync(ORIGINAL);
 
+const handmade = (data) => data.length <= LARGEST && HANDMADE.has(createHash('sha256').update(data).digest('hex'));
+
 export function placeData(file) {
   const data = fs.readFileSync(file);
-  if (data.length <= LARGEST && HANDMADE.has(createHash('sha256').update(data).digest('hex')) && fs.existsSync(ORIGINAL)) return baseplate();
-  return data;
+  return handmade(data) && fs.existsSync(ORIGINAL) ? baseplate() : data;
+}
+
+export function placeFile(dir, id) {
+  const [text, binary] = ['rbxlx', 'rbxl'].map((ext) => path.join(dir, `${id}.${ext}`)).map((f) => (fs.existsSync(f) ? f : null));
+  if (text && binary && fs.statSync(text).size <= LARGEST && handmade(fs.readFileSync(text))) return binary;
+  return text ?? binary;
 }

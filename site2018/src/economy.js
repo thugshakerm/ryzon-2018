@@ -1,3 +1,5 @@
+import { numbered } from './db.js';
+
 export const MEMBERSHIPS = [
   { name: 'None', label: '', stipend: 0 },
   { name: 'BuildersClub', label: 'Builders Club', stipend: 15 },
@@ -162,8 +164,8 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
   };
   for (const box of Object.values(boxes)) {
     const [where] = box;
-    box.list = db.prepare(`${TRADE} WHERE ${where} ORDER BY COALESCE(t.closed_at, t.created_at) DESC, t.id DESC LIMIT ?2 OFFSET ?3`);
-    box.count = db.prepare(`SELECT COUNT(*) AS n FROM trades t WHERE ${where}`);
+    box.list = numbered(db, `${TRADE} WHERE ${where} ORDER BY COALESCE(t.closed_at, t.created_at) DESC, t.id DESC LIMIT ?2 OFFSET ?3`);
+    box.count = numbered(db, `SELECT COUNT(*) AS n FROM trades t WHERE ${where}`);
   }
 
   function atomic(work) {

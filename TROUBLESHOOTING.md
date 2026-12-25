@@ -58,7 +58,8 @@ rm -rf site2018/data/thumbnails && sudo systemctl restart ryzon-site ryzon-pictu
 
 | What you see | Why, and what to do |
 | --- | --- |
-| `This game could not be started`, and the game server's log says `Malformed data (-6 != ...)` | Node is older than 22.15. Today's Studio packs places with Zstandard, which the 2018 engine can't read, and older Node can't unpack it, so the place went out unconverted. The game server and the web client are fine. Run `./setup.sh`, which installs a newer Node, then look at `node --version`. The website's log names the place and the reason |
+| `This game could not be started`, and the game server's log says `Malformed data (-6 != ...)` | The game server got a place packed the way today's Studio does it, which the 2018 engine can't read. The website unpacks those places, so its code is older than December 25, 2026, or it wasn't restarted after the update. The game server and the web client are fine. Run `git pull` (see below if it complains), then `sudo systemctl restart ryzon-site`. The check's `place files` line names any file that can't be read at all |
+| `git pull` says `Your local changes would be overwritten` | Files were edited on this machine. Run `git stash push -- . ':!site2018/game'`, then `git pull` again. That sets the edits aside but leaves your places alone. `git stash show -p` shows them |
 | "The web client has not been built on this server yet." | The engine build did not finish. Run `./setup.sh` |
 | "Browsers only run the game over https, or with this address marked as secure." | Use the `https` address. For local testing, do step 2 of [SETUP.md](SETUP.md); the address must match exactly, with `www` |
 | "Failed to connect to the Game. (ID = 17)" | The game did not start, or the place could not load. `journalctl -u ryzon-game -n 50` |
