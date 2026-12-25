@@ -2,6 +2,8 @@ import { createScreen } from './screen.js';
 import { createAudioBuffer } from '../host/audio-table.mjs';
 import { createAudioOut } from './audio-out.js';
 import { createField } from './field.js';
+import { createSavedSettings } from './saved.js';
+import { createVoice } from './voice.js';
 import { createLoading } from './loading.js';
 import { createTouch } from './touch.js';
 import { PRELOAD } from './preload.js';
@@ -74,6 +76,17 @@ async function loadEngine(url, size) {
   return module;
 }
 
+async function setFullscreen(on) {
+  if (on === Boolean(document.fullscreenElement)) return;
+  try {
+    if (!on) return void (await document.exitFullscreen());
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    await navigator.keyboard?.lock?.(['Escape']);
+  } catch (error) {
+    log('page', 2, `fullscreen: ${error?.message ?? error}`);
+  }
+}
+
 async function main() {
   if (!crossOriginIsolated) {
     loading.error(isSecureContext ? 'This page needs cross-origin isolation to run the game.' : 'Browsers only run the game over https, or with this address marked as secure. See SETUP.md.');
@@ -107,6 +120,7 @@ async function main() {
   config.dpiScale = dpr;
   config.touch = navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches;
   config.audioTable = createAudioBuffer();
+  config.pageId = Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('');
   config.size = new SharedArrayBuffer(12);
   const size = new Int32Array(config.size);
   size[0] = Math.round(innerWidth * dpr);
@@ -114,10 +128,14 @@ async function main() {
   const screen = createScreen(canvasEl);
 
   let handleField = () => {};
+  const saved = createSavedSettings(config.user.id);
+  config.savedSettings = saved.text;
+  let voice = null;
   let left = false;
   function leave(message) {
     if (left) return;
     left = true;
+    voice?.leave();
     if (message) {
       loading.error(message);
       return;
@@ -147,6 +165,11 @@ async function main() {
       loading.error('The game stopped because of an error.');
     } else if (m.op === 'field') handleField(m);
     else if (m.op === 'audio') audio.handle(m.cmd, m.data);
+    else if (m.op === 'fullscreen') setFullscreen(m.on);
+    else if (m.op === 'notification') {
+      saved.onNotification(m.data);
+      voice?.onNotification(m.data);
+    }
     else if (m.op === 'spawn') spawnThread(m.tid, m.stackTop);
     else if (m.op === 'exit') threads.delete(m.tid);
     else if (m.op === 'net') {
@@ -178,6 +201,11 @@ async function main() {
   engine.postMessage({ op: 'start', module, memory, config, layout, manifest, netPort }, [netPort]);
 
   const send = (m) => engine.postMessage({ op: 'input', ...m });
+  if (config.voice) voice = createVoice({ url: config.voice.url, userId: config.user.id, send, onSpeaker: audio.useSpeaker });
+  const resume = () => {
+    audio.resume();
+    voice?.resume();
+  };
   const pos = (e) => {
     const r = canvasEl.getBoundingClientRect();
     return { x: e.clientX - r.left, y: e.clientY - r.top };
@@ -185,7 +213,7 @@ async function main() {
   canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
   canvasEl.addEventListener('mousemove', (e) => send({ kind: 'move', ...pos(e), dx: e.movementX, dy: e.movementY }));
   canvasEl.addEventListener('mousedown', (e) => {
-    audio.resume();
+    resume();
     send({ kind: 'button', ...pos(e), down: true, button: e.button });
   });
   window.addEventListener('mouseup', (e) => send({ kind: 'button', ...pos(e), down: false, button: e.button }));
@@ -194,7 +222,7 @@ async function main() {
     send({ kind: 'wheel', ...pos(e), delta: -Math.sign(e.deltaY) });
   }, { passive: false });
   createTouch(canvasEl, (m) => {
-    if (m.kind === 'touch' && m.state === 2) audio.resume();
+    if (m.kind === 'touch' && m.state === 2) resume();
     send(m);
   });
   const held = new Map();
@@ -205,10 +233,15 @@ async function main() {
   handleField = createField(fieldEl, canvasEl, { send, onFocus: releaseHeld });
   const key = (down) => (e) => {
     if (e.target === fieldEl) return;
+    if (e.code === 'F11') {
+      e.preventDefault();
+      if (down && !e.repeat) setFullscreen(!document.fullscreenElement);
+      return;
+    }
     const code = KEYCODES[e.code];
     if (code === undefined) return;
     if (!(e.ctrlKey && (e.code === 'KeyR' || e.code === 'KeyW'))) e.preventDefault();
-    audio.resume();
+    resume();
     const m = { kind: 'key', down, code, scan: SCANCODES[e.code] ?? 0, repeat: e.repeat };
     if (down && e.code === 'Slash' && !e.repeat) releaseHeld();
     if (down) held.set(code, m);
@@ -221,7 +254,7 @@ async function main() {
   window.addEventListener('resize', () => {
     send({ kind: 'resize', width: Math.round(innerWidth * dpr), height: Math.round(innerHeight * dpr) });
   });
-  window.rbx18 = { logs, threads, frames: () => Atomics.load(size, 2) };
+  window.rbx18 = { logs, threads, frames: () => Atomics.load(size, 2), voice: () => voice?.state() ?? null };
 }
 
 main().catch((e) => {

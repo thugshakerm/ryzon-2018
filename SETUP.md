@@ -65,6 +65,10 @@ cd site2018 && npm run -s hosts
 ./setup.sh --owner YourName
 ```
 
+## Voice chat
+
+Players turn it on under **Settings › Privacy** on the site (13 or older). In a game they press the microphone on the top bar, in the menu or over their own head. The browser asks for the microphone the first time, and only on an `https` address, or on this computer after step 2. To turn it off for everyone, put `VOICE_CHAT=off` in `site2018/.env` and restart the site.
+
 ## The services
 
 | Service | What it runs |

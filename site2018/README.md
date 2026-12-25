@@ -128,6 +128,7 @@ The stock scale is only read when a limited is first added to the database. `nod
 
 | Setting | Default | Holds |
 |---|---|---|
+| `VOICE_CHAT` | `on` | `off` turns voice chat off for everyone |
 | `NEWS_FILE` | `data/news.json` | `[{"title", "url"}]` for Blog News on Home; `terms.txt` and `privacy.txt` beside it are the Terms of Use and Privacy Policy (`# ` starts a heading) |
 | `GAME_DIR` | `game` | `places/`, badge and pass pictures in `products/`, uploaded clothing and decals in `creations/`, `chatfilter.txt` |
 | `EMBLEM_DIR` | `data/emblems` | group emblems |
@@ -252,6 +253,7 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 - `/Game/PlaceLauncher.ashx?request=RequestGame&placeId=` (signed in) starts a `GameServer` job for the place the first time (`OpenJobEx` with the JSON job the 0.366 RCC expects, `src/game.js`) on a free port from `GAME_PORTS` (53640-53700) and answers status 0 until the RCC has it, then status 2 with the join script URL.
 - `/Game/Join.ashx?jobId=` is the join script, signed like Roblox's (`--rbxsig%<sig>%` over `\r\n` + the JSON, SHA-1 with the 1024-bit key). Its `ClientTicket` is signed with the same key, the way the RCC checks it.
 - `/asset/?id=` serves places from `game/places/<id>.rbxlx`; `api` `/v1.1/avatar-fetch/` is the character appearance.
+- Voice chat: `src/voice.js` passes sound between the players of one game server on `/voice-relay` (www). Players turn it on under Settings › Privacy; it is off by default and only for players of 13 or older. Players who blocked each other don't hear each other. Nothing is recorded.
 - The signing keys are made on first start in `data/keys` (`KEYS_DIR`). The web client gets the public keys with its config and puts them in the engine in place of Roblox's; `rcc2018/tools/patch.py` does the same in `RCCService.exe`.
 - The RCC only trusts roblox.com and robloxlabs.com hosts, so `patch.py` puts the site's domain in place of robloxlabs.com. The domain must be 14 characters or fewer (`ryzon18.test` locally).
 

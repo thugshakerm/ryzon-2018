@@ -47,8 +47,50 @@ static void kuser(Cpu *c, uint32_t a) {
 static uint32_t *fn_index;
 static uint32_t fn_first, fn_blocks;
 
+extern void F_2b64a0(Cpu *c), F_683260(Cpu *c), F_25d434(Cpu *c), F_54d6f6(Cpu *c);
+WASM_IMPORT(js_fullscreen) void js_fullscreen(uint32_t on);
+
+static void lua_home_page_enabled(Cpu *c) {
+    static uint32_t connected;
+    uint32_t service = c->r[0];
+    if (connected != service) {
+        connected = service;
+        F_2b64a0(c);
+        c->r[1] = c->r[0];
+        c->r[0] = service;
+        F_683260(c);
+    }
+    c->r[0] = LD8(service + 0x50u);
+}
+
+static void toggle_fullscreen(Cpu *c) {
+    F_25d434(c);
+    uint32_t on = !LD8(c->r[0] + 0xafu);
+    c->r[1] = on;
+    F_54d6f6(c);
+    js_fullscreen(on);
+}
+
+static const FnEntry replaced[] = { { 0x1682f78u, lua_home_page_enabled }, { 0x15d4144u, toggle_fullscreen } };
+
+static void replace_functions(void) {
+    for (uint32_t i = 0; i < sizeof replaced / sizeof *replaced; i++) {
+        uint32_t lo = 0, hi = rt_fn_count;
+        while (lo < hi) {
+            uint32_t mid = (lo + hi) / 2;
+            if (rt_fn_table[mid].addr < replaced[i].addr) lo = mid + 1;
+            else hi = mid;
+        }
+        if (lo == rt_fn_count || rt_fn_table[lo].addr != replaced[i].addr) rt_fatal("a replaced function is missing\n");
+        uintptr_t entry = (uintptr_t)&rt_fn_table[lo];
+        __asm__("" : "+r"(entry));
+        *(GuestFn volatile *)(entry + offsetof(FnEntry, fn)) = replaced[i].fn;
+    }
+}
+
 void rt_index_functions(void) {
     if (!rt_fn_count) return;
+    replace_functions();
     fn_first = rt_fn_table[0].addr >> FN_BLOCK;
     uint32_t last = rt_fn_table[rt_fn_count - 1].addr >> FN_BLOCK;
     uint32_t blocks = last - fn_first + 1;

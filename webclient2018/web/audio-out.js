@@ -1,11 +1,25 @@
+export async function useSpeaker(ctx, id) {
+  if (!ctx?.setSinkId || (ctx.sinkId ?? '') === id) return;
+  await ctx.setSinkId(id);
+}
+
 export function createAudioOut() {
   let ctx = null;
+  let speaker = '';
   let master = 0;
   const buffers = new Map();
   const channels = new Map();
   const groups = new Map();
 
-  const context = () => (ctx ??= new AudioContext());
+  const setSpeaker = () => useSpeaker(ctx, speaker).catch((error) => console.warn(`output device: ${error.message}`));
+
+  function context() {
+    if (!ctx) {
+      ctx = new AudioContext();
+      setSpeaker();
+    }
+    return ctx;
+  }
 
   function groupNode(id) {
     if (!id) return context().destination;
@@ -198,6 +212,10 @@ export function createAudioOut() {
   return {
     handle(cmd, data) {
       handlers[cmd]?.(data);
+    },
+    useSpeaker(id) {
+      speaker = id;
+      setSpeaker();
     },
     resume() {
       if (ctx?.state === 'suspended') ctx.resume();

@@ -1,6 +1,7 @@
 import { createBoot } from '../host/boot.mjs';
 import { mountContent } from '../host/env.mjs';
 import { replacePublicKeys, trustDomain } from '../host/keys.mjs';
+import { fillScript, installScript } from '../host/scripts.mjs';
 import { fetchSync, startRuntime } from './runtime.js';
 import { createSurface } from './surface.js';
 
@@ -17,6 +18,7 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   const { x, host: runtimeHost } = await startRuntime({ module, memory, config, tid: 1, netPort, surface });
   const host = runtimeHost;
   javaHost = runtimeHost.java;
+  listenForText(config.pageId);
   const image = fetchSync(`out/image.bin?v=${config.versions?.['image.bin'] ?? ''}`);
   if (!image) throw new Error('image.bin is missing');
   replacePublicKeys(image, config.publicKeys);
@@ -25,6 +27,10 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   if (memory.buffer.byteLength < need) memory.grow(Math.ceil((need - memory.buffer.byteLength) / 65536));
   new Uint8Array(memory.buffer, BASE, image.length).set(image);
   const count = x.rt_start();
+  const slot = { x, memory, base: BASE, size: image.length };
+  const settings = fetchSync(`web/SavedSettings.rsb?v=${config.scripts.settings}`);
+  installScript({ ...slot, code: fillScript(settings, SETTINGS_ROOM, config.savedSettings ?? '{}'), takes: 'CoreScripts/Topbar', spare: 'ServerCoreScripts/ServerSocialScript' });
+  if (config.voice) installScript({ ...slot, code: fetchSync(`web/VoiceChat.rsb?v=${config.scripts.voice}`), takes: 'CoreScripts/VehicleHud', spare: 'CoreScripts/HealthScript' });
   postMessage({ op: 'net', seqAddr: x.rt_net_seq(), ringSize: x.rt_net_ring_size() });
   mountContent(x, memory, manifest);
   for (let i = 0; i < count; i++) x.rt_run_init(i);
@@ -46,12 +52,12 @@ async function start({ module, memory, config, layout, manifest, netPort }) {
   }, 250);
 }
 
+const SETTINGS_ROOM = 1024;
 const NUDGE_MS = 60000;
 let realInput = false;
 
 const BUTTONS = { 0: 0, 1: 3, 2: 1 };
 let javaHost = null;
-const keyboard = new BroadcastChannel('rbx18-kbd');
 let focus = null;
 
 function boxInfo() {
@@ -64,13 +70,14 @@ function boxInfo() {
   }
 }
 
-keyboard.onmessage = (ev) => {
+const onKeyboard = (ev) => {
   const m = ev.data;
   if (!boot) return;
   if (m.op === 'show') {
     const ptr = BigInt.asUintN(64, BigInt(m.ptr));
     focus = [ptr & 0xffffffffn, ptr >> 32n];
     postMessage({ op: 'field', show: true, text: m.text ?? '', multiline: m.multiline, box: boxInfo() });
+    syncText(m.text ?? '', [...(m.text ?? '')].length);
   } else if (m.op === 'move' && focus) postMessage({ op: 'field', box: boxInfo() });
   else if (m.op === 'hide' && focus) {
     focus = null;
@@ -78,8 +85,17 @@ keyboard.onmessage = (ev) => {
   }
 };
 
+function listenForText(pageId) {
+  new BroadcastChannel(`rbx18-kbd-${pageId}`).onmessage = onKeyboard;
+}
+
+function syncText(text, cursor) {
+  boot.call(GL + 'syncTextboxTextAndCursorPosition', [javaHost.jstring(text), cursor]);
+}
+
 function typeText(m) {
   if (!focus) return;
+  syncText(m.text, m.cursor);
   boot.call(GL + 'nativePassText', [...focus, javaHost.jstring(m.text), m.enter ? 1 : 0, m.cursor]);
   if (m.enter) focus = null;
 }
@@ -101,6 +117,7 @@ function input(m) {
   else if (m.kind === 'pan') boot.call(I + 'nativePassPanGesture', [m.state, f(m.x), f(m.y), f(m.dx), f(m.dy), f(0)]);
   else if (m.kind === 'pinch') boot.call(I + 'nativePassPinchGesture', [m.state, f(m.scale), f(0), f(m.x1), f(m.y1), f(m.x2), f(m.y2)]);
   else if (m.kind === 'text') typeText(m);
+  else if (m.kind === 'event') boot.call(GL + 'nativeBroadcastEventWithNamespace', [m.namespace, m.detail, m.type].map((v) => javaHost.jstring(v)));
   else if (m.kind === 'release') releaseText();
   else if (m.kind === 'key') boot.call(GL + 'nativePassKeyEvent', [m.down ? 1 : 0, m.scan, m.code, m.repeat ? 1 : 0]);
   else if (m.kind === 'resize') {
@@ -115,7 +132,7 @@ onmessage = (ev) => {
   if (m.op === 'start') {
     start(m).catch((e) => postMessage({ op: 'fatal', text: String(e?.stack ?? e) }));
   } else if (m.op === 'input') {
-    if (m.kind !== 'resize') realInput = true;
+    if (m.kind !== 'resize' && m.kind !== 'event') realInput = true;
     try {
       input(m);
     } catch (e) {

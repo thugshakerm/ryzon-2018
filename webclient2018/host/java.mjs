@@ -36,7 +36,7 @@ export function createJava(getExports, config, log) {
     if (!h || x.rt_jni_kind(h) !== 5) return '';
     return decoder.decode(new Uint8Array(x.memory.buffer, x.rt_jni_data(h), x.rt_jni_length(h)).slice());
   };
-  const keyboard = typeof BroadcastChannel === 'function' ? new BroadcastChannel('rbx18-kbd') : null;
+  const keyboard = typeof BroadcastChannel === 'function' ? new BroadcastChannel(`rbx18-kbd-${config.pageId ?? ''}`) : null;
 
   const fields = new Map();
   const newObject = (cls, values) => {
@@ -65,6 +65,7 @@ export function createJava(getExports, config, log) {
       gameDidLeave: () => config.onExit?.(),
       onLeaveGameFinished: () => 0,
       gameLoadedCallback: () => config.onGameLoaded?.(),
+      onDataModelNotificationCallback: (_, data) => config.onNotification?.(readString(data) ?? ''),
     },
     'com/roblox/client/jni/NativeUserJavaInterface': {
       getUserId: () => BigInt(user.id ?? 0),

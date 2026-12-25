@@ -87,6 +87,16 @@ The engine brings its own OpenSSL, curl and RakNet, so it only needs raw sockets
 
 `python3 test/insntest.py ['<mnemonic regex>'] [encodings per shape] [cases]` finds every distinct instruction shape in the engine, translates each one alone and compares registers, flags, vector registers and memory with the Unicorn emulator. The remaining differences are data decoded as code (`vmul.p8`, `vld4` with wrapped registers, unpredictable `ldrd`) and `adr`, whose result depends on where the test puts it.
 
+## Voice chat
+
+The 2018 engine has no voice chat, so Roblox's own from December 2021 is ported to it. `voice/VoiceChat.lua` is the interface, run by the engine as a core script like Roblox's: the bubbles over players, Mute All and the mute buttons in the player list, the mic button in the menu's bottom bar, and Input Device and Output Device in the Settings tab. `voice/fetch.mjs` gets its pictures from that release. The mic on the top bar is not from 2021, when Roblox had none there: it is a 2018 top bar button with Roblox's 2021 mic pictures.
+
+`web/voice.js` does the sound: it records with the browser, sends Opus to the site's `/voice-relay`, and plays the others by distance (full volume up to 7 studs, silent from 80). Players always join muted. The script and the page talk through the engine's notification calls.
+
+`settings/SavedSettings.lua` is a second core script, which keeps the in-game settings in the browser for each player.
+
+`web/VoiceChat.rsb` and `web/SavedSettings.rsb` are the two scripts compiled by the 2018 RCC. The engine only runs those, so a change to a `.lua` file does nothing until it is compiled again. `host/scripts.mjs` puts them in place of two of the engine's core scripts, which they start themselves.
+
 ## Status
 
 Working against the 2018 RCC, checked in a browser:
@@ -97,9 +107,11 @@ Working against the 2018 RCC, checked in a browser:
 - R6 and R15 bodies, bundles, animation packs, accessories, tools, meshes, decals and terrain
 - sounds, badge awards, and the purchase prompt for game passes and catalog items
 
+- voice chat, the fullscreen setting and F11, and in-game settings that are kept for the next game
+
 Limits:
 
 - Sound effects such as reverb and echo, and `PlaybackLoudness`, have no effect.
 - Most old user-uploaded audio can't be downloaded from Roblox any more, so it stays silent.
 - The core interface scripts are compiled into the engine, so replacing the CoreScripts files has no effect. The engine shows its desktop interface when there is a keyboard and mouse.
-- No voice chat: the 2018 engine doesn't have any.
+- Voice chat needs a browser with WebCodecs and AudioWorklet and an https address, or it won't give the page a microphone. Only Chromium has been tested.

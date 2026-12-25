@@ -8,6 +8,7 @@ const TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.wasm': 'application/wasm',
+  '.rsb': 'application/octet-stream',
 };
 
 const ISOLATION = {
@@ -34,7 +35,7 @@ export function missingClientFiles(dir) {
   return [...OUT_FILES, 'content'].filter((name) => !existsSync(path.join(dir, 'out', name)));
 }
 
-export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null }) {
+export function createWebclient({ dir, relayUrl, origins, publicKeys = [], placeOf = () => null, voiceUrl = '', canUseVoice = () => false }) {
   const info = async (file) => {
     try {
       const s = await stat(file);
@@ -87,6 +88,8 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
     return true;
   }
 
+  const tag = async (name) => tagOf(await stat(path.join(dir, 'web', name)));
+
   async function versions() {
     const out = {};
     for (const name of OUT_FILES) out[name] = tagOf(await stat(path.join(dir, 'out', name)));
@@ -125,6 +128,8 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
         cookieDomain: origins.domain,
         cookies: `.ROBLOSECURITY=${mintToken(user.id)}`,
         relayUrl,
+        voice: voiceUrl && canUseVoice(user.id) ? { url: voiceUrl } : null,
+        scripts: { voice: await tag('VoiceChat.rsb'), settings: await tag('SavedSettings.rsb') },
         publicKeys,
         versions: await versions(),
         engineSize: (await stat(path.join(dir, 'out', 'roblox.wasm'))).size,
@@ -132,7 +137,7 @@ export function createWebclient({ dir, relayUrl, origins, publicKeys = [], place
     }
     if (rest.startsWith('web/')) {
       const file = under(path.join(dir, 'web'), rest.slice(4));
-      return file && /\.(html|js)$/.test(file) ? send(req, res, file) : false;
+      return file && /\.(html|js|rsb)$/.test(file) ? send(req, res, file) : false;
     }
     if (rest.startsWith('host/')) {
       const file = under(path.join(dir, 'host'), rest.slice(5));

@@ -152,6 +152,9 @@ else
   echo "already set up for $domain"
 fi
 
+step 'Voice chat pictures'
+node "$client/voice/fetch.mjs"
+
 step 'Packing the client for faster downloads'
 node "$client/tools/compress.mjs"
 

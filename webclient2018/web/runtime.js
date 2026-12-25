@@ -25,6 +25,8 @@ export function loadFile(path) {
 export async function startRuntime({ module, memory, config, tid, netPort, surface }) {
   contentVersion = config.versions?.['content.json'] ?? '';
   const lines = { 1: '', 2: '' };
+  config.onNotification = (data) => postMessage({ op: 'notification', data });
+  config.onFullscreen = (on) => postMessage({ op: 'fullscreen', on });
   config.onExit = (message) => postMessage({ op: 'leave', message: message ?? '' });
   const host = createEnv({
     memory,

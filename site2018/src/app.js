@@ -23,6 +23,7 @@ import { loadRelayTls } from './relaytls.js';
 import { createProducts } from './products.js';
 import { MANNEQUIN_LOOK, MANNEQUIN_USER, createMannequin } from './mannequin.js';
 import { createThumbnailRoutes, createThumbnails } from './thumbnails.js';
+import { createVoice } from './voice.js';
 import { createWebclient } from './webclient.js';
 import { createAssetCache } from './assets.js';
 import { OUTFIT_USER_BASE, createAvatarRoutes, createAvatars, createCatalogInfo } from './avatar.js';
@@ -56,7 +57,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
 const GROUP_HOSTS = new Set(['groups', 'economy', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -162,6 +163,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     dir: config.webclientDir,
     publicKeys: joinKeys.publicKeys,
     relayUrl: `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/sock-relay`,
+    voiceUrl: config.voiceChat ? `${config.scheme === 'https' ? 'wss' : 'ws'}://${site.host('www')}/voice-relay` : '',
+    canUseVoice: (userId) => pages.settings.canUseVoice(userId, now()),
     origins: { base: site.host('www'), api: site.origin('api'), domain: config.domain },
     placeOf(id) {
       const g = games.game(id);
@@ -206,6 +209,12 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     ports: config.gamePorts,
     ready: answers,
     log: (m) => console.log(m),
+  });
+  const voice = createVoice({
+    now,
+    jobOf: (userId) => games.presence(userId).jobId,
+    blocked: (a, b) => pages.blockedEither(a, b),
+    allowed: (userId) => !staff.moderation(userId) && pages.settings.canUseVoice(userId, now()),
   });
   const siteHost = (h) => h === config.domain || h.endsWith(`.${config.domain}`);
   const robloxHost = (h) => h === 'roblox.com' || h.endsWith('.roblox.com');
@@ -758,6 +767,14 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       }
       const current = session(req);
       return sockRelay.upgrade(req, socket, current.user, url, current.token);
+    }
+    if (config.voiceChat && site.subdomainOf(req.headers.host) === 'www' && url.pathname === '/voice-relay' && String(req.headers.upgrade ?? '').toLowerCase() === 'websocket') {
+      if (!origin || !site.isSiteOrigin(origin)) {
+        socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+        return;
+      }
+      voice.upgrade(req, socket, session(req).user);
+      return;
     }
     const valid =
       site.subdomainOf(req.headers.host) === 'realtime' &&

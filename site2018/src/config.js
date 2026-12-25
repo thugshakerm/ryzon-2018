@@ -50,6 +50,7 @@ export function loadConfig(env = process.env) {
       password: env.MAIL_PASSWORD ?? '',
       from: env.MAIL_FROM || env.MAIL_USER || null,
     },
+    voiceChat: String(env.VOICE_CHAT ?? 'on').toLowerCase() !== 'off',
     secret: env.SITE_SECRET ?? randomBytes(32).toString('hex'),
     securityKeys: list(env.SECURITY_KEYS ?? '2e427f51c4dab762fe9e3471c6cfa1650841723b'),
     md5Hashes: list(env.MD5_HASHES ?? '237bf2e7ef609985ef26fc502504ef41'),

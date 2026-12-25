@@ -21,10 +21,11 @@ test('serves the client with isolation headers and a signed-in config', async ()
   mkdirSync(path.join(dir, 'web'));
   mkdirSync(path.join(dir, 'out', 'content', 'fonts'), { recursive: true });
   writeFileSync(path.join(dir, 'web', 'play.html'), '<!DOCTYPE html>');
+  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
   writeFileSync(path.join(dir, 'out', 'layout.json'), '{}');
   writeFileSync(path.join(dir, 'out', 'secret.txt'), 'no');
   writeFileSync(path.join(dir, 'out', 'content', 'fonts', 'a.ttf'), 'font');
-  const handle = createWebclient({ dir, relayUrl: 'ws://www.t/sock-relay', origins: { base: 'www.t', api: 'http://api.t', domain: 't' }, placeOf: (id) => (id === 5 ? { name: 'Town', creator: 'Bob', icon: '/i', leaveUrl: '/games/5/Town' } : null) });
+  const handle = createWebclient({ dir, relayUrl: 'ws://www.t/sock-relay', voiceUrl: 'ws://www.t/voice-relay', canUseVoice: (id) => id === 4, origins: { base: 'www.t', api: 'http://api.t', domain: 't' }, placeOf: (id) => (id === 5 ? { name: 'Town', creator: 'Bob', icon: '/i', leaveUrl: '/games/5/Town' } : null) });
   let user = null;
   const server = http.createServer(async (req, res) => {
     if (!(await handle(req, res, new URL(`http://x${req.url}`), user, () => 'tok'))) {
@@ -58,6 +59,10 @@ test('serves the client with isolation headers and a signed-in config', async ()
     assert.deepEqual(cfg.user, { id: 3, name: 'Builder' });
     assert.equal(cfg.cookies, '.ROBLOSECURITY=tok');
     assert.equal(cfg.relayUrl, 'ws://www.t/sock-relay');
+    assert.equal(cfg.voice, null);
+    assert.equal((await get('/webclient/web/VoiceChat.rsb')).body, 'script');
+    user = { id: 4, username: 'Talker' };
+    assert.deepEqual(JSON.parse((await get('/webclient/web/config?placeId=5')).body).voice, { url: 'ws://www.t/voice-relay' });
   } finally {
     server.close();
   }
@@ -67,6 +72,8 @@ test('lets browsers keep versioned files and sends the smaller copy', async () =
   const dir = mkdtempSync(path.join(tmpdir(), 'wc-'));
   mkdirSync(path.join(dir, 'out', 'content'), { recursive: true });
   mkdirSync(path.join(dir, 'out', 'packed'), { recursive: true });
+  mkdirSync(path.join(dir, 'web'));
+  for (const name of ['VoiceChat.rsb', 'SavedSettings.rsb']) writeFileSync(path.join(dir, 'web', name), 'script');
   for (const name of ['roblox.wasm', 'image.bin', 'content.json', 'layout.json']) writeFileSync(path.join(dir, 'out', name), name.repeat(50));
   writeFileSync(path.join(dir, 'out', 'content', 'a.csv'), 'text');
   writeFileSync(path.join(dir, 'out', 'packed', 'roblox.wasm.br'), brotliCompressSync('roblox.wasm'.repeat(50)));

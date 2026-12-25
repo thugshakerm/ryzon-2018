@@ -5,6 +5,7 @@ const ATTEMPTS = 10;
 const WINDOW = 15 * 60 * 1000;
 const PRIVACY = ['All', 'Followers', 'Following', 'Friends', 'NoOne'];
 const VISIBILITY = ['AllUsers', 'FriendsFollowingAndFollowers', 'FriendsAndFollowing', 'Friends', 'NoOne'];
+const VOICE_AGE = 13;
 const EMAIL = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const LINKS = { facebookurl: ['FacebookUrl', 'facebook.com'], twitterurl: ['TwitterUrl', 'twitter.com'], googleplusurl: ['GooglePlusUrl', 'plus.google.com'], youtubeurl: ['YouTubeUrl', 'youtube.com'], twitchurl: ['TwitchUrl', 'twitch.tv'] };
 const CHOICES = {
@@ -14,6 +15,7 @@ const CHOICES = {
   'private-server-invite-privacy': ['PrivateServerInvitePrivacy', [...PRIVACY, ...VISIBILITY], 'Friends'],
   'follow-me-privacy': ['FollowMePrivacy', PRIVACY, 'Friends'],
   'trade-privacy': ['TradePrivacy', PRIVACY, 'All'],
+  'voice-chat': ['VoiceChatEnabled', ['false', 'true'], 'false'],
   'trade-value': ['TradeValue', ['0', '1', '2', '3'], '0'],
 };
 
@@ -30,6 +32,7 @@ export function createSettings({ db, social, blocked, changed = () => {} }) {
   const find = db.prepare('SELECT value FROM user_settings WHERE user_id = ? AND name = ?');
   const save = db.prepare('INSERT INTO user_settings (user_id, name, value) VALUES (?, ?, ?) ON CONFLICT (user_id, name) DO UPDATE SET value = excluded.value');
   const get = (userId, name, fallback = '') => find.get(userId, name)?.value ?? fallback;
+  const born = db.prepare('SELECT birthday FROM users WHERE id = ?');
   const permits = (level, ownerId, otherId) => {
     if (level === 'All') return true;
     if (level === 'NoOne') return false;
@@ -47,11 +50,12 @@ export function createSettings({ db, social, blocked, changed = () => {} }) {
     choice: (userId, name) => get(userId, name, CHOICES[name][2]),
     canMessage: (from, to) => !blocked(from, to) && permits(get(to, 'private-message-privacy', 'All'), to, from),
     canTrade: (from, to) => !blocked(from, to) && permits(get(to, 'trade-privacy', 'All'), to, from),
+    canUseVoice: (userId, ms) => get(userId, 'voice-chat', 'false') === 'true' && ageOn(born.get(userId)?.birthday ?? '2100-01-01', ms) >= VOICE_AGE,
     canFollowIntoGame: (from, to) => !blocked(from, to) && permits(get(to, 'follow-me-privacy', 'Friends'), to, from),
   };
 }
 
-export function createSettingsPages({ db, now, settings, templates, site, page, json, html, csrfOk, form, token }) {
+export function createSettingsPages({ db, now, settings, templates, site, page, json, html, csrfOk, form, token, version }) {
   const q = {
     user: db.prepare('SELECT id, username, password_hash AS hash, birthday, gender, about, robux FROM users WHERE id = ?'),
     about: db.prepare('UPDATE users SET about = ? WHERE id = ?'),
@@ -109,6 +113,7 @@ export function createSettingsPages({ db, now, settings, templates, site, page, 
     if (CHOICES[name]) {
       const value = f.get(CHOICES[name][0].toLowerCase());
       if (!CHOICES[name][1].includes(value)) return 'The setting is not valid.';
+      if (name === 'voice-chat' && value === 'true' && ageOn(me.birthday, now()) < VOICE_AGE) return `You must be ${VOICE_AGE} or older to use voice chat.`;
       settings.set(user.id, name, value);
       return null;
     }
@@ -165,7 +170,7 @@ export function createSettingsPages({ db, now, settings, templates, site, page, 
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (lower === '/my/account') {
         const t = templates.pages.settings;
-        html(res, 200, page(req, user, { ...t, path: '/my/account' }, render(t.content, {})));
+        html(res, 200, page(req, user, { ...t, pageScripts: `${t.pageScripts}<script src=/pages/voicesetting.js?v=${version}></script>`, path: '/my/account' }, render(t.content, {})));
         return true;
       }
       if (lower === '/my/settings/json') {

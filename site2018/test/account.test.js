@@ -35,6 +35,24 @@ test('ages count birthdays', () => {
   assert.equal(ageOn('2005-12-21', NOW), 12);
 });
 
+test('voice chat is off until a player of 13 or older turns it on', async () => {
+  const { db, settings, common, run } = setup();
+  const call = run(createSettingsPages({ ...common, settings, templates: {}, site: { origin: (s) => s }, token: () => 't' }), 7);
+  const set = async (value) => (await call('POST', '/account/settings/voice-chat', { voicechatenabled: value })).status;
+  const born = db.prepare('UPDATE users SET birthday = ? WHERE id = 7');
+  born.run('2005-12-20');
+  assert.deepEqual((await call('GET', '/account/settings/voice-chat')).body, { VoiceChatEnabled: 'false' });
+  assert.equal(settings.canUseVoice(7, NOW), false);
+  assert.equal(await set('yes'), 400);
+  assert.equal(await set('true'), 200);
+  assert.equal(settings.canUseVoice(7, NOW), true);
+  born.run('2005-12-21');
+  assert.equal(settings.canUseVoice(7, NOW), false);
+  assert.equal(await set('true'), 400);
+  assert.equal(await set('false'), 200);
+  assert.equal(settings.canUseVoice(99, NOW), false);
+});
+
 test('settings are validated and children cannot become older', async () => {
   const { db, settings, common, run } = setup();
   const call = run(createSettingsPages({ ...common, settings, templates: {}, site: { origin: (s) => s }, token: () => 't' }), 7);

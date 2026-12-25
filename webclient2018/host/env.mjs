@@ -31,6 +31,7 @@ export function createEnv({ memory, config, write, spawn, log, loadFile, surface
     js_write(fd, ptr, len) {
       write(fd, decoder.decode(new Uint8Array(memory.buffer, ptr, len).slice()));
     },
+    js_fullscreen: (on) => config.onFullscreen?.(Boolean(on)),
     js_abort() { throw new GuestAbort('guest aborted'); },
     js_now_ms: () => performance.timeOrigin + performance.now() - CLOCK_BASE,
     js_wall_ms: () => Date.now(),
