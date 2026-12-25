@@ -20,6 +20,7 @@ const ASSET_SIZES = [[30, 30], [42, 42], [50, 50], [75, 75], [110, 110], [150, 1
 
 const ITEM_SIZES = [30, 42, 50, 75, 110, 150, 250, 420];
 const LARGEST = 420;
+const FITTED = 300;
 const MANNEQUIN = 1785197;
 const RETRY = 5 * 60 * 1000;
 const NEWER = 2800000000;
@@ -295,6 +296,19 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
 }
 
 const AVATAR_ROUTE = /^\/(?:(avatar|headshot|bust)-thumbnail\/(json|image)|thumbs\/(avatar)\.ashx|thumbnail\/(avatar-headshots?|user-avatar))$/;
+const fittedPictures = new Map();
+
+function fitted(id, picture, width) {
+  const size = nearest(ITEM_SIZES, width);
+  const key = `${id}-${size}`;
+  const known = fittedPictures.get(key);
+  if (known?.from === picture.length) return known.image;
+  const image = resizePng(picture, size);
+  if (fittedPictures.size >= FITTED) fittedPictures.delete(fittedPictures.keys().next().value);
+  fittedPictures.set(key, { from: picture.length, image });
+  return image;
+}
+
 const ASSET_ROUTE = /^\/(?:asset-thumbnail\/(json|image)|thumbs\/(asset|gameicon)\.ashx)$/;
 
 export function createThumbnailRoutes({ uploaded = () => false, animationOf = async () => null, itemOf = () => null, patience = 1500, held = () => false, picture = () => null, productPlace = () => 0, thumbnails, origin, placeholder, json, isPlace, userExists }) {
@@ -402,7 +416,7 @@ export function createThumbnailRoutes({ uploaded = () => false, animationOf = as
     }
     if (Number.isSafeInteger(id) && held(req, res, id, width, height)) return true;
     const own = Number.isSafeInteger(id) ? picture(id) : null;
-    if (own) send(res, own, 60);
+    if (own) send(res, fitted(id, own, width), 60);
     else if (!Number.isSafeInteger(id) || id <= 0) send(res, null);
     else if (productPlace(id)) send(res, await thumbnails.place(productPlace(id), width, width));
     else if (id > PACKAGE_BASE) send(res, await thumbnails.asset(id - PACKAGE_BASE, width, true));

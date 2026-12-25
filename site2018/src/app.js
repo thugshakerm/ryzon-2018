@@ -481,7 +481,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       pageName: page.pageName,
       canonical: page.canonical,
       baseCss: page.pageCss.includes('/MainCSS___') ? '<style>.container-main{padding-top:52px}</style>' : templates.baseCss,
-      pageCss: `${page.pageCss}<link rel=stylesheet href=/pages/chat.css?v=${PAGE_VERSION}>${backdrop}<link rel=stylesheet href=/pages/nav.css?v=${PAGE_VERSION}><link rel=stylesheet href=/pages/phone.css?v=${PAGE_VERSION}>`,
+      pageCss: `<link rel=stylesheet href=${site.cdnOrigin('static')}/css/page___f69ba0989de6faf343f34dfd733e32f8_m.css/fetch>${page.pageCss}<link rel=stylesheet href=/pages/chat.css?v=${PAGE_VERSION}>${backdrop}<link rel=stylesheet href=/pages/nav.css?v=${PAGE_VERSION}><link rel=stylesheet href=/pages/phone.css?v=${PAGE_VERSION}>`,
       pageEndpoints: page.pageEndpoints,
       pageTemplates: page.pageTemplates,
       pageScripts: `${page.pageScripts}<script src=/pages/play.js?v=${PAGE_VERSION}></script><script src=/pages/live.js?v=${PAGE_VERSION}></script>`,
