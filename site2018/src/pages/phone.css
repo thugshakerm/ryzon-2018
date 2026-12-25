@@ -35,4 +35,14 @@
   .right-wrapper, .right-wrapper-placeholder { width: auto; height: auto; min-height: 39px; }
   .avatar-editor-header .catalog-header { float: none; display: block; margin: 0 0 12px; }
   .group-details { box-sizing: border-box; width: 100%; max-width: 100%; }
+  .group-cards.hlist { float: none; width: 100%; padding: 0 12px; }
+  .group-cards.hlist .group-title { float: none; margin: 12px 0 6px; font-size: 18px; }
+  .group-cards.hlist .list-item { float: none; width: 100%; height: auto; margin: 0 0 12px; padding: 0; }
+  .group-cards.hlist .primary-group { padding-bottom: 12px; }
+  .group-cards.hlist .group-card { position: relative; width: 100%; height: 90px; overflow: hidden; border-radius: 4px; background-color: #fff; }
+  .group-cards.hlist .list-item .group-card span[thumbnail-type], .group-cards.hlist .group-card span[thumbnail-type] img { position: absolute; top: 0; left: 0; display: block; width: 90px; height: 90px; }
+  .group-cards.hlist .group-card-container { padding: 9px 12px 0 99px; }
+  .group-cards.hlist .list-item .group-card .group-card-name { width: 100%; margin: 0; padding: 2px 0; font-size: 14px; }
+  .group-cards.hlist .group-card-text .text-label { display: block; }
+  .group-cards.hlist .group-card-members { display: flex; align-items: center; }
 }

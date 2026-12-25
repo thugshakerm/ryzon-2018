@@ -61,7 +61,7 @@ const VIEW_TEMPLATES = {
 };
 const PHONE = /\b(Mobile|iPhone)\b/i;
 const GROUP_HOSTS = new Set(['groups', 'economy', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'framed.css', 'framed.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'framed.css', 'framed.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'stick.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js', 'voicesetting.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -338,7 +338,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       'X-Frame-Options': 'SAMEORIGIN',
       'Content-Security-Policy': policy,
     });
-    res.end(res.framed ? body.replace(FRAME_BUSTER, '').replace(/<body/i, `<link rel=stylesheet href=/pages/framed.css?v=${PAGE_VERSION}><script defer src=/pages/framed.js?v=${PAGE_VERSION}></script><body`) : body);
+    res.end(res.framed ? forDevice(body, res.phone, true).replace(FRAME_BUSTER, '').replace(/<body/i, `<link rel=stylesheet href=/pages/framed.css?v=${PAGE_VERSION}><script defer src=/pages/framed.js?v=${PAGE_VERSION}></script><body`) : res.phone ? forDevice(body, true, false) : body);
   }
 
   function outOfFrame(res, address) {
@@ -636,7 +636,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       if (!user) return notFound(res);
       if (lower === '/navigation/userdata') return json(res, 200, navigationData(user));
       if (lower === '/navigation/friendrequestdata') return json(res, 200, friendsModel(user));
-      if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user, /^https?:\/\/[^/]+\/notification-stream\/?$/i.test(req.headers.referer ?? ''), PHONE.test(req.headers['user-agent'] ?? '')));
+      if (lower === '/notification-stream/notification-stream-data') return json(res, 200, notificationStreamData(user, /^https?:\/\/[^/]+\/notification-stream\/?$/i.test(req.headers.referer ?? ''), res.phone));
       return notFound(res);
     }
     if (req.method === 'POST' && p.toLowerCase() === '/authentication/logout') {
@@ -681,10 +681,13 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     if (!user) return json(res, 401, { errors: [{ code: 0, message: 'Authorization has been denied for this request.' }] });
     if (req.method === 'GET' && p === '/v2/stream-notifications/unread-count') return json(res, 200, { unreadNotifications: notifications.unread(user.id), statusMessage: null });
     if (req.method === 'GET' && p === '/v2/stream-notifications/get-recent') return json(res, 200, notifications.recent(user.id, url.searchParams.get('startIndex'), url.searchParams.get('maxRows')));
-    if (req.method === 'GET' && p === '/v2/notifications/get-settings') return json(res, 200, { notificationBandSettings: [], optedOutNotificationSourceTypes: [], optedOutReceiverDestinationTypes: [] });
+    if (req.method === 'GET' && p === '/v2/notifications/get-settings') return json(res, 200, notifications.settings(user.id));
     if (req.method === 'POST' && p.startsWith('/v2/')) {
       if (!csrfOk(req, res)) return;
       if (p === '/v2/stream-notifications/clear-unread') notifications.clear(user.id);
+      if (p === '/v2/notifications/update-notification-settings') {
+        notifications.change(user.id, settingsSent(await body(req, MAX_BODY, true)));
+      }
       if (p === '/v2/stream-notifications/mark-interacted') {
         const asked = await body(req);
         notifications.interacted(user.id, Number(asked.eventId));
@@ -692,6 +695,17 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       return json(res, 200, {});
     }
     return notFound(res);
+  }
+
+  function settingsSent(text) {
+    const sent = readJson(text);
+    if (sent) return Array.isArray(sent) ? sent : sent.updatedSettings;
+    const rows = new Map();
+    for (const [name, value] of new URLSearchParams(text)) {
+      const [, row, field] = /^updatedSettings\[(\d+)\]\[(\w+)\]$/.exec(name) ?? [];
+      if (field) rows.set(row, { ...rows.get(row), [field]: field === 'isEnabled' ? value === 'true' : value });
+    }
+    return [...rows.values()];
   }
 
   function readJson(text) {
@@ -1115,6 +1129,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       });
       return res.end();
     }
+    res.phone = PHONE.test(req.headers['user-agent'] ?? '');
     if (sub === 'www' && req.headers['sec-fetch-dest'] === 'iframe') {
       res.framed = true;
       res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
@@ -1180,10 +1195,18 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   return server;
 }
 
+function forDevice(page, phone, inApp) {
+  const kind = phone ? 'phone' : 'tablet';
+  const now = { 'device-type': kind, 'is-desktop': false, 'is-phone': phone, 'is-tablet': !phone, 'is-in-app': inApp, 'is-android-app': inApp, 'app-type': inApp ? 'android' : 'unknown' };
+  return page.replace(/<meta\s+name="?device-meta"?[^>]*>/i, (tag) => tag.replace(/data-([a-z-]+)=("?)[a-z]+\2/g, (whole, name) => (Object.hasOwn(now, name) ? `data-${name}="${now[name]}"` : whole)))
+    .replace(/(<div[^>]*\bclass="?)(container-main\b)([^">]*)("?)/i, (whole, start, main, rest) => `${start.replace(/"$/, '')}"${main}${rest}${phone ? ' on-phone' : ''}${inApp ? ' in-app' : ''}"`);
+}
+
 const FRAME_BUSTER = '<script>if(top.location!=self.location){top.location=self.location.href;}</script>';
 const CLIENT_SETTINGS_DEFAULTS = {
   androidappsettings: {
     FIntLuaHomePageShowFriendAvatarFace150By150V366: '100',
+    FFlagTextMeasureTemporaryPatch: 'True',
   },
   rccservicerccservice: {
     DFFlagCLI120342: 'True',

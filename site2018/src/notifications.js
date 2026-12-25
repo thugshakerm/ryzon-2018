@@ -5,6 +5,9 @@ const REQUEST = 'FriendRequestReceived';
 const ACCEPTED = 'FriendRequestAccepted';
 const MESSAGE = 'PrivateMessageReceived';
 
+export const NOTIFICATION_KINDS = [REQUEST, ACCEPTED, MESSAGE];
+export const DESTINATION = 'NotificationStream';
+
 const whole = (value, fallback, max) => {
   const n = Number(value ?? fallback);
   return Number.isSafeInteger(n) && n >= 0 ? Math.min(n, max) : fallback;
@@ -24,6 +27,11 @@ export function createNotifications({ db, now, social, publish }) {
       interacted INTEGER NOT NULL DEFAULT 0
     );
     CREATE INDEX IF NOT EXISTS notifications_user ON notifications (user_id, id);
+    CREATE TABLE IF NOT EXISTS notification_optouts (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      PRIMARY KEY (user_id, kind)
+    ) WITHOUT ROWID;
   `);
   const q = {
     add: db.prepare('INSERT INTO notifications (user_id, kind, other_id, message_id, created_at) VALUES (?, ?, ?, ?, ?)'),
@@ -34,6 +42,9 @@ export function createNotifications({ db, now, social, publish }) {
     unread: db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND seen = 0'),
     seen: db.prepare('UPDATE notifications SET seen = 1 WHERE user_id = ? AND seen = 0'),
     interacted: db.prepare('UPDATE notifications SET interacted = 1 WHERE user_id = ? AND id = ?'),
+    off: db.prepare('SELECT 1 FROM notification_optouts WHERE user_id = ? AND kind = ?'),
+    turnOff: db.prepare('INSERT OR IGNORE INTO notification_optouts (user_id, kind) VALUES (?, ?)'),
+    turnOn: db.prepare('DELETE FROM notification_optouts WHERE user_id = ? AND kind = ?'),
     name: db.prepare('SELECT username FROM users WHERE id = ?'),
   };
   if (fresh) {
@@ -42,6 +53,7 @@ export function createNotifications({ db, now, social, publish }) {
 
   const tell = (userId, type) => publish(userId, 'NotificationStream', { Type: type });
   function add(userId, kind, otherId, messageId = null) {
+    if (q.off.get(userId, kind)) return;
     q.add.run(userId, kind, otherId, messageId, now());
     q.trim.run(userId, userId, KEEP);
     tell(userId, 'NewNotification');
@@ -58,6 +70,24 @@ export function createNotifications({ db, now, social, publish }) {
   }
 
   return {
+    settings: (userId) => ({
+      notificationBandSettings: NOTIFICATION_KINDS.map((kind) => ({
+        notificationSourceType: kind,
+        receiverDestinationType: DESTINATION,
+        isEnabled: !q.off.get(userId, kind),
+        isOverridable: true,
+        isSetByReceiver: Boolean(q.off.get(userId, kind)),
+        pushNotificationDestinationPreferences: [],
+      })),
+      optedOutNotificationSourceTypes: [],
+      optedOutReceiverDestinationTypes: [],
+    }),
+    change(userId, changes) {
+      for (const change of Array.isArray(changes) ? changes.slice(0, 20) : []) {
+        if (change?.receiverDestinationType !== DESTINATION || !NOTIFICATION_KINDS.includes(change.notificationSourceType)) continue;
+        (change.isEnabled === true ? q.turnOn : q.turnOff).run(userId, change.notificationSourceType);
+      }
+    },
     friendship(type, a, b) {
       if (type === 'FriendshipRequested') {
         q.drop.run(b, REQUEST, a);

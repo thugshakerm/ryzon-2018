@@ -1,6 +1,7 @@
 (() => {
-  addEventListener('pageshow', () => parent.postMessage({ arrived: location.pathname + location.search }, location.origin));
-  parent.postMessage({ arrived: location.pathname + location.search }, location.origin);
+  const arrived = (how) => parent.postMessage({ arrived: location.pathname + location.search, how }, location.origin);
+  arrived(performance.getEntriesByType('navigation')[0]?.type);
+  addEventListener('pageshow', (e) => e.persisted && arrived('back_forward'));
   const chatWith = (id) => parent.postMessage({ chatWith: Number(id) }, location.origin);
   const go = (address) => location.assign(address);
   window.Roblox = window.Roblox || {};

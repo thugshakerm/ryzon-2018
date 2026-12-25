@@ -23,6 +23,10 @@ export function createGroupPages({ games, funds, itemUrl, economyApi, onShout = 
     html(res, 200, page(req, user, { ...details, title: g.name, description: about, path: `/groups/${g.id}/${slug(g.name)}` }, details.content));
   }
 
+  function list(req, res, user) {
+    html(res, 200, page(req, user, { ...details, title: 'Groups', path: '/my/groups.aspx' }, details.content.replace('<div group-base class="group-details-container"></div>', '<div groups-list-base></div>')));
+  }
+
   function createPage(req, res, user) {
     const field = (label, id, control) => `<div class=form-group><label class="text-label" for=${id}>${label}</label>${control}</div>`;
     const choice = (value, id, label, on) => `<div class=radio><input type=radio name=approval id=${id} value=${value}${on ? ' checked' : ''}><label for=${id}>${label}</label></div>`;
@@ -50,7 +54,8 @@ export function createGroupPages({ games, funds, itemUrl, economyApi, onShout = 
       if (lower === '/my/groups.aspx') {
         const mine = groups.of(user.id);
         const g = groups.get(Number(params.get('gid'))) ?? mine.find((m) => m.isPrimary) ?? mine[0];
-        if (g) redirect(res, address(g));
+        if (res.phone && mine.length && !params.get('gid')) list(req, res, user);
+        else if (g) redirect(res, address(g));
         else noGroups(req, res, user);
         return true;
       }

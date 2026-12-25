@@ -142,6 +142,18 @@ test('friend requests, accepted requests and messages become notifications', { s
   assert.equal((await act(1, 'www', '/api/friends/sendfriendrequest', 'targetUserID=2')).status, 200);
   await act(2, 'www', '/api/friends/declinefriendrequest', 'targetUserID=1');
   assert.deepEqual(await stream(2, 'get-recent'), []);
+  const choose = (isEnabled) => act(2, 'notifications', '/v2/notifications/update-notification-settings', JSON.stringify({ updatedSettings: [{ notificationSourceType: 'FriendRequestReceived', receiverDestinationType: 'NotificationStream', isEnabled }, { notificationSourceType: 'Nonsense', receiverDestinationType: 'NotificationStream', isEnabled }] }), 'application/json');
+  await choose(false);
+  const { notificationBandSettings: bands } = JSON.parse((await call('/v2/notifications/get-settings', { user: 2, host: 'notifications', dest: 'empty' })).body);
+  assert.deepEqual(bands.map((b) => [b.notificationSourceType, b.isEnabled]), [['FriendRequestReceived', false], ['FriendRequestAccepted', true], ['PrivateMessageReceived', true]]);
+  await act(1, 'www', '/api/friends/sendfriendrequest', 'targetUserID=2');
+  assert.deepEqual(await stream(2, 'get-recent'), []);
+  const form = new URLSearchParams({ 'updatedSettings[0][notificationSourceType]': 'FriendRequestReceived', 'updatedSettings[0][receiverDestinationType]': 'NotificationStream', 'updatedSettings[0][isEnabled]': 'true', 'updatedSettings[0][$$hashKey]': 'object:52' });
+  await act(2, 'notifications', '/v2/notifications/update-notification-settings', String(form));
+  await act(1, 'www', '/user/unfriend', 'friendUserId=2');
+  await act(1, 'www', '/api/friends/removefriend', 'targetUserID=2');
+  await act(1, 'www', '/api/friends/sendfriendrequest', 'targetUserID=2');
+  assert.equal((await stream(2, 'get-recent')).length, 1);
 });
 
 test('the bell opens the notification stream inside the app', { skip }, async (t) => {
@@ -153,4 +165,18 @@ test('the bell opens the notification stream inside the app', { skip }, async (t
   const data = async (referer) => JSON.parse((await call('/notification-stream/notification-stream-data', { dest: 'empty', headers: { Referer: referer } })).body).InApp;
   assert.equal(await data('http://www.a.test/notification-stream'), true);
   assert.equal(await data('http://www.a.test/home'), false);
+});
+
+test('pages know when they are on a phone or inside the app', { skip }, async (t) => {
+  const { call } = await site(t);
+  const get = (agent) => call('/catalog', { dest: 'iframe', agent });
+  const phone = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/130.0 Mobile Safari/537.36';
+  const inPhoneApp = (await get(phone)).body;
+  assert.match(inPhoneApp, /data-is-phone="true"/);
+  assert.match(inPhoneApp, /data-is-in-app="true"/);
+  assert.match(inPhoneApp, /class="container-main[^"]* on-phone in-app"/);
+  const inTabletApp = (await get(DESKTOP)).body;
+  assert.match(inTabletApp, /data-is-tablet="true"/);
+  assert.match(inTabletApp, /class="container-main[^"]* in-app"/);
+  assert.doesNotMatch(inTabletApp, /on-phone/);
 });

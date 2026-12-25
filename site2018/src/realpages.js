@@ -326,7 +326,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     }
     if (lower === '/catalog' || lower === '/catalog/browse.aspx') {
       const t = templates.pages.catalog;
-      html(res, 200, page(req, user, { ...t, title: 'Catalog', path: '/catalog' }, render(t.content, { splash: 'False' })));
+      html(res, 200, page(req, user, { ...t, pageScripts: `${t.pageScripts}<script src=/pages/stick.js></script>`, title: 'Catalog', path: '/catalog' }, render(t.content, { splash: 'False' })));
       return true;
     }
     if (lower === '/search/users' || lower === '/search/groups') {

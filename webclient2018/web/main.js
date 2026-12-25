@@ -405,6 +405,7 @@ async function main() {
     canvasEl.dispatchEvent(new MouseEvent('mousedown', at));
     setTimeout(() => canvasEl.dispatchEvent(new MouseEvent('mouseup', at)), TAP_MS);
   };
+  canvasEl.addEventListener('touchstart', () => inApp() && app.touched(), { passive: true });
   createTouch(canvasEl, (m) => {
     if (m.kind === 'touch' && m.state === 2) resume();
     send(m);

@@ -1,3 +1,4 @@
+import { DESTINATION, NOTIFICATION_KINDS } from './notifications.js';
 import { hashPassword, hashToken, passwordValid, verifyPassword } from './auth.js';
 import { render } from './templates.js';
 
@@ -87,7 +88,7 @@ export function createSettingsPages({ db, now, settings, templates, site, page, 
       IsAccountSettingsSocialNetworksV2Enabled: true, IsAppChatSettingEnabled: true, IsGameChatSettingEnabled: true, UseSuperSafePrivacyMode: false, UseSuperSafeChat: false, CanTrade: true, ReceiveNewsletter: false,
       HasCurrencyOperationError: false, CurrencyOperationErrorMessage: null,
       BlockedUsersModel: { BlockedUserIds: blocked.map((b) => b.uid), BlockedUsers: blocked, MaxBlockedUsers: 100, Total: blocked.length, Page: 1 },
-      AuthDomain: site.origin('auth'), ApiProxyDomain: site.origin('api'), NotificationSettingsDomain: site.origin('notifications'), AllowedNotificationSourceTypes: [], AllowedReceiverDestinationTypes: [], BlacklistedNotificationSourceTypesForMobilePush: [],
+      AuthDomain: site.origin('auth'), ApiProxyDomain: site.origin('api'), NotificationSettingsDomain: site.origin('notifications'), AllowedNotificationSourceTypes: NOTIFICATION_KINDS, AllowedReceiverDestinationTypes: [DESTINATION], BlacklistedNotificationSourceTypesForMobilePush: [],
       MinimumChromeVersionForPushNotifications: 50, PushNotificationsEnabledOnFirefox: false, Facebook: '', Twitter: '', GooglePlus: '', YouTube: '', Twitch: '', SocialNetworksVisibilityPrivacy: 6, SocialNetworksVisibilityPrivacyValue: 'AllUsers',
     };
   }

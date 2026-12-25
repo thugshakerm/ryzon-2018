@@ -148,10 +148,10 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
     },
   };
 
-  function arrived(address) {
-    if (address === trail.at(-1)) return;
-    if (address === trail.at(-2)) trail.pop();
-    else trail.push(address);
+  function arrived(address, how) {
+    if (how === 'back_forward') trail.pop();
+    else if (how !== 'reload' || !trail.length) trail.push(address);
+    if (!trail.length) trail.push(address);
     heading(address, trail.length > 1 ? '' : open.name);
   }
 
@@ -160,7 +160,7 @@ export function createApp({ user, base, view, event, back, play, onReady }) {
     const frame = frameHome.firstElementChild;
     if (!open || !frame || e.source !== frame.contentWindow || e.origin !== location.origin) return;
     if (Number.isSafeInteger(e.data?.chatWith)) handlers.LAUNCH_CONVERSATION(e.data.chatWith);
-    else if (typeof e.data?.arrived === 'string') arrived(e.data.arrived);
+    else if (typeof e.data?.arrived === 'string') arrived(e.data.arrived, e.data.how);
   });
 
   return {
