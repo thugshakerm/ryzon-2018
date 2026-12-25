@@ -104,11 +104,12 @@ test('the admin panel obeys roles, bans users and records it', { skip: !ready &&
 
     assert.equal((await post(3, '/admin/users/2/moderate', { kind: 'day1', reason: 'Other' })).status, 400);
     const reason = /<select name=reason><option value="([^"]+)"/.exec((await send(3, '/admin/users/4?tab=moderation')).text)[1].replaceAll('&#39;', "'").replaceAll('&amp;', '&');
-    assert.equal((await post(3, '/admin/users/4/moderate', { kind: 'day3', reason, note: 'staff only', message: '<b>stop</b>' })).status, 200);
+    assert.equal((await post(3, '/admin/users/4/moderate', { kind: 'day3', reason, note: 'staff only', message: '<b>stop</b>', item: '<i>rude words</i>' })).status, 200);
     const blocked = await send(4, '/home');
     assert.match(blocked.text, /Banned for 3 Days/);
     assert.match(blocked.text, /&lt;b&gt;stop&lt;\/b&gt;/);
     assert.doesNotMatch(blocked.text, /staff only/);
+    assert.match(blocked.text, /Offensive Item:<\/strong> <blockquote>&lt;i&gt;rude words&lt;\/i&gt;/);
     assert.equal((await send(4, '/navigation/userData', null, null, 'application/json')).status, 403);
     assert.equal((await send(4, '/info/terms')).status, 200);
     assert.equal((await post(4, '/membership/notapproved.aspx', {})).status, 403);

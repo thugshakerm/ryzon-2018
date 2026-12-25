@@ -3,6 +3,7 @@ const REST = String.raw`(?:[\w\-./?=&;#%+]|\\\/)*`;
 const outside = (host) => new RegExp(String.raw`https?:${S}${S}${host}(?![\w-])${REST}`, 'gi');
 
 const MOVED = [
+  [new RegExp(String.raw`https?:${S}${S}www\.roblox\.com${S}all-catalog`, 'gi'), '/catalog/'],
   [outside(String.raw`blog\.roblox\.com`), '/info/blog'],
   [new RegExp(String.raw`https?:${S}${S}corp\.roblox\.com${S}careers${S}?`, 'gi'), '/info/jobs'],
   [new RegExp(String.raw`https?:${S}${S}corp\.roblox\.com${S}parents`, 'gi'), '/info/parents'],

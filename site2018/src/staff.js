@@ -45,6 +45,7 @@ export function createStaff({ db, now }) {
       created_at INTEGER NOT NULL
     );
   `);
+  if (!db.prepare('PRAGMA table_info(moderations)').all().some((c) => c.name === 'item')) db.exec("ALTER TABLE moderations ADD COLUMN item TEXT NOT NULL DEFAULT ''");
   const q = {
     rank: db.prepare('SELECT rank FROM staff WHERE user_id = ?'),
     setRank: db.prepare('INSERT INTO staff (user_id, rank, added_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET rank = excluded.rank'),
@@ -53,7 +54,7 @@ export function createStaff({ db, now }) {
     staff: db.prepare('SELECT s.user_id AS id, s.rank, s.added_at AS addedAt, u.username FROM staff s JOIN users u ON u.id = s.user_id ORDER BY s.rank DESC, u.username'),
     active: db.prepare("SELECT * FROM moderations WHERE user_id = ? AND closed_at IS NULL ORDER BY until IS NULL AND kind = 'delete' DESC, until DESC, id DESC LIMIT 1"),
     history: db.prepare('SELECT m.*, u.username AS moderator FROM moderations m LEFT JOIN users u ON u.id = m.by_id WHERE m.user_id = ? ORDER BY m.id DESC LIMIT 50'),
-    open: db.prepare('INSERT INTO moderations (user_id, kind, reason, note, message, by_id, created_at, until) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'),
+    open: db.prepare('INSERT INTO moderations (user_id, kind, reason, note, message, by_id, created_at, until, item) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     close: db.prepare('UPDATE moderations SET closed_at = ? WHERE user_id = ? AND closed_at IS NULL'),
     log: db.prepare('INSERT INTO staff_log (staff_id, action, target, detail, created_at) VALUES (?, ?, ?, ?, ?)'),
     entries: db.prepare('SELECT l.*, u.username FROM staff_log l LEFT JOIN users u ON u.id = l.staff_id ORDER BY l.id DESC LIMIT ? OFFSET ?'),
@@ -74,10 +75,10 @@ export function createStaff({ db, now }) {
     },
     moderation: (userId) => q.active.get(userId) ?? null,
     history: (userId) => q.history.all(userId),
-    moderate(userId, kind, { reason, note = '', message = '' }, byId) {
+    moderate(userId, kind, { reason, note = '', message = '', item = '' }, byId) {
       const { days } = ACTIONS[kind];
       q.close.run(now(), userId);
-      q.open.run(userId, kind, reason, note, message, byId, now(), days === null ? null : now() + days * DAY);
+      q.open.run(userId, kind, reason, note, message, byId, now(), days === null ? null : now() + days * DAY, item);
     },
     lift: (userId) => q.close.run(now(), userId).changes > 0,
     reactivate(userId) {

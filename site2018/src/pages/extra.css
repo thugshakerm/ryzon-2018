@@ -17,6 +17,8 @@
 .not-approved p { margin: 0 0 12px; }
 .not-approved a { text-decoration: underline; }
 .not-approved-item { margin-bottom: 12px; padding: 10px; border: 1px solid #000; }
+.not-approved-words { margin-top: 5px; }
+.not-approved-words blockquote { margin: 10px 40px; padding: 0; border: 0; font-size: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .upload-box { margin: 0 0 20px; padding: 0 0 15px; border-bottom: 1px solid #ccc; }
 .upload-box h2 { margin: 0 0 8px; }
 .upload-box p { margin: 0 0 8px; }

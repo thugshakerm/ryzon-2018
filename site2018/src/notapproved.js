@@ -16,10 +16,10 @@ export function createNotApproved({ staff, templates, html, json, csrfOk, versio
     const content = `<link rel=stylesheet href=/pages/extra.css?v=${version}><div class=not-approved><h2>${heading}</h2>
 <p>Our content monitors have determined that your behavior at Ryzon has been in violation of our Terms of Service.${m.kind === 'delete' ? '' : ' We will terminate your account if you do not abide by the rules.'}</p>
 <p>Reviewed: <b>${when(m.created_at)}</b></p>${m.message ? `<p>Moderator Note: <b>${escapeHtml(m.message)}</b></p>` : ''}
-<div class=not-approved-item><strong>Reason:</strong> ${escapeHtml(m.reason)}</div>
+<div class=not-approved-item><div><strong>Reason:</strong> ${escapeHtml(m.reason)}</div>${m.item ? `<div class=not-approved-words><strong>Offensive Item:</strong> <blockquote>${escapeHtml(m.item)}</blockquote></div>` : ''}</div>
 ${m.kind === 'delete' ? '' : '<p>Please abide by the <a href=/info/terms>Ryzon Community Guidelines</a> so that Ryzon can be fun for users of all ages.</p>'}${outcome}
 <form data-post=/authentication/logout data-next=/ class=middle><div class=form-message role=alert style=display:none></div><button type=submit>Logout</button></form></div><script src=/pages/forms.js?v=${version}></script>`;
-    html(res, 200, render(templates.signedOut, { title: heading, pageCss: '', content }));
+    html(res, 200, render(templates.signedOut, { title: 'Disabled Account', pageCss: '', content }));
   }
 
   return function gate(req, res, sub, path, user) {

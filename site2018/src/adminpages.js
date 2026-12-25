@@ -242,8 +242,8 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const reason = f.get('reason');
       if (kind === 'none') return userActions.lift[2](u, f, me);
       if (!Object.hasOwn(ACTIONS, kind) || !REASONS.includes(reason)) return no('Choose an action and a reason.');
-      const [note, words] = ['note', 'message'].map((n) => String(f.get(n) ?? '').trim().slice(0, 500));
-      staff.moderate(u.id, kind, { reason, note, message: words }, me.id);
+      const [note, words, item] = ['note', 'message', 'item'].map((n) => String(f.get(n) ?? '').trim().slice(0, 500));
+      staff.moderate(u.id, kind, { reason, note, message: words, item }, me.id);
       gameServers.kick?.(games.presence(u.id).jobId, u.id);
       staff.log(me.id, ACTIONS[kind].label, u.username, `${reason}${note ? `: ${note}` : ''}`);
       return ok('Moderated.', `/admin/users/${u.id}?tab=moderation`);

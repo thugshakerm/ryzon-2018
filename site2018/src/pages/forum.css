@@ -58,3 +58,8 @@ td.flatViewSpacing { height: 2px; background-color: #ccc; }
   .forum-post > td:first-child { width: 112px !important; white-space: normal !important; }
   #Body .CenterColumn form, .forum-tools { margin-bottom: 6px; }
 }
+@media (max-width: 767px) {
+  #BodyWrapper #Body > table, #BodyWrapper .CenterColumn > .tableBorder:has(form) { table-layout: fixed; }
+  .forum-table-row form table, .forum-table-row form tbody, .forum-table-row form tr, .forum-table-row form td { display: block; text-align: left; }
+  #Body .CenterColumn > table > tbody > tr > td > select, #Body select { max-width: 60vw; }
+}

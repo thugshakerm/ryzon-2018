@@ -149,7 +149,7 @@ npm run -s staff <username> owner
 | Owner | also staff roles |
 
 - Every user has a file with their profile, activity, punishments, reports, transactions, items, trades, friends, groups, games and sessions. Staff can only act on people below their own role.
-- A ban signs the user out of everything they do: the site shows the ban page (its wording is from a 2015 capture), and the RCC gets its own `EvictPlayer` request, so they leave the game at once.
+- A ban signs the user out of everything they do: the site shows Roblox's 2018 Disabled Account page (the wording for temporary bans is from a 2015 capture), with the Offensive Item staff typed in, if any, and the RCC gets its own `EvictPlayer` request, so they leave the game at once.
 - News and the Terms, Privacy, About, Jobs, Parents and Help pages are written on News & Pages and kept in the news file.
 - Staff get Roblox's Administrator badge on their profile, and Roblox's admin icon in the in-game player list. The 2018 client gives that icon to members of Roblox's own admin group (1200769), so the site answers that one group check with the staff list. As on Roblox, it also colours their name in chat and lets them use the free camera (Shift+P).
 
@@ -185,6 +185,10 @@ Develop > Shirts, T-Shirts, Pants and Decals each have an upload box. Shirts and
 - Each player can upload 30 pictures a day.
 
 Uploaded game thumbnails, badge and game pass icons and group emblems start as `InReview`. Until staff approve them on Pending Assets, everyone gets Roblox's own in-review picture instead, or the blocked one if they were refused (`src/assetreview.js`). The states are the ones in the 2018 bundles (`thumbnailResponseStatuses`); the two pictures come from Roblox's current stylesheet, which still has the same `icon-in-review` and `icon-blocked` classes. The engine gets a plain placeholder, because it cannot draw SVG. Pictures uploaded before reviews existed count as approved.
+
+## Phones
+
+Roblox's newer pages fit phones by themselves. Its older ones (Develop, Money, Group Admin, Report Abuse, Membership, the avatar editor) were fixed at 970 pixels wide, so `src/pages/phone.css` narrows them below 768 pixels. That stylesheet is ours, and it changes nothing on a desktop.
 
 ## Forum
 

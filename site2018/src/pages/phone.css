@@ -1,0 +1,38 @@
+@media (max-width: 991px) {
+  .container-main:has(#Body) { margin-top: 80px; padding-top: 0; }
+  #BodyWrapper, .container-main #Body.body-width, .container-main #RepositionBody { box-sizing: border-box; width: auto !important; min-width: 0; margin-top: 0; padding-top: 10px; }
+  .container-main #RepositionBody { padding: 0; }
+  #report-container, .group-admin-body { box-sizing: border-box; }
+}
+@media (max-width: 767px) {
+  .container-main #Body { padding-left: 8px; padding-right: 8px; }
+  #Body .text-box, #Body textarea, #Body select, #Body input[type=file] { box-sizing: border-box; max-width: 100%; }
+  .place-form, #configure-place > div, .upload-box, .status-confirm { box-sizing: border-box; width: auto !important; max-width: 100%; float: none; }
+  .MyMoneyPage, .WhiteSquareTabsContainer, .StandardPanelContainer, .StandardPanelWhite, #TabsContentContainer { box-sizing: border-box; width: auto !important; max-width: 100%; }
+  .MyMoneyPage .SquareTabsContainer { box-sizing: border-box; width: auto; }
+  .MyMoneyPage .TabContent { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .WhiteSquareTabsContainer { display: flex; flex-direction: column-reverse; height: auto; }
+  .WhiteSquareTabsContainer .BuyRobuxButton, .MyMoneyPage .BuyRobuxButton { position: static; float: none; align-self: flex-start; display: inline-block; margin: 0 0 10px; }
+  #report-body { padding: 0; }
+  #report-form .form-label { display: block; width: auto; }
+  #report-form .form-element { box-sizing: border-box; width: 100%; }
+  .group-admin-body > .menu-area, .group-admin-body > div.divider-right, .group-admin-body #content.content-area { float: none; width: auto; min-width: 0; height: auto; margin: 0; padding: 8px 0; border: 0; }
+  .group-admin-body #content.content-area { overflow-x: auto; }
+  .group-admin-body .GroupAdminContent, .group-admin-body .GroupAdminSubsection, .group-admin-body #searchbox { box-sizing: border-box; width: auto; }
+  #DevelopTabs + div > div { box-sizing: border-box; width: auto !important; padding: 12px 0; }
+  .BuildPageContent, #build-page, #build-page > tbody, #build-page > tbody > tr, #build-page > tbody > tr > td { box-sizing: border-box; display: block; width: auto !important; height: auto; min-height: 0 !important; border: 0; padding-left: 0; padding-right: 0; }
+  .BuildPageContent { float: none; }
+  #build-page td.menu-area { height: auto !important; padding-bottom: 14px; }
+  #build-page td.menu-area > a.tab-item { display: inline-block; box-sizing: border-box; width: auto; padding: 5px 8px; }
+  #StudioWidget, #CommunityWidget { display: none; }
+  #build-page .items-container, #build-page .section-header { width: auto; max-width: 100%; overflow-x: auto; }
+  #BCPageContainer, #BCPageContainer .header, #BCPageContainer .left-column { box-sizing: border-box; width: auto; float: none; padding: 0; }
+  #BCPageContainer .left-column { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .container-main .content:has(.right-wrapper-placeholder) { width: auto; }
+  .page-content:has(.right-wrapper-placeholder) .left-panel, .page-content:has(.right-wrapper-placeholder) .right-panel { float: none; width: auto; margin: 0; padding: 0 6px; }
+  .left-wrapper, .left-wrapper-placeholder { float: none; width: auto; height: auto; }
+  .avatar-back { margin: 0 auto 12px; }
+  .right-wrapper, .right-wrapper-placeholder { width: auto; height: auto; min-height: 39px; }
+  .avatar-editor-header .catalog-header { float: none; display: block; margin: 0 0 12px; }
+  .group-details { box-sizing: border-box; width: 100%; max-width: 100%; }
+}

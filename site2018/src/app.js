@@ -56,7 +56,7 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
 const GROUP_HOSTS = new Set(['groups', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'mirror.css', 'mirror.js', 'nav.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -458,7 +458,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
       pageName: page.pageName,
       canonical: page.canonical,
       baseCss: page.pageCss.includes('/MainCSS___') ? '<style>.container-main{padding-top:52px}</style>' : templates.baseCss,
-      pageCss: `${page.pageCss}<link rel=stylesheet href=/pages/chat.css?v=${PAGE_VERSION}>${backdrop}<link rel=stylesheet href=/pages/nav.css?v=${PAGE_VERSION}>`,
+      pageCss: `${page.pageCss}<link rel=stylesheet href=/pages/chat.css?v=${PAGE_VERSION}>${backdrop}<link rel=stylesheet href=/pages/nav.css?v=${PAGE_VERSION}><link rel=stylesheet href=/pages/phone.css?v=${PAGE_VERSION}>`,
       pageEndpoints: page.pageEndpoints,
       pageTemplates: page.pageTemplates,
       pageScripts: `${page.pageScripts}<script src=/pages/play.js?v=${PAGE_VERSION}></script><script src=/pages/live.js?v=${PAGE_VERSION}></script>`,
