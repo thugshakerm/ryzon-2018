@@ -20,6 +20,7 @@
 .create-group-row { display: flex; align-items: center; justify-content: space-between; }
 .group-admin-body { width: 970px; padding: 10px; background-color: #fff; }
 .group-admin-body #GroupTitle { float: none; }
+.group-admin-body .line-item .avatar { background: none; }
 .group-admin-body .deleteRoleSetButton, .group-admin-body .deleteRoleSetButtonDisabled { display: inline-block; background: none; color: #d02b2b; font: bold 18px/15px Arial, sans-serif; }
 .group-admin-body .deleteRoleSetButtonDisabled { color: #b8b8b8; cursor: not-allowed; }
 .group-admin-body .deleteRoleSetButton::before, .group-admin-body .deleteRoleSetButtonDisabled::before { content: '\00d7'; }
@@ -43,3 +44,16 @@
 .icon-nav-forum { display: inline-block; width: 28px; height: 28px; vertical-align: middle; background: url(/images/Shared/navigation_06282017.svg) 0 -364px no-repeat; }
 a:hover .icon-nav-forum { background-position: -28px -364px; }
 #nav-forum:hover { color: #00a2ff; }
+@media (max-width: 767px) {
+  #order #visual-cart, #order #selectedProduct, #order #selectedProduct > div { float: none !important; width: auto !important; margin-right: 0 !important; border-right: 0 !important; }
+  #order #cart { width: auto !important; margin-left: 0 !important; clear: both; }
+  #order #cart-products, #order #selected-product, #order #supercharge-product, #order #total-balance, #order .product-detail { width: auto !important; }
+  #order .product-detail { float: none !important; overflow: hidden; }
+}
+@media (max-width: 480px) {
+  #Body:has(.product-title) table { width: 100% !important; font-size: 10px; table-layout: fixed; }
+  #Body:has(.product-title) .product-title h2 { padding: 0; font-size: 13px; }
+  #Body:has(.product-title) .product-title img { width: 48px; height: auto; }
+  #Body:has(.product-title) td { width: auto !important; min-width: 0; padding-right: 1px; padding-left: 1px; }
+  #Body:has(.product-title) td a[class*=btn], #Body:has(.product-title) td button, #Body:has(.product-title) td span[class*=btn] { min-width: 0; max-width: 100%; padding-right: 4px; padding-left: 4px; font-size: 13px; box-sizing: border-box; }
+}

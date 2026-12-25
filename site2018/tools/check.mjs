@@ -4,6 +4,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../src/config.js';
+import { canConvert, NODE_NEEDED } from '../src/assetcompat.js';
 import { hostNames } from '../src/hostnames.js';
 import { createRcc } from '../src/rcc.js';
 import { missingClientFiles } from '../src/webclient.js';
@@ -73,11 +74,11 @@ function patched() {
 const templates = path.join(config.vendorDir, 'templates', 'shell.html');
 const captures = path.join(config.vendorDir, 'captures', 'home.html');
 const client = missingClientFiles(config.webclientDir);
-const [major, minor] = process.versions.node.split('.').map(Number);
 
-report('Node 22.13 or later', major > 22 || (major === 22 && minor >= 13) ? null : `this is ${process.versions.node}`);
+report(`Node ${NODE_NEEDED} or later`, canConvert ? null : `this is ${process.versions.node}, which cannot convert places made with a newer Studio`);
 report('.env', fs.existsSync(path.join(root, '.env')) ? null : 'copy .env.example to .env and edit it');
 report('site files', fs.existsSync(captures) ? null : 'run npm run fetch');
+report('default place', fs.existsSync(path.join(config.vendorDir, 'places', 'baseplate.rbxlx')) ? null : 'run npm run fetch');
 report('site templates', fs.existsSync(templates) ? null : 'run npm run build');
 report('web client', client.length ? `${client.join(', ')} not built in ${path.join(config.webclientDir, 'out')}` : null);
 report('public address has no port', config.portSuffix ? `it ends in ${config.portSuffix}, so games load without textures` : null);

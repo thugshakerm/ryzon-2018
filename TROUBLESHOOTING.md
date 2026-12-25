@@ -58,6 +58,7 @@ rm -rf site2018/data/thumbnails && sudo systemctl restart ryzon-site ryzon-pictu
 
 | What you see | Why, and what to do |
 | --- | --- |
+| `This game could not be started`, and the game server's log says `Malformed data (-6 != ...)` | Node is older than 22.15. Today's Studio packs places with Zstandard, which the 2018 engine can't read, and older Node can't unpack it, so the place went out unconverted. The game server and the web client are fine. Run `./setup.sh`, which installs a newer Node, then look at `node --version`. The website's log names the place and the reason |
 | "The web client has not been built on this server yet." | The engine build did not finish. Run `./setup.sh` |
 | "Browsers only run the game over https, or with this address marked as secure." | Use the `https` address. For local testing, do step 2 of [SETUP.md](SETUP.md); the address must match exactly, with `www` |
 | "Failed to connect to the Game. (ID = 17)" | The game did not start, or the place could not load. `journalctl -u ryzon-game -n 50` |

@@ -11,7 +11,7 @@ const PERIODS = ['day', 'week', 'month', 'year'];
 const shortDate = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'numeric', day: 'numeric', year: '2-digit' });
 const digits = (n) => Number(n).toLocaleString('en-US');
 
-export function createTrading({ market, avatars, messages, names, page, json, html, csrfOk, form, www, cdn, image, templates, version, user: userOf }) {
+export function createTrading({ groupOf = () => null, market, avatars, messages, names, page, json, html, csrfOk, form, www, cdn, image, templates, version, user: userOf }) {
   const { economy } = market;
   const { link, picture, profileUrl } = names;
 
@@ -123,12 +123,12 @@ export function createTrading({ market, avatars, messages, names, page, json, ht
   }
 
   function transactions(user, type, start) {
-    const kind = { purchase: 'purchase', sale: 'sale' }[type];
+    const kind = { purchase: 'purchase', sale: 'sale', grouppayout: 'grouppayout' }[type];
     const { rows, total } = kind ? economy.history(user.id, kind, ROWS, start) : { rows: [], total: 0 };
     return {
-      Data: rows.map((r) => JSON.stringify({
-        Date: shortDate(r.at), Member: escapeHtml(r.other ?? 'RYZON'), Member_ID: r.other ? String(r.otherId) : '1', MemberIsGroup: 'False', Description: kind === 'sale' ? 'Sold' : 'Purchased',
-        Amount: digits(Math.abs(r.amount)), Amount_Class: 'robux', Item_Url: link({ kind: r.itemKind, id: r.itemId, name: r.itemName ?? '' }), Item_Name: escapeHtml(r.itemName), Has_Payments: false, Successful_Payments: 0, Sale_ID: r.id,
+      Data: rows.map((r) => ({ ...r, group: r.groupId ? groupOf(r.groupId) : null })).map((r) => JSON.stringify({
+        Date: shortDate(r.at), Member: escapeHtml(r.group?.name ?? r.other ?? 'RYZON'), Member_ID: r.group ? String(-r.groupId) : r.other ? String(r.otherId) : '1', MemberIsGroup: r.group ? 'True' : 'False', Group_ID: r.groupId, Description: { sale: 'Sold', purchase: 'Purchased', grouppayout: '' }[kind],
+        Amount: digits(Math.abs(r.amount)), Amount_Class: 'robux', Item_Url: r.itemId ? link({ kind: r.itemKind, id: r.itemId, name: r.itemName ?? '' }) : '', Item_Name: escapeHtml(r.itemName ?? (kind === 'grouppayout' ? 'Group Revenue Payout' : '')), Has_Payments: false, Successful_Payments: 0, Sale_ID: r.id,
       })),
       StartIndex: String(start + rows.length), TotalCount: String(total),
     };
@@ -138,8 +138,8 @@ export function createTrading({ market, avatars, messages, names, page, json, ht
     if (!PERIODS.includes(period)) return { HasCurrencyOperationError: true, CurrencyOperationErrorMessage: 'Pick a time period.' };
     const s = economy.summary(user.id, period);
     const show = (n) => (n > 0 ? digits(n) : '');
-    const total = ['stipend', 'bonus', 'sale', 'currency', 'trade'].reduce((n, k) => n + Math.max(0, s[k] ?? 0), 0);
-    return { BCStipend: show(s.stipend), BCStipendBonus: show(s.bonus), R_SaleOfGoods: show(s.sale), CurrencyPurchase: show(s.currency), R_TradeSystem: show(s.trade), PromotedPageConversionRevenue: '', GamePageConversionRevenue: '', R_PendingSales: show(s.pending), R_GroupPayouts: '', R_Total: digits(total), T_Total: '' };
+    const total = ['stipend', 'bonus', 'sale', 'currency', 'trade', 'grouppayout'].reduce((n, k) => n + Math.max(0, s[k] ?? 0), 0);
+    return { BCStipend: show(s.stipend), BCStipendBonus: show(s.bonus), R_SaleOfGoods: show(s.sale), CurrencyPurchase: show(s.currency), R_TradeSystem: show(s.trade), PromotedPageConversionRevenue: '', GamePageConversionRevenue: '', R_PendingSales: show(s.pending), R_GroupPayouts: show(s.grouppayout), R_Total: digits(total), T_Total: '' };
   }
 
   function trades(user, box, start) {

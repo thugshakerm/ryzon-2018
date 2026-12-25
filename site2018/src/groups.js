@@ -4,16 +4,19 @@ import path from 'node:path';
 export const PERMISSIONS = [
   ['Posts', [['CanViewWall', 'View group wall'], ['CanViewStatus', 'View group status'], ['CanPostToWall', 'Post on group wall'], ['CanPostToStatus', 'Post group status'], ['CanDeletePosts', 'Delete group wall posts']]],
   ['Members', [['CanInviteMembers', 'Accept join requests'], ['CanRemoveMembers', 'Kick lower-ranked members'], ['CanChangeRank', 'Manage lower-ranked member ranks'], ['CanManageRelationships', 'Manage allies and enemies']]],
+  ['Assets', [['CanCreateItems', 'Create group items'], ['CanManageItems', 'Configure group items'], ['CanSpendGroupFunds', 'Spend group funds'], ['CanManageGroupGames', 'Create and edit group games']]],
 ];
 const NAMES = PERMISSIONS.flatMap(([, list]) => list.map(([name]) => name));
 const ALL = 2 ** NAMES.length - 1;
 const VISITOR = bits(['CanViewWall', 'CanViewStatus']);
 const MEMBER = VISITOR | bits(['CanPostToWall']);
+const ADMIN = ALL & ~bits(['CanSpendGroupFunds']);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const OWNER = 255;
 const MAX_ROLES = 40;
 const MAX_RELATIONS = 100;
-export const MAX_GROUPS = 100;
+export const GROUP_LIMITS = [5, 10, 20, 100];
+const OWNED_LIMITS = [0, 10, 20, 100];
 export const EMBLEM_MAX = 4 * 1024 * 1024;
 
 export function bits(names) {
@@ -24,7 +27,7 @@ const line = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f]+/g
 const block = (text, max) => String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 const like = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
-export function createGroups({ db, now, dir }) {
+export function createGroups({ membershipOf = () => 3, db, now, dir }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS groups (
       id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL UNIQUE COLLATE NOCASE, description TEXT NOT NULL DEFAULT '', owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
@@ -51,6 +54,8 @@ export function createGroups({ db, now, dir }) {
     CREATE INDEX IF NOT EXISTS group_relations_other ON group_relations (other_id, kind);
   `);
   if (!db.prepare('PRAGMA table_info(groups)').all().some((c) => c.name === 'enemies')) db.exec('ALTER TABLE groups ADD COLUMN enemies INTEGER NOT NULL DEFAULT 0');
+  const had = new Set(db.prepare('PRAGMA table_info(groups)').all().map((c) => c.name));
+  for (const [column, value] of [['funds', 0], ['funds_public', 0], ['games_public', 1]]) if (!had.has(column)) db.exec(`ALTER TABLE groups ADD COLUMN ${column} INTEGER NOT NULL DEFAULT ${value}`);
   db.prepare('UPDATE group_roles SET permissions = ? WHERE rank = ?').run(ALL, OWNER);
   fs.mkdirSync(dir, { recursive: true });
   const cache = new Map();
@@ -95,9 +100,12 @@ export function createGroups({ db, now, dir }) {
   }
 
   const emblemError = (data) => (data?.length > PNG.length && data.length <= EMBLEM_MAX && data.subarray(0, PNG.length).equals(PNG) ? null : 'The emblem must be a PNG picture of up to 4 MB.');
-  const full = (userId) => n('SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?', userId) >= MAX_GROUPS;
+  const limitOf = (userId) => GROUP_LIMITS[membershipOf(userId)] ?? GROUP_LIMITS[0];
+  const full = (userId) => n('SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?', userId) >= limitOf(userId);
 
   return {
+    limitOf,
+    full,
     get, roles, roleOf, can, memberCount, emblemFile, outranks,
     of: (userId) => all('SELECT g.*, r.name AS role, r.rank AS rank, m.is_primary AS isPrimary, (SELECT COUNT(*) FROM group_members c WHERE c.group_id = g.id) AS members FROM group_members m JOIN groups g ON g.id = m.group_id JOIN group_roles r ON r.id = m.role_id WHERE m.user_id = ? ORDER BY m.is_primary DESC, m.joined_at, g.id', userId),
     members: (id, { roleId = 0, keyword = '', start = 0, count = 12 } = {}) => {
@@ -120,14 +128,17 @@ export function createGroups({ db, now, dir }) {
       const title = line(name, 50);
       if (title.length < 3) return { error: 'Your group needs a name of at least 3 characters.' };
       if (one('SELECT 1 FROM groups WHERE name = ?', title)) return { error: 'That group name is already taken.' };
-      if (full(userId)) return { error: `You may only be in a maximum of ${MAX_GROUPS} groups at one time.` };
+      const own = OWNED_LIMITS[membershipOf(userId)] ?? 0;
+      if (!own) return { error: 'You must be a Builders Club member to create a group.' };
+      if (n('SELECT COUNT(*) AS n FROM groups WHERE owner_id = ?', userId) >= own) return { error: `You may only own a maximum of ${own} groups at one time.` };
+      if (full(userId)) return { error: `You may only be in a maximum of ${limitOf(userId)} groups at one time.` };
       const problem = emblemError(emblem);
       if (problem) return { error: problem };
       return atomic(() => {
         const id = Number(run('INSERT INTO groups (name, description, owner_id, approval, created_at) VALUES (?, ?, ?, ?, ?)', title, block(description, 1000), userId, approval ? 1 : 0, now()).lastInsertRowid);
         const role = (label, about, rank, permissions) => Number(run('INSERT INTO group_roles (group_id, name, description, rank, permissions) VALUES (?, ?, ?, ?, ?)', id, label, about, rank, permissions).lastInsertRowid);
         role('Member', 'A regular group member.', 1, MEMBER);
-        role('Admin', 'A group administrator.', 254, ALL);
+        role('Admin', 'A group administrator.', 254, ADMIN);
         add(id, userId, { id: role('Owner', "The group's owner.", OWNER, ALL) });
         saveEmblem(id, emblem);
         return { id };
@@ -229,10 +240,12 @@ export function createGroups({ db, now, dir }) {
       if (!roleOf(id, actor) || !can(id, actor, 'CanManageRelationships')) return 'You do not have permission to manage this group\'s relationships.';
       return run('DELETE FROM group_relations WHERE (group_id = ? AND other_id = ?) OR (group_id = ? AND other_id = ?)', id, otherId, otherId, id).changes ? null : 'These groups are not related anymore.';
     },
-    configure(id, actor, { description, approval, enemies }) {
+    configure(id, actor, { description, approval, enemies, showFunds, showGames }) {
       if (get(id)?.owner_id !== actor) return false;
       if (description !== undefined) run('UPDATE groups SET description = ? WHERE id = ?', block(description, 1000), id);
       if (approval !== undefined) run('UPDATE groups SET approval = ? WHERE id = ?', approval ? 1 : 0, id);
+      if (showGames !== undefined) run('UPDATE groups SET games_public = ? WHERE id = ?', showGames ? 1 : 0, id);
+      if (showFunds !== undefined) run('UPDATE groups SET funds_public = ? WHERE id = ?', showFunds ? 1 : 0, id);
       if (enemies !== undefined) run('UPDATE groups SET enemies = ? WHERE id = ?', enemies ? 1 : 0, id);
       return true;
     },

@@ -11,8 +11,6 @@ function cut(s, opening) {
   return s.slice(0, from) + s.slice(to);
 }
 
-const NOTICE = 'Purchases with real money are not available on this site.';
-
 export function moneyContent(content) {
   let s = cut(cut(content, '<div id="Promotion_tab"'), '<div id="AdContainer"');
   s = replaceOnce(s, /<li class="SquareTabGray" contentid="Promotion_tab">[\s\S]*?<\/li>/, '', 'promotion tab');
@@ -21,17 +19,34 @@ export function moneyContent(content) {
 }
 
 export function robuxContent(content) {
-  let s = content.replace(/<a [^>]*class="([^"]*robux-buy)"[^>]*>([\s\S]*?)<\/a>/g, (m, classes, label) => `<button type=button class="${classes}" disabled>${label}</button>`);
-  if (/PaymentMethods|<a [^>]*robux-buy/i.test(s)) throw new Error('robux buttons were not all switched off');
+  let s = content.replace(/<a href="[^"]*PaymentMethods\?ap=(\d+)[^"]*" class="([^"]*robux-buy)">[^<]*<\/a>/g, '<a href="/upgrades/paymentmethods?ap=$1" class="$2">Free</a>');
+  if (/\$\d/.test(s)) throw new Error('robux buttons still show a price');
   for (const picture of [/<div class=logo-tagline>[\s\S]*?<\/div>/, /<img src=\S*img_richman\.png[^>]*>/]) s = replaceOnce(s, picture, '', 'missing robux picture');
-  return replaceOnce(s, /<div class=robux-containter-updated>/, `<div class="section-content">${NOTICE}</div><div class=robux-containter-updated>`, 'robux list');
+  return s;
 }
 
 export function membershipContent(content) {
-  let s = content.replace(/<a data-pid=\d+[^>]*class="btn-medium btn-primary product-button">([^<]*)<\/a>/g, '<span class="btn-medium btn-disabled-primary">$1</span>');
-  if (s.includes('data-pid')) throw new Error('membership buttons were not all switched off');
+  let s = content.replace(/(<a data-pid=\d+[^>]*class="btn-medium btn-primary product-button">)[^<]*/g, '$1Free');
+  s = replaceOnce(s, /(<div id=UserDataInfo data-auth=)false data-active-bc=false/, '$1true data-active-bc=@@active@@', 'viewer');
+  s = replaceOnce(s, /(<tbody class=product-grid><tr><td colspan=2 class="product-cell divider-left">)/, '$1@@raw:cancel@@', 'free column');
   s = cut(s, '<div class=right-column>');
-  s = replaceOnce(s, /<div class=left-column>/, `<div class=status-confirm>${NOTICE}</div><div class=left-column>`, 'membership table');
+  return `<div id="Body" class="body-width">${s}</div>`;
+}
+
+export function paymentContent(content) {
+  let s = cut(content.replace(/<script[\s\S]*?<\/script>/g, ''), '<div id=certifications>');
+  s = replaceOnce(s, /(<div id=payment-header><h1>)[^<]*/, '$1@@heading@@', 'heading');
+  s = cut(s, '<div id=payment-progress-container>');
+  s = cut(s, '<div id=selectedBcProduct');
+  s = replaceOnce(s, /(<div id=selectedProduct[\s\S]*?)<img src=[^ >]+ alt=[^ >]+>([\s\S]*?<h2 class=product-name>)[^<]*<\/h2>/, '$1<img src="@@picture@@" alt="">$2@@product@@</h2>@@raw:duration@@', 'product');
+  s = replaceOnce(s, /<div id=supercharge>/, '@@raw:supercharge@@<div id=supercharge>', 'add-on');
+  const [from, to] = region(s, '<div id=supercharge>');
+  s = s.slice(0, from) + s.slice(to);
+  s = replaceOnce(s, /(<div id=selected-product[^>]*><span class=name>)[^<]*(<\/span>\s*<span class=price>)[^<]*/, '$1@@product@@$2Free', 'cart');
+  s = replaceOnce(s, /(<span id=summary-total-value class=price>)[^<]*/, '$1Free', 'total');
+  const [start, end] = region(s, '<div id=payment-method>');
+  s = `${s.slice(0, start)}<div id=payment-method>@@raw:order@@</div>${s.slice(end)}`;
+  if (/creditCard|\$\d|RequestVerification/.test(s)) throw new Error('the payment form was not removed');
   return `<div id="Body" class="body-width">${s}</div>`;
 }
 

@@ -275,7 +275,7 @@ export function createThumbnails({ missing = () => 0, assetFile = async () => nu
       if (!rcc || !file) return null;
       const { mtimeMs } = fs.statSync(file);
       const [w, h] = width > height * 1.2 ? PLACE_SIZES[1] : PLACE_SIZES[0];
-      return cached(`place-${id}-${Math.floor(mtimeMs)}-${w}-s2.png`, () => queued(() => render('Place', [`${apiOrigin.replace('//api.', '//assetgame.')}/asset/?id=${id}`, 'PNG', w, h, `${wwwOrigin}/`, id], 0, id)));
+      return cached(`place-${id}-${Math.floor(mtimeMs)}-${w}-s3.png`, () => queued(() => render('Place', [`${apiOrigin.replace('//api.', '//assetgame.')}/asset/?id=${id}`, 'PNG', w, h, `${wwwOrigin}/`, id], 0, id)));
     },
     asset(id, width, bundle = false) {
       const [w, h] = ASSET_SIZES.find(([s]) => s >= width) ?? ASSET_SIZES.at(-1);

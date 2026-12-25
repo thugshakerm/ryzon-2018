@@ -94,6 +94,16 @@ export function zipMember(zip, name) {
   throw new Error(`${name} not in archive`);
 }
 
+export function tarMember(tar, name) {
+  for (let at = 0; at + 512 <= tar.length && tar[at] !== 0;) {
+    const text = (from, length) => tar.toString('latin1', at + from, at + from + length).split('\0')[0].trim();
+    const size = parseInt(text(124, 12), 8);
+    if (text(0, 100) === name) return Buffer.from(tar.subarray(at + 512, at + 512 + size));
+    at += 512 + Math.ceil(size / 512) * 512;
+  }
+  throw new Error(`${name} not in archive`);
+}
+
 export function withoutEmailKeys(buf) {
   if (!buf.includes('/cdn-cgi/l/email-protection')) return buf;
   return Buffer.from(buf.toString('latin1').replace(/(email-protection#|data-cfemail=")[0-9a-f]+/g, '$1'), 'latin1');
@@ -106,6 +116,8 @@ async function fromSource(source) {
     if (!archives.has(zip[1])) archives.set(zip[1], get(zip[1]));
     return zipMember(await archives.get(zip[1]), zip[2]);
   }
+  const tar = /^tgz:(.+?)!(.+)$/.exec(source);
+  if (tar) return tarMember(gunzipSync(await get(tar[1])), tar[2]);
   const inline = /^cssdata:(.+?)!(.+)$/.exec(source);
   if (inline) {
     const css = (await get(inline[1])).toString('utf8');
@@ -138,6 +150,7 @@ async function main() {
   const bundles = await readJson('bundles.json');
   const libs = await readJson('libs.json');
   const assets = await readJson('assets.json');
+  const places = await readJson('places.json');
   let downloaded = 0;
 
   for (const c of captures) {
@@ -148,6 +161,9 @@ async function main() {
   }
   for (const a of assets) {
     if (await pinned(cdnFile(a.url), a.sha256, () => fromSource(a.source))) downloaded++;
+  }
+  for (const p of places) {
+    if (await pinned(path.join(vendor, 'places', p.file), p.sha256, () => fromSource(p.source))) downloaded++;
   }
 
   const wanted = new Set();

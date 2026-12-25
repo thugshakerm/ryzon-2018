@@ -13,7 +13,7 @@ function cut(s, opening) {
 
 export function developContent(content, slots) {
   let s = content;
-  for (const gone of ['<div id=TosAgreementInfo', '<div id=GroupCreationsTabLink', '<div id=DevExTabLink', '<div id=GroupCreationsTab ', '<div id=DeveloperExchangeTab', '<div id=AlertMessage', '<div id=AdPreviewModal', '<div class="PlaceSelectorModal']) s = cut(s, gone);
+  for (const gone of ['<div id=TosAgreementInfo', '<div id=DevExTabLink', '<div id=GroupCreationsTab ', '<div id=DeveloperExchangeTab', '<div id=AlertMessage', '<div id=AdPreviewModal', '<div class="PlaceSelectorModal']) s = cut(s, gone);
   s = replaceOnce(s, /<input name=__RequestVerificationToken[^>]*>/, '', 'request token');
   s = replaceOnce(s, /<li><a href=[^ >]*RobloxStudioLauncherBeta\.exe[^>]*>Download<\/a>/, '', 'studio download');
   const first = s.indexOf('<table class=item-table');
@@ -32,8 +32,9 @@ export function developContent(content, slots) {
   s = replaceOnce(s, /<a [^>]*places\/0\/stats[^>]*>Developer Stats<\/a>/, '', 'stats link');
   const [from, to] = region(s, '<div id=LibraryTab>');
   s = `${s.slice(0, from)}<div id=LibraryTab@@raw:libraryClass@@>@@raw:library@@</div>${s.slice(to)}`;
-  s = replaceOnce(s, /<div id=MyCreationsTabLink class=tab-active data-url=\/develop>My Creations<\/div>/, '<div id=MyCreationsTabLink@@raw:creationsClass@@><a href=/develop>My Creations</a></div>', 'creations tab');
-  s = replaceOnce(s, /<div id=LibraryTabLink[^>]*>Library<\/div>/, '<div id=LibraryTabLink@@raw:libraryClass@@><a href=/develop/library>Library</a></div>', 'library tab');
-  s = replaceOnce(s, /<div id=MyCreationsTab class=tab-active>/, '<div id=MyCreationsTab@@raw:creationsClass@@>', 'creations panel');
+  s = replaceOnce(s, /<div id=MyCreationsTabLink class=tab-active data-url=\/develop>My Creations<\/div>/, '<div id=MyCreationsTabLink@@raw:creationsClass@@><a onclick="event.stopPropagation()" href=/develop>My Creations</a></div>', 'creations tab');
+  s = replaceOnce(s, /<div id=GroupCreationsTabLink[^>]*>Group Creations<\/div>/, '@@raw:groupTab@@', 'group creations tab');
+  s = replaceOnce(s, /<div id=LibraryTabLink[^>]*>Library<\/div>/, '<div id=LibraryTabLink@@raw:libraryClass@@><a onclick="event.stopPropagation()" href=/develop/library>Library</a></div>', 'library tab');
+  s = replaceOnce(s, /<div id=MyCreationsTab class=tab-active>/, '<div id=@@panel@@@@raw:panelClass@@>', 'creations panel');
   return cut(s, '<div class=Ads_WideSkyscraper');
 }

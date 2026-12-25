@@ -23,7 +23,8 @@ export function placeInfo(dir, id) {
     name: String(meta.name ?? `Place ${id}`),
     description: String(meta.description ?? ''),
     creatorId: Number(meta.creatorId ?? 1),
-    creatorName: String(meta.creatorName ?? 'RYZON'),
+    groupId: Number(meta.groupId) || null,
+    creatorName: String((meta.groupId ? meta.groupName : meta.creatorName) ?? 'RYZON'),
     avatarType: ['MorphToR6', 'MorphToR15'].includes(meta.avatarType) ? meta.avatarType : 'PlayerChoice',
   };
 }
@@ -226,7 +227,7 @@ const integer = (value, fallback) => {
   return Number.isSafeInteger(n) ? n : fallback;
 };
 
-export function createGameServices({ products, shop, db, site, config, now, readBody, json, session, csrfOk, onFriendship }) {
+export function createGameServices({ mayManage = (place, userId) => place.creatorId === userId, products, shop, db, site, config, now, readBody, json, session, csrfOk, onFriendship }) {
   const stores = createDataStores(db);
   const social = createSocial(db, now, onFriendship);
   const filter = createChatFilter(path.join(config.gameDir, 'chatfilter.txt'));
@@ -390,7 +391,7 @@ export function createGameServices({ products, shop, db, site, config, now, read
     const manage = /^\/users\/(\d+)\/canmanage\/(\d+)$/.exec(lp);
     if (manage) {
       const place = placeInfo(places, Number(manage[2]));
-      return json(res, 200, { Success: true, CanManage: Boolean(place) && place.creatorId === Number(manage[1]) });
+      return json(res, 200, { Success: true, CanManage: Boolean(place) && mayManage(place, Number(manage[1])) });
     }
     const friends = /^\/users\/(\d+)\/friends$/.exec(lp);
     if (friends) {

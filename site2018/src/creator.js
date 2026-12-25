@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { baseplate } from './baseplate.js';
 import { slug } from './games.js';
 import { escapeHtml, render } from './templates.js';
 
@@ -9,13 +10,6 @@ const PICTURE_MAX = 4 * 1024 * 1024;
 const BINARY = Buffer.from([0x3c, 0x72, 0x6f, 0x62, 0x6c, 0x6f, 0x78, 0x21, 0x89, 0xff, 0x0d, 0x0a, 0x1a, 0x0a]);
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const AVATAR_TYPES = ['PlayerChoice', 'MorphToR6', 'MorphToR15'];
-const BASEPLATE = `<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" version="4">
-<Item class="Workspace" referent="RBX0"><Properties><string name="Name">Workspace</string></Properties>
-<Item class="Part" referent="RBX1"><Properties><string name="Name">Baseplate</string><bool name="Anchored">true</bool><bool name="Locked">true</bool><int name="BrickColor">199</int><CoordinateFrame name="CFrame"><X>0</X><Y>-10</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><token name="TopSurface">3</token><Vector3 name="size"><X>512</X><Y>20</Y><Z>512</Z></Vector3></Properties></Item>
-<Item class="SpawnLocation" referent="RBX2"><Properties><string name="Name">SpawnLocation</string><bool name="Anchored">true</bool><int name="BrickColor">194</int><CoordinateFrame name="CFrame"><X>0</X><Y>0.5</Y><Z>0</Z><R00>1</R00><R01>0</R01><R02>0</R02><R10>0</R10><R11>1</R11><R12>0</R12><R20>0</R20><R21>0</R21><R22>1</R22></CoordinateFrame><Vector3 name="size"><X>12</X><Y>1</Y><Z>12</Z></Vector3></Properties></Item>
-</Item></roblox>
-`;
-
 export function placeKind(data) {
   if (data.length > 32 && data.subarray(0, BINARY.length).equals(BINARY)) return 'rbxl';
   const text = data.subarray(0, 512).toString('utf8').replace(/^\uFEFF/, '').trimStart();
@@ -40,7 +34,7 @@ function writeAtomic(file, data) {
   fs.renameSync(tmp, file);
 }
 
-export function createPlaces({ dir, games }) {
+export function createPlaces({ dir, games, groups = null }) {
   fs.mkdirSync(dir, { recursive: true });
   const file = (id, ext) => path.join(dir, `${id}.${ext}`);
   const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
@@ -55,16 +49,18 @@ export function createPlaces({ dir, games }) {
   return {
     owned: (userId, id) => {
       const g = games.game(id);
-      return g && g.creatorId === userId ? g : null;
+      return g && games.mayManage(g, userId) ? g : null;
     },
-    create(user, { name, description = '', avatarType = 'PlayerChoice' }) {
+    create(user, { name, description = '', avatarType = 'PlayerChoice', groupId = null }) {
+      const group = groupId ? groups?.get(groupId) : null;
+      if (groupId && !groups?.can(groupId, user.id, 'CanManageGroupGames')) return { error: 'You do not have permission to create games for this group.' };
       const title = clean(name, 50).replace(/\n/g, ' ');
       if (!title) return { error: 'Your place needs a name.' };
-      if (games.createdBy(user.id).length >= PLACE_LIMIT) return { error: `You can have up to ${PLACE_LIMIT} places.` };
+      if ((group ? games.ofGroup(group.id) : games.createdBy(user.id)).length >= PLACE_LIMIT) return { error: `${group ? 'A group' : 'You'} can have up to ${PLACE_LIMIT} places.` };
       const used = fs.readdirSync(dir).map((n) => Number(/^(\d+)\./.exec(n)?.[1] ?? 0));
       const id = Math.max(0, ...used) + 1;
-      writeAtomic(file(id, 'json'), JSON.stringify({ name: title, description: clean(description, 1000), avatarType: AVATAR_TYPES.includes(avatarType) ? avatarType : 'PlayerChoice', creatorId: user.id, creatorName: user.username }));
-      writeAtomic(file(id, 'rbxlx'), BASEPLATE);
+      writeAtomic(file(id, 'json'), JSON.stringify({ name: title, description: clean(description, 1000), avatarType: AVATAR_TYPES.includes(avatarType) ? avatarType : 'PlayerChoice', creatorId: user.id, creatorName: user.username, ...(group ? { groupId: group.id, groupName: group.name } : {}) }));
+      writeAtomic(file(id, 'rbxlx'), baseplate());
       return { id };
     },
     configure(id, { name, description, avatarType }) {
@@ -101,7 +97,7 @@ const LIBRARY = [[10, 'Models'], [13, 'Decals'], [3, 'Audio'], [40, 'Meshes'], [
 const LIBRARY_PAGE = 42;
 const ORDERS = [['relevance', 'Relevance'], ['updated', 'Recently updated'], ['name', 'Name']];
 
-export function createCreatorPages({ market, membershipOf, review, places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null }) {
+export function createCreatorPages({ redirect, market, membershipOf, review, places, games, gameServers, templates, page, json, html, csrfOk, form, version, count, placeImage, creations = () => null, groups = null }) {
   const t = templates.pages.develop;
   const day = (ms) => new Date(ms).toLocaleDateString('en-US', { timeZone: 'UTC' });
   const types = { PlayerChoice: 'Player Choice', MorphToR6: 'R6', MorphToR15: 'R15' };
@@ -113,18 +109,23 @@ export function createCreatorPages({ market, membershipOf, review, places, games
   const field = (id, label, control) => `<div class=place-field><label class=form-label for=${id}>${label}</label>${control}</div>`;
   const fields = (g) => `${field('place-name', 'Name:', `<input id=place-name name=name class="text-box text-box-medium" maxlength=50 required value="${escapeHtml(g.name ?? '')}">`)}${field('place-description', 'Description:', `<textarea id=place-description name=description class=text-box rows=8 maxlength=1000>${escapeHtml(g.description ?? '')}</textarea>`)}${field('place-avatar', 'Avatar Type:', `<select id=place-avatar name=avatarType class=form-select>${Object.entries(types).map(([v, label]) => `<option value=${v}${g.avatarType === v ? ' selected' : ''}>${label}</option>`).join('')}</select>`)}`;
 
-  function develop(req, res, user, params) {
+  const groupsOf = (user) => (groups ? groups.of(user.id).filter((g) => ['CanCreateItems', 'CanManageItems', 'CanManageGroupGames'].some((right) => groups.can(g.id, user.id, right))) : []);
+  const groupTab = (user, on) => (groupsOf(user).length ? `<div id=GroupCreationsTabLink${on ? ' class=tab-active' : ''}><a onclick="event.stopPropagation()" href=/develop/groups>Group Creations</a></div>` : '');
+
+  function develop(req, res, user, params, group = null) {
+    const base = group ? `/develop/groups/${group.id}` : '/develop';
     const view = params.get('page') ? `Page=${params.get('page').toLowerCase()}` : `View=${Number(params.get('view')) || 9}`;
     const [selected, heading] = VIEWS.find(([v]) => v === view) ?? VIEWS[0];
     const isPlaces = selected === 'View=9' || selected === 'Page=universes';
-    const list = isPlaces ? games.createdBy(user.id).sort((a, b) => b.updated - a.updated) : [];
+    const list = isPlaces ? (group ? games.ofGroup(group.id) : games.createdBy(user.id)).sort((a, b) => b.updated - a.updated) : [];
     const rows = list.map((g) => render(t.placeRow, { placeId: g.id, rowType: selected === 'View=9' ? 'game' : 'universes', gameUrl: `/games/${g.id}/${g.slug}`, picture: placeImage(g.id, 69, 69), placeName: g.name, updated: day(g.updated), visits: count(g.visits), playing: count(g.players) })).join('');
-    const made = creations(user, Number(selected.slice(5)));
-    send(req, res, user, { title: 'Develop', path: '/develop' }, render(t.content, {
-      heading, rows: rows || made?.rows || `<p class=no-creations>You haven't created any ${escapeHtml(heading.toLowerCase())}.${isPlaces ? ' <a href=/create>See how to get started</a>' : ''}</p>`,
-      creationsClass: ' class=tab-active', libraryClass: '', library: '',
-      menu: VIEWS.map(([v, label]) => `<a href="/develop?${v}" class="tab-item${v === selected ? ' tab-item-selected' : ''}">${label}</a>`).join(''),
-      createButton: isPlaces ? '<a href=/places/create id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>' : made?.button ?? '',
+    const made = creations(user, Number(selected.slice(5)), group);
+    const chooser = group ? `<div class=groups-dropdown-container data-get-url=/develop/groups><label class=sort-label for=SelectedGroupId>Select Group:</label> <select id=SelectedGroupId name=SelectedGroupId>${groupsOf(user).map((g) => `<option value=${g.id}${g.id === group.id ? ' selected' : ''}>${escapeHtml(g.name)}</option>`).join('')}</select></div>` : '';
+    send(req, res, user, { title: 'Develop', path: base }, render(t.content, {
+      heading, rows: rows || made?.rows || `<p class=no-creations>${group ? 'This group hasn\'t' : 'You haven\'t'} created any ${escapeHtml(heading.toLowerCase())}.${isPlaces ? ' <a href=/create>See how to get started</a>' : ''}</p>`,
+      panel: group ? 'GroupCreationsTab' : 'MyCreationsTab', panelClass: ' class=tab-active', groupTab: groupTab(user, Boolean(group)), creationsClass: group ? '' : ' class=tab-active', libraryClass: '', library: '',
+      menu: chooser + VIEWS.map(([v, label]) => `<a href="${base}?${v}" class="tab-item${v === selected ? ' tab-item-selected' : ''}">${label}</a>`).join(''),
+      createButton: isPlaces ? (group && !groups.can(group.id, user.id, 'CanManageGroupGames') ? '' : `<a href="/places/create${group ? `?groupId=${group.id}` : ''}" id=CreatePlace class="create-new-button btn-medium btn-primary">Create New Place</a>`) : made?.button ?? '',
     }));
   }
 
@@ -141,18 +142,19 @@ export function createCreatorPages({ market, membershipOf, review, places, games
     const cards = found.slice((at - 1) * LIBRARY_PAGE, at * LIBRARY_PAGE).map((item) => {
       const name = escapeHtml(item.name);
       const url = `/library/${item.id}/${slug(item.name)}`;
-      const overlay = ['', 'bc', 'tbc', 'obc'][item.creatorId ? membershipOf(item.creatorId) : 0];
-      const maker = item.creatorId ? `<a class=notranslate href="/users/${item.creatorId}/profile">${escapeHtml(item.creatorName ?? '')}</a>` : '<span>Ryzon</span>';
+      const overlay = ['', 'bc', 'tbc', 'obc'][item.creatorId && !item.groupId ? membershipOf(item.creatorId) : 0];
+      const maker = item.groupId ? `<a class=notranslate href="/groups/${item.groupId}/${slug(item.groupName)}">${escapeHtml(item.groupName)}</a>` : item.creatorId ? `<a class=notranslate href="/users/${item.creatorId}/profile">${escapeHtml(item.creatorName ?? '')}</a>` : '<span>Ryzon</span>';
       const price = item.offSale ? '<span class=NotAPrice>Off Sale</span>' : item.price ? `<span class=robux-price>R$ ${count(item.price)}</span>` : '<span class=NotAPrice>Free</span>';
       return `<div class="CatalogItemOuter SmallOuter"><div class="SmallCatalogItemView SmallView"><div class="CatalogItemInner SmallInner"><div class="roblox-item-image image-small"><div class=item-image-wrapper><a href="${url}"><img title="${name}" alt="${name}" src="/asset-thumbnail/image?assetId=${item.id}&amp;width=110&amp;height=110&amp;format=png" width=110 height=110></a>${overlay ? `<img class=bc-overlay alt="" src="/images/Icons/overlay_${overlay}Only.png">` : ''}</div></div><div id=textDisplay><div class="CatalogItemName notranslate"><a class="name notranslate" href="${url}" title="${name}">${name}</a></div><div>${price}</div></div><div class=CatalogHoverContent>${info('Creator:', maker)}${item.added ? info('Updated:', day(item.added)) : ''}</div></div></div></div>`;
     }).join('');
     const pager = pages > 1 ? `<div class="PagingContainerDivTop pager-holder">${at > 1 ? `<a class=pager-previous href="${to({ PageNumber: at - 1 })}">Previous</a>` : ''} <span>Page ${at} of ${pages}</span> ${at < pages ? `<a class=pager-next href="${to({ PageNumber: at + 1 })}">Next</a>` : ''}</div>` : '';
     const content = `<div id=catalog><div class=left-nav-menu><h2 class=filter-title>Category</h2><ul>${LIBRARY.map(([id, name]) => `<li><a href="/develop/library?Category=${id}"${id === type ? ' class=selected' : ''}>${name}</a>`).join('')}</ul></div><div class=right-content><form class=CatalogSearchBar action=/develop/library><input type=hidden name=Category value=${type}><input name=Keyword class="translate text-box text-box-small" maxlength=50 placeholder="Search ${label}" value="${escapeHtml(keyword)}"> <select name=Sort onchange=this.form.submit()>${ORDERS.map(([id, name]) => `<option value=${id}${id === order ? ' selected' : ''}>${name}</option>`).join('')}</select> <button type=submit class="btn-control btn-control-small">Search</button></form><h2>${label}</h2><p>${found.length ? `Showing ${count((at - 1) * LIBRARY_PAGE + 1)} - ${count(Math.min(at * LIBRARY_PAGE, found.length))} of ${count(found.length)} results` : 'No results found.'}</p><div class=library-items>${cards}</div>${pager}</div><div style=clear:both></div></div>`;
-    send(req, res, user, { title: 'Library', path: '/develop/library', pageScripts: '' }, render(t.content.replace(/<script>[\s\S]*?<\/script>/g, ''), { heading: '', rows: '', menu: '', createButton: '', creationsClass: '', libraryClass: ' class=tab-active', library: content }));
+    send(req, res, user, { title: 'Library', path: '/develop/library', pageScripts: '' }, render(t.content.replace(/<script>[\s\S]*?<\/script>/g, ''), { heading: '', rows: '', menu: '', createButton: '', panel: 'MyCreationsTab', panelClass: '', groupTab: groupTab(user, false), creationsClass: '', libraryClass: ' class=tab-active', library: content }));
   }
 
-  function create(req, res, user) {
-    send(req, res, user, { title: 'Create New Place', path: '/places/create' }, `<div id=Body class=body-width><h1>Create New Place</h1><form class=place-form data-post=/places/create>${fields({ name: `${user.username}'s Place` })}${field('place-file', 'Place File:', '<input id=place-file type=file accept=.rbxl,.rbxlx data-upload=file><div class=footnote>Leave this empty to start with a Baseplate.</div>')}${submit('Create Place')} <a class="btn-medium btn-negative" href=/develop>Cancel</a></form></div>`);
+  function create(req, res, user, group) {
+    const back = group ? `/develop/groups/${group.id}` : '/develop';
+    send(req, res, user, { title: 'Create New Place', path: '/places/create' }, `<div id=Body class=body-width><h1>Create New Place</h1><form class=place-form data-post=/places/create>${group ? `<input type=hidden name=groupId value=${group.id}><p>This place will belong to <a href="/groups/${group.id}/${slug(group.name)}">${escapeHtml(group.name)}</a>.</p>` : ''}${fields({ name: `${group ? group.name : user.username}'s Place`.slice(0, 50) })}${field('place-file', 'Place File:', '<input id=place-file type=file accept=.rbxl,.rbxlx data-upload=file><div class=footnote>Leave this empty to start with a Baseplate.</div>')}${submit('Create Place')} <a class="btn-medium btn-negative" href=${back}>Cancel</a></form></div>`);
   }
 
   function update(req, res, user, g) {
@@ -163,15 +165,28 @@ export function createCreatorPages({ market, membershipOf, review, places, games
       ['picture', 'Thumbnail', `<form class=place-form data-upload-to=/places/${g.id}/picture><h2>Thumbnail</h2><img class=place-picture alt="${escapeHtml(g.name)}" src="${picture(576, 324)}"><p>${escapeHtml(review.note('place', g.id))}</p>${field('new-picture', 'Upload a PNG picture:', '<input id=new-picture type=file accept=image/png required>')}${submit('Upload')}</form>`],
       ['servers', 'Servers', `<form class=place-form data-post=/places/${g.id}/shutdown><h2>Servers</h2><p>${count(g.players)} playing now.</p>${submit('Shut Down All Servers')}</form>`],
     ];
-    send(req, res, user, { title: `Configure ${g.name}`, path: `/places/${g.id}/update` }, `<div id=Body class=body-width><h1>Configure Place</h1><p><a href="/games/${g.id}/${g.slug}">${escapeHtml(g.name)}</a></p><div id=configure-place><div class="divider-right menu-area">${tabs.map(([id, label], i) => `<div class="verticaltab${i ? '' : ' selected'}" data-pane=${id}><a href=#nav-${id}>${label}</a></div>`).join('')}<div class=back-to-develop><a class="btn-control btn-control-medium" href=/develop>Back To Develop</a></div></div><div class=configure-content>${tabs.map(([id, , content], i) => `<div class=configure-pane data-pane=${id}${i ? ' style=display:none' : ''}>${content}</div>`).join('')}</div><div style=clear:both></div></div></div>`);
+    send(req, res, user, { title: `Configure ${g.name}`, path: `/places/${g.id}/update` }, `<div id=Body class=body-width><h1>Configure Place</h1><p><a href="/games/${g.id}/${g.slug}">${escapeHtml(g.name)}</a></p><div id=configure-place><div class="divider-right menu-area">${tabs.map(([id, label], i) => `<div class="verticaltab${i ? '' : ' selected'}" data-pane=${id}><a href=#nav-${id}>${label}</a></div>`).join('')}<div class=back-to-develop><a class="btn-control btn-control-medium" href=/develop${g.groupId ? `/groups/${g.groupId}` : ''}>Back To Develop</a></div></div><div class=configure-content>${tabs.map(([id, , content], i) => `<div class=configure-pane data-pane=${id}${i ? ' style=display:none' : ''}>${content}</div>`).join('')}</div><div style=clear:both></div></div></div>`);
   }
 
   return async function handle(req, res, lower, user, params) {
     const place = /^\/places\/(\d+)\/(update|file|picture|shutdown)$/.exec(lower);
     if (req.method === 'GET' || req.method === 'HEAD') {
       if (lower === '/develop') return develop(req, res, user, params), true;
+      const ofGroup = /^\/develop\/groups(?:\/(\d+))?$/.exec(lower);
+      if (ofGroup) {
+        const mine = groupsOf(user);
+        const group = ofGroup[1] ? mine.find((g) => g.id === Number(ofGroup[1])) : mine[0];
+        if (group) develop(req, res, user, params, group);
+        else redirect(res, '/develop');
+        return true;
+      }
       if (lower === '/develop/library') return library(req, res, user, params), true;
-      if (lower === '/places/create') return create(req, res, user), true;
+      if (lower === '/places/create') {
+        const wanted = Number(params.get('groupid')) || 0;
+        const group = wanted ? groups?.get(wanted) : null;
+        if (wanted && !(group && groups.can(wanted, user.id, 'CanManageGroupGames'))) return false;
+        return create(req, res, user, group), true;
+      }
       const g = place?.[2] === 'update' && places.owned(user.id, Number(place[1]));
       if (g) return update(req, res, user, g), true;
       return false;
@@ -188,7 +203,7 @@ export function createCreatorPages({ market, membershipOf, review, places, games
     }
     if (lower === '/places/create') {
       const f = await form(req);
-      const made = places.create(user, { name: f.get('name'), description: f.get('description'), avatarType: f.get('avatartype') });
+      const made = places.create(user, { name: f.get('name'), description: f.get('description'), avatarType: f.get('avatartype'), groupId: Number(f.get('groupid')) || null });
       json(res, made.error ? 400 : 200, made.error ? { success: false, message: made.error } : { success: true, id: made.id, upload: `/places/${made.id}/file`, next: `/places/${made.id}/update` });
       return true;
     }

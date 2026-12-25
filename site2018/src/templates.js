@@ -43,7 +43,7 @@ export function loadTemplates(vendorDir, rewrite, backdrop = '') {
     baseCss: read('base-css.html'),
     itemMenu: read('item-menu.html'),
     pages: {
-      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupadmin', 'groupdetails', 'develop', 'create', 'money', 'robux2019', 'membership', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
+      ...Object.fromEntries(['home', 'games', 'gamedetail', 'friends', 'profile', 'item', 'itemgear', 'bundle', 'badge', 'gamepass', 'catalog', 'usersearch', 'groupsearch', 'groups', 'groupadmin', 'groupdetails', 'develop', 'create', 'money', 'robux2019', 'membership', 'payment', 'robloxbadges', 'terms', 'privacy', 'requesterror', 'inventory', 'favorites', 'messages', 'settings', 'avatar'].map((id) => [id, page(id)])),
     },
   };
 }

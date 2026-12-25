@@ -21,7 +21,7 @@ const CLUB = 'You must be a Builders Club member to';
 
 const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
 
-export function createCreations({ db, now, dir, origin, review, taken = () => false }) {
+export function createCreations({ db, now, dir, origin, review, taken = () => false, groups = null }) {
   fs.mkdirSync(dir, { recursive: true });
   db.exec(`
     CREATE TABLE IF NOT EXISTS creations (
@@ -36,27 +36,30 @@ export function createCreations({ db, now, dir, origin, review, taken = () => fa
     );
     CREATE INDEX IF NOT EXISTS creations_creator ON creations (creator_id, type, id);
   `);
-  const ROW = 'SELECT c.id, c.type, c.creator_id AS creatorId, u.username AS creatorName, c.name, c.description, c.price, c.created_at AS created, c.updated_at AS updated FROM creations c JOIN users u ON u.id = c.creator_id';
+  if (!db.prepare('PRAGMA table_info(creations)').all().some((c) => c.name === 'group_id')) db.exec('ALTER TABLE creations ADD COLUMN group_id INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS creations_group ON creations (group_id, type, id) WHERE group_id IS NOT NULL');
+  const ROW = 'SELECT c.id, c.type, c.creator_id AS creatorId, u.username AS creatorName, c.name, c.description, c.price, c.created_at AS created, c.updated_at AS updated, c.group_id AS groupId FROM creations c JOIN users u ON u.id = c.creator_id';
   const q = {
     find: db.prepare(`${ROW} WHERE c.id = ?`),
     all: db.prepare(`${ROW} ORDER BY c.id`),
-    mine: db.prepare(`${ROW} WHERE c.creator_id = ? AND c.type = ? ORDER BY c.updated_at DESC, c.id DESC`),
+    mine: db.prepare(`${ROW} WHERE c.creator_id = ? AND c.type = ? AND c.group_id IS NULL ORDER BY c.updated_at DESC, c.id DESC`),
+    ofGroup: db.prepare(`${ROW} WHERE c.group_id = ? AND c.type = ? ORDER BY c.updated_at DESC, c.id DESC`),
     last: db.prepare('SELECT MAX(id) AS id FROM creations'),
     recent: db.prepare('SELECT COUNT(*) AS n FROM creations WHERE creator_id = ? AND created_at > ?'),
-    add: db.prepare('INSERT INTO creations (id, type, creator_id, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    add: db.prepare('INSERT INTO creations (id, type, creator_id, name, created_at, updated_at, group_id) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     change: db.prepare('UPDATE creations SET name = ?, description = ?, price = ?, updated_at = ? WHERE id = ?'),
   };
   let market = null;
 
   const file = (id) => path.join(dir, `${id}.png`);
-  const shape = (row) => row && { ...row, ...CREATION_TYPES[row.type], typeName: CREATION_TYPES[row.type].label, picture: row.id - 1 };
+  const shape = (row) => row && { ...row, ...CREATION_TYPES[row.type], typeName: CREATION_TYPES[row.type].label, picture: row.id - 1, groupName: row.groupId ? groups?.get(row.groupId)?.name ?? '' : null };
   const find = (id) => (Number.isSafeInteger(id) && id >= FIRST_ID && id <= LAST_ID ? shape(q.find.get(id)) ?? null : null);
   const either = (id) => find(id) ?? find(id + 1);
   const approved = (id) => review.state('creation', id) === 'Completed';
 
   function publish(item) {
     if (!approved(item.id)) return market.take('asset', item.id);
-    market.put({ kind: 'asset', id: item.id, name: item.name, type: item.type, description: item.description, price: item.price ?? 0, offSale: item.price === null, creatorId: item.creatorId, creatorName: item.creatorName, added: item.created });
+    market.put({ kind: 'asset', id: item.id, name: item.name, type: item.type, description: item.description, price: item.price ?? 0, offSale: item.price === null, creatorId: item.creatorId, creatorName: item.creatorName, groupId: item.groupId, groupName: item.groupName, added: item.created });
   }
 
   function mayCreate(type, member) {
@@ -82,7 +85,7 @@ export function createCreations({ db, now, dir, origin, review, taken = () => fa
     find,
     attach(to) {
       market = to;
-      q.sales = db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE kind = 'sale' AND item_kind = 'asset' AND item_id = ?");
+      q.sales = db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE kind = 'purchase' AND item_kind = 'asset' AND item_id = ?");
       for (const row of q.all.all()) publish(shape(row));
       review.watch((kind, id) => {
         const item = kind === 'creation' ? find(id) : null;
@@ -92,10 +95,13 @@ export function createCreations({ db, now, dir, origin, review, taken = () => fa
     mayCreate,
     used: (id) => either(id)?.name ?? null,
     createdBy: (userId, type) => q.mine.all(userId, type).map(shape),
+    ofGroup: (groupId, type) => q.ofGroup.all(groupId, type).map(shape),
+    mayManage: (item, userId) => (item.groupId ? Boolean(groups?.can(item.groupId, userId, 'CanManageItems')) : item.creatorId === userId),
     sales: (id) => q.sales.get(id).n,
     approved,
     pictureFile: (id) => file(id),
-    create(user, { type, name, member }, picture) {
+    create(user, { type, name, member, groupId = null }, picture) {
+      if (groupId && !groups?.can(groupId, user.id, 'CanCreateItems')) return { error: 'You do not have permission to create items for this group.' };
       const refused = mayCreate(type, member);
       if (refused) return { error: refused };
       const title = clean(name, 50).replace(/\n/g, ' ');
@@ -107,9 +113,9 @@ export function createCreations({ db, now, dir, origin, review, taken = () => fa
       while (taken(id) || taken(id - 1)) id += 2;
       if (id > LAST_ID) return { error: 'No more items can be created.' };
       fs.writeFileSync(file(id), data);
-      q.add.run(id, type, user.id, title, now(), now());
+      q.add.run(id, type, user.id, title, now(), now(), groupId);
       review.submit('creation', id, user.id);
-      market.add(user.id, { kind: 'asset', id });
+      if (!groupId) market.add(user.id, { kind: 'asset', id });
       return { id };
     },
     configure(item, { name, description, sell, price, member }) {

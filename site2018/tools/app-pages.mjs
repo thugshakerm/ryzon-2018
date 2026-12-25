@@ -1,7 +1,7 @@
 import { developContent } from './develop-page.mjs';
 import { createContent } from './create-page.mjs';
 import { productContent } from './product-page.mjs';
-import { badgesContent, documentContent, errorContent, membershipContent, moneyContent, robuxContent } from './info-pages.mjs';
+import { badgesContent, documentContent, errorContent, membershipContent, moneyContent, paymentContent, robuxContent } from './info-pages.mjs';
 import { contentRange, elementEnd, replaceOnce } from './html.mjs';
 
 const AD_BLOCK = /<div (?:class="?[\w -]*"? )?id="?(?:Leaderboard-Abp|Skyscraper-Abp-(?:Left|Right)|GamePageAdDiv)"?[ >]/;
@@ -188,6 +188,7 @@ const APP_PAGES = {
   money: { older: true, root: '<div id="Body"', content: moneyContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___98fa5ae5259022e09d023eb90253ac78'] },
   robux2019: { older: true, signedOut: true, content: robuxContent, css: ['page___21f89fd3c43e32fe2ca2ea29528ca1d2'] },
   membership: { older: true, signedOut: true, root: '<div id=Body class', content: membershipContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___8f2916e7f643ac364bd6a08bff1f2551'] },
+  payment: { older: true, signedOut: true, root: '<div id=Body class', content: paymentContent, css: ['MainCSS___6676c181142ede0d5bf49897d1cd5279', 'page___daf0585ef0579f575e50fe38ab26b46d'] },
   robloxbadges: { older: true, signedOut: true, content: badgesContent },
   terms: { older: true, signedOut: true, content: documentContent },
   privacy: { older: true, signedOut: true, content: documentContent },

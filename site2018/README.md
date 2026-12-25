@@ -28,6 +28,7 @@ The whole setup, with the game server and the web client, is in [SETUP.md](../SE
 | Robux (app view) | December 2018 | miikart archive, 2018 export |
 | Login, Games, Catalog, items (hat, limited, shirt, gear), Bundle, Badge, Game Pass, Library item, Profile, Player and Group search, Builders Club, Roblox badges | August to December 2018 | Common Crawl CC-MAIN-2018-34, -47 and -51 |
 | Group page (Roblox's new design, footer ©2018) with its own CSS and scripts | 16 February 2019, the earliest copy in any public archive. The crawls from November 2018 to January 2019 only have the older design | Common Crawl CC-MAIN-2019-09 |
+| Order page | December 2018 | Common Crawl |
 | Create | November 2018 | Common Crawl |
 | Avatar editor, Inventory, Favorites, Messages, Settings, Develop, Money, Buy Robux, Terms, Privacy | 2017 | hamblo archive, a 2017 browser cache |
 
@@ -38,6 +39,7 @@ These were not in any archive, so they are ours, in the style of the pages aroun
 - `reference/bundles.json` lists the 2018 JS and CSS bundles those pages load (all still on Roblox's CDN), each with the source files its header names.
 - `reference/libs.json` lists jQuery and jQuery Migrate from ajax.aspnetcdn.com.
 - `reference/assets.json` lists images the CSS needs that the CDN no longer serves, taken from a later cache of the same file names (the `site_cache.zip` in the miikart archive) or from the CDN's hashed copies.
+- `reference/places.json` lists Roblox's default Baseplate, which every new place and the first game start from. It is an untouched Studio save from March 2019 at the latest (no copy dated 2018 is public), shipped as a test file in an old release of the `rbx_xml` package. `src/baseplate.js` also serves it in place of the handmade baseplates earlier versions wrote, unless they were edited.
 - `vendor/missing.json` lists what is still unavailable after a fetch.
 
 ## CDN mirror
@@ -93,7 +95,11 @@ The signed-out front page is ours, not Roblox's: a plain white page with a Log I
 | `src/economy.js`, `market.js`, `trading.js` | Robux, limiteds, resales, trades, the catalog and the Money and trade endpoints |
 | `src/reports.js` | abuse reports from the site and from inside games |
 
-Badges and passes are free. Catalog items cost Robux, which can only be earned on the site: no real money is handled.
+Badges are free. A game pass costs what its creator sets on its Configure page (0 is free), and it can be bought on the site or inside the game. No real money is handled anywhere.
+
+### Free Robux and Builders Club
+
+Buy Robux and the Builders Club page are Roblox's, with every price replaced by Free, and the order page is Roblox's December 2018 one without its card and address fields (`src/upgrades.js`). An order adds 400 to 10,000 Robux, 10% more for members, and can add a membership. There is no limit on orders. A membership stays until it is changed or cancelled on the Builders Club page, and the first one pays the 100 Robux signing bonus once. It also sets how many groups someone can be in: 5 without Builders Club, then 10, 20 and 100. Creating a group needs Builders Club.
 
 `npm run reports` prints the latest abuse reports (`npm run reports -- 200` for more). In-game ones include the chat log the RCC sends.
 
@@ -254,7 +260,8 @@ Games run on Roblox's own 2018 RCCService (`../rcc2018`). The site keeps it busy
 `src/gameservices.js` answers the web calls the 2018 game server and client make: data stores (`gamepersistence.<domain>`: get, set, increment, update, remove and ordered pages), the old player data blobs, the chat filter, friends, follows, blocks, product info and place checks.
 
 - Forgot Password (`src/recovery.js`) emails a one-use link that lasts an hour, through the mail server in `MAIL_HOST`, `MAIL_PORT` (587, or 465 for TLS from the start), `MAIL_USER`, `MAIL_PASSWORD` and `MAIL_FROM`. Without them, or when an email fails, the request appears in the admin panel under Password Resets, where staff can make a reset link by hand. Only accounts with an email saved in Settings can be found by email.
-- Group Admin (`src/groupadmin.js`) is Roblox's 2019 page with Roblox's own script. Its Revenue, Payouts and Social Links tabs are left out because groups here have no funds or links.
+- Group Admin (`src/groupadmin.js`) is Roblox's 2019 page with Roblox's own script. Its Social Links tab is left out because groups here have no links.
+- Group funds (`src/groupfunds.js`): shirts, T-shirts, pants, game passes and games can belong to a group (Develop > Group Creations). A sale pays 70% to the group after the same hold as any sale. Revenue shows the totals and every sale. Payouts pays members once, or gives up to 20 members a share of every sale; a member who leaves loses theirs. The owner decides which ranks may create items, manage items, manage games and spend the funds, on the Roles tab.
 - `RCC_ACCESS_KEY` must equal the RCC's `AccessKey` registry value. Data stores and the chat filter refuse every call without it, and refuse everything when it isn't set.
 - `game/places/<id>.json` (`name`, `description`, `creatorId`, `creatorName`) describes the place in `game/places/<id>.rbxlx`.
 - `game/chatfilter.txt`, one word or phrase per line, is hidden in chat. Without it nothing is filtered.

@@ -160,7 +160,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const rows = games.all().sort((a, b) => b.players - a.players || b.visits - a.visits).map((g) => {
         const down = staff.takedown(g.id);
         const job = gameServers.jobs.get(g.id);
-        return [g.id, `<a href="/games/${g.id}/${g.slug}">${e(g.name)}</a>`, person(g.creatorId, q.user.get(g.creatorId)?.username), g.players, g.visits.toLocaleString('en-US'), down ? pill('Taken down', 'bad') : job ? pill(job.state, 'good') : '',
+        return [g.id, `<a href="/games/${g.id}/${g.slug}">${e(g.name)}</a>`, g.groupId ? `<a href="/${e(g.creatorPath)}">${e(g.creatorName)}</a>` : person(g.creatorId, q.user.get(g.creatorId)?.username), g.players, g.visits.toLocaleString('en-US'), down ? pill('Taken down', 'bad') : job ? pill(job.state, 'good') : '',
           `${job ? small(`/admin/games/${g.id}/shutdown`, 'Shut Down', 'Shut down this game\'s servers? Everyone playing will be disconnected.') : ''}${down ? small(`/admin/games/${g.id}/restore`, 'Restore') : small(`/admin/games/${g.id}/takedown`, 'Take Down', 'Take this game down? It will be hidden and nobody can join it.')}`];
       });
       return ['Games', head('Games', 'Shut down servers or take a game off the site') + card('', table(['ID', 'Name', 'Creator', 'Playing', 'Visits', 'Server', ''], rows, 'There are no games.'))];

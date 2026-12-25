@@ -9,6 +9,12 @@ $(function () {
     if (options.type === 'POST' && options.url === '/group/handle-join-request') options.url += '?groupId=' + id;
   });
 
+  $(document).ajaxError(function (event, xhr, options) {
+    if (!/-payout(\/|$)/.test(options.url)) return;
+    var message = xhr.responseJSON && xhr.responseJSON.message;
+    $('#payout-form:visible, #update-distribution-form:visible').find('.error-message').text(message || Roblox.Group.Payout.Resources.error).show();
+  });
+
   tabs.on('click', function () {
     var chosen = this.id;
     tabs.each(function () { $(this).toggleClass('selected', this.id === chosen); });

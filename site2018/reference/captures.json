@@ -318,5 +318,13 @@
     "source": "commoncrawl:crawl-data/CC-MAIN-2018-47/segments/1542039742569.45/warc/CC-MAIN-20181115075207-20181115101207-00081.warc.gz#999485104+14497",
     "sha256": "56f7b96e69c3051c9c1b187482ca546b5b819b8d61572cceddfc511967998411",
     "size": 49042
+  },
+  {
+    "id": "payment",
+    "pageName": "Payment",
+    "captured": "2018-12-21",
+    "source": "https://archive.miikart.co/2018/2018.html_Files/PaymentMethods-2bf01f09be7c5217",
+    "sha256": "45c104c4d331e4bcda7725a41f6e5b9d334a0b41f672a48f7c81da7aa1246707",
+    "size": 42171
   }
 ]

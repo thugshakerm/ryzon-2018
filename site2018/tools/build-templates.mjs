@@ -184,7 +184,7 @@ function homeContent(content, slots) {
     .replace(/data-upvotes=\d+ data-downvotes=\d+/, 'data-upvotes=@@upvotes@@ data-downvotes=@@downvotes@@')
     .replace(/(class=vote-down-count>)[\d,]+/, '$1@@downvotesText@@')
     .replace(/(class=vote-up-count>)[\d,]+/, '$1@@upvotesText@@')
-    .replace(/\/users\/\d+\/profile ng-non-bindable>[^<]*/, '/users/@@creatorId@@/profile ng-non-bindable>@@creatorName@@');
+    .replace(/\/users\/\d+\/profile ng-non-bindable>[^<]*/, '/@@creatorPath@@ ng-non-bindable>@@creatorName@@');
   s = s.replace(activity[0], `${activity[1]}@@raw:friendActivityItems@@${activity[3]}`);
 
   s = replaceOnce(s, /<div id=friend-activity class="?([^">]*)"?>/, '<div id=friend-activity class="$1 @@friendActivityHidden@@">', 'friend activity section');
@@ -231,7 +231,7 @@ function gameDetailContent(content) {
   s = cutBetween(s, '<li id=tab-leaderboards', '<li id=tab-game-instances', '', 'leaderboards tab');
   s = cutBetween(s, '<div class=tab-pane id=leaderboards>', '<div class="tab-pane game-instances"', '', 'leaderboards');
   s = cutBetween(s, '<div id=rbx-vip-servers', '<div id=rbx-friends-running-games', '', 'servers tab private servers');
-  s = replaceOnce(s, /(<div class=game-creator><span class=text-label>By<\/span>\s*<a class=text-name href=)"[^"]*">[^<]*/, '$1"https://web.roblox.com/users/@@creatorId@@/profile">@@creatorName@@', 'creator');
+  s = replaceOnce(s, /(<div class=game-creator><span class=text-label>By<\/span>\s*<a class=text-name href=)"[^"]*">[^<]*/, '$1"https://web.roblox.com/@@creatorPath@@">@@creatorName@@', 'creator');
   s = replaceOnce(s, /<span title=[\d,]+ class="text-favorite favoriteCount [\d,]+" id=result>[^<]*/, '<span title=@@favorites@@ class="text-favorite favoriteCount @@favorites@@" id=result>@@favoritesText@@', 'favorites');
   s = replaceOnce(s, /id=favorite-icon class=icon-favorite>/, 'id=favorite-icon class="icon-favorite @@favorited@@">', 'favorite icon');
   s = replaceOnce(s, /data-original-title="Add to Favorites"/, 'data-original-title="@@favoriteLabel@@"', 'favorite label');

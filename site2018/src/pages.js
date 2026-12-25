@@ -9,12 +9,14 @@ import { createCreationPages } from './creationpages.js';
 import { createCopier } from './copier.js';
 import { createRoblox } from './roblox.js';
 import { createEconomy } from './economy.js';
+import { createGroupFunds } from './groupfunds.js';
 import { createMarket } from './market.js';
 import { createTrading } from './trading.js';
 import { createProductPages, productUrl } from './productpages.js';
 import { createRealPages } from './realpages.js';
 import { createImageLists } from './imagelists.js';
 import { createInfoPages } from './infopages.js';
+import { createUpgrades } from './upgrades.js';
 import { createReportPages } from './reports.js';
 import { createFeed, createFeedView } from './feed.js';
 import { createGroupPages } from './grouppages.js';
@@ -76,7 +78,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       downvotes: g.down,
       upvotesText: count(g.up),
       downvotesText: count(g.down),
-      creatorId: g.creatorId,
+      creatorPath: g.creatorPath,
       creatorName: g.creatorName,
     })).join('');
   }
@@ -90,7 +92,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
         TotalUpVotes: g.up,
         TotalDownVotes: g.down,
         CreatorName: g.creatorName,
-        CreatorAbsoluteUrl: profileUrl(g.creatorId),
+        CreatorAbsoluteUrl: `${www}/${g.creatorPath}`,
         GameDetailReferralUrl: gameUrl(g),
         Thumbnail: { Final: true, Url: placeImage(g.id), RetryUrl: null },
         UseDataSrc: false,
@@ -142,7 +144,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       gameSlug: g.slug,
       gameDescription: g.description,
       gameThumbnail: placeImage(g.id, 420, 230),
-      creatorId: g.creatorId,
+      creatorPath: g.creatorPath,
       creatorName: g.creatorName,
       carouselItems: `<div class="item active"><span><img class=carousel-thumb src="${escapeHtml(placeImage(g.id, 576, 324))}" alt="${escapeHtml(g.name)}"></span></div>`,
       recommendedItems: cards(games.list({ sort: 16, count: 8 }).games.filter((x) => x.id !== g.id).slice(0, 7)),
@@ -260,6 +262,8 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
   const settings = createSettings({ db, social, blocked: (a, b) => real.blockedEither(a, b), changed: onSetting });
   const recovery = createRecovery({ ...common, db, now, mail, templates, site, readBody, visitor });
   const economy = createEconomy({ db, now, limiteds, ...config.economy, trading: { allowed: settings.canTrade, quality: (id) => settings.choice(id, 'trade-value') } });
+  const groupFunds = createGroupFunds({ db, now, groups, economy, pendingMinutes: config.economy?.pendingMinutes });
+  economy.attach(groupFunds);
   const market = createMarket({ db, now, wardrobe, prices, economy });
   avatars.restrict((userId, item) => {
     const known = market.find(item.kind ?? 'asset', item.id);
@@ -268,7 +272,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
   });
   const forums = createForums({ db, now, filter });
   const feed = createFeed({ db, now });
-  const groupPages = createGroupPages({ ...common, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, readBody, membershipOf: economy.membershipOf, setting: settings.choice, user: (id) => q.user.get(id) });
+  const groupPages = createGroupPages({ ...common, games, funds: groupFunds, economyApi: site.origin('economy'), itemUrl: (i) => `${www}/${i.itemKind === 'pass' ? 'game-pass' : 'catalog'}/${i.itemId}/${slug(i.itemName ?? '')}`, onShout: (userId, g) => feed.add(userId, g.status, g.id), review, groups, templates, redirect, sendFile, www, image, profileUrl, readBody, membershipOf: economy.membershipOf, setting: settings.choice, user: (id) => q.user.get(id) });
   const feedView = createFeedView({ template: templates.pages.home.groupFeedItem, www, headshot: (id) => image('headshot', id, 60), emblem: groupPages.emblem, picture: `${site.cdnOrigin('images')}/dcc8386a64c5e9917a5c0cee9f9f166a.png` });
   const real = createRealPages({ ...common, creations, staff, products, groupPages, settings, db, now, templates, site, games, social, avatars, market, purchase: (...a) => trading.purchase(...a), cards, friendTile, image, count, day, short, info });
   const collections = createCollections({ ...common, products, db, info, market, games, avatars, thumbnails, templates, www, itemFavorites: real.favoritesOf, picture: real.names.picture, profileUrl });
@@ -277,9 +281,9 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
     owns: (userId, id) => market.owns(userId, { kind: 'asset', id }),
     buy: (userId, item, price) => market.buy(userId, item, price),
   };
-  const productPages = createProductPages({ ...common, review, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
+  const productPages = createProductPages({ ...common, groups, economy, review, products, games, templates, count, day, placeImage, gameUrl, profileUrl, www, now });
   const infoPages = createInfoPages({ ...common, templates, redirect, news });
-  const trading = createTrading({ ...common, market, avatars, messages, names: real.names, www, cdn: site.cdnOrigin, image, templates, user: (id) => q.user.get(id) });
+  const trading = createTrading({ ...common, groupOf: groups.get, market, avatars, messages, names: real.names, www, cdn: site.cdnOrigin, image, templates, user: (id) => q.user.get(id) });
   const subject = (kind, id) => {
     if (kind === 'feed') {
       const p = feed.find(id);
@@ -314,18 +318,19 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
   });
   copier.start();
   creations.attach(market);
-  const creationPages = createCreationPages({ ...common, creations, review, membershipOf: economy.membershipOf, templates, www, cdn: site.cdnOrigin, count });
+  const creationPages = createCreationPages({ ...common, groups, creations, review, membershipOf: economy.membershipOf, templates, www, cdn: site.cdnOrigin, count });
   const extras = [
     trading.handle,
     creationPages.handle,
     createForumPages({ ...common, forums, staff, games, groups, templates, redirect, www, count, image, profileUrl, membershipOf: economy.membershipOf, now }),
     groupPages.handle,
     infoPages.handle,
+    createUpgrades({ ...common, templates, economy, count, cdn: site.cdnOrigin, now }),
     createAdminPages({ ...common, forums, creations, recovery, copier, roblox, feed, review, gameDir: config.gameDir, site, db, now, staff, reports, news, games, gameServers, economy, market, groups, products, avatars, social, messages, image }),
     createReportPages({ ...common, reports, template: templates.pages.groupadmin, subject, transcript }),
     createMessagePages({ ...common, db, messages, templates, image, profileUrl, canMessage: settings.canMessage }),
     createSettingsPages({ ...common, db, now, settings, templates, site, token }),
-    createCreatorPages({ ...common, market, membershipOf: economy.membershipOf, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games }), games, gameServers, templates, count, placeImage, creations: (u, view) => creationPages.rows(u, view) ?? productPages.creations(u, view) }),
+    createCreatorPages({ ...common, redirect, groups, market, membershipOf: economy.membershipOf, review, places: createPlaces({ dir: path.join(config.gameDir, 'places'), games, groups }), games, gameServers, templates, count, placeImage, creations: (u, view, group) => creationPages.rows(u, view, group) ?? productPages.creations(u, view, group) }),
   ];
   const imageLists = createImageLists({
     json,
@@ -348,7 +353,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       },
     },
   });
-  const MEMBER_PATHS = /^\/(forum(?:\/|$)|create$|build\/|library\/|admin(?:\/|$)|blog$|abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
+  const MEMBER_PATHS = /^\/(currency\/line-items\/|forum(?:\/|$)|create$|build\/|library\/|admin(?:\/|$)|blog$|abusereport\/|trade\/|asset\/(?:resellers|toggle-sale|toggle-profile|\d+\/sales-data)$|help$|develop|info\/|badges\.aspx|upgrades\/|premium\/|transactions$|catalog|bundles|badges\/|game-pass\/|products\/|places|games\/(?:shutdown|getgamepassesinnerpartial|getpromotedproductsinnerpartial)|universes\/|groups?(?:\/|$)|groups\.aspx|account\/|authentication\/|messages\/|notifications\/api|outfits\/|my\/(?:groups\.aspx|groupadmin\.aspx|creategroup\.aspx|money\.aspx|account|settings|messages|avatar|character\.aspx|stuff\.aspx)|users\/(?:\d+\/)?(?:inventory|favorites|profile\/|profile$)|search\/|userblock\/|api\/item\.ashx)/;
 
   async function handle(req, res, url, user) {
     const lower = url.pathname.toLowerCase().replace(/(.)\/+$/, '$1');
@@ -382,7 +387,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       }
       if (place) {
         const g = games.game(Number(place[1]));
-        if (!g || (staff.takedown(g.id) && g.creatorId !== user.id && !staff.rank(user.id))) return false;
+        if (!g || (staff.takedown(g.id) && !games.mayManage(g, user.id) && !staff.rank(user.id))) return false;
         if (lower === '/games/refer') redirect(res, `/games/${g.id}/${g.slug}`);
         else {
           await gameServers.verify();

@@ -8,6 +8,7 @@ export const FEE = 0.3;
 export const MAX_ITEMS = 4;
 export const MAX_PRICE = 999999999;
 const JOIN_BONUS = 100;
+export const MEMBER_BONUS = 0.1;
 const DAY = 24 * 60 * 60 * 1000;
 const MAX_ROBUX = 1e12;
 const TRADE_LIFE = 4 * DAY;
@@ -106,6 +107,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
       PRIMARY KEY (trade_id, asset_id)
     ) WITHOUT ROWID;
   `);
+  if (!db.prepare('PRAGMA table_info(ledger)').all().some((c) => c.name === 'group_id')) db.exec('ALTER TABLE ledger ADD COLUMN group_id INTEGER');
   const ASSET = 'SELECT a.id, a.user_id AS userId, a.item_id AS itemId, a.serial, a.price, a.created_at AS created, u.username AS owner FROM user_assets a JOIN users u ON u.id = a.user_id';
   const TRADE = 'SELECT t.id, t.sender_id AS senderId, t.recipient_id AS recipientId, t.sender_robux AS senderRobux, t.recipient_robux AS recipientRobux, t.status, t.created_at AS created, t.expires_at AS expires, s.username AS sender, r.username AS recipient FROM trades t JOIN users s ON s.id = t.sender_id JOIN users r ON r.id = t.recipient_id';
   const q = {
@@ -123,12 +125,13 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     user: db.prepare('SELECT id, username, robux, membership, stipend_day AS stipendDay FROM users WHERE id = ?'),
     take: db.prepare('UPDATE users SET robux = robux - ? WHERE id = ? AND robux >= ?'),
     give: db.prepare('UPDATE users SET robux = robux + ? WHERE id = ?'),
+    bonus: db.prepare("SELECT 1 FROM ledger WHERE user_id = ? AND kind = 'bonus' LIMIT 1"),
     member: db.prepare('UPDATE users SET membership = ? WHERE id = ?'),
     stipend: db.prepare('UPDATE users SET stipend_day = ? WHERE id = ? AND stipend_day < ?'),
-    log: db.prepare('INSERT INTO ledger (user_id, kind, amount, other_id, item_kind, item_id, item_name, created_at, release_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    log: db.prepare('INSERT INTO ledger (user_id, kind, amount, other_id, item_kind, item_id, item_name, created_at, release_at, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     due: db.prepare('SELECT id, user_id AS userId, amount FROM ledger WHERE release_at <= ?'),
     released: db.prepare('UPDATE ledger SET release_at = NULL WHERE id = ? AND release_at IS NOT NULL'),
-    history: db.prepare('SELECT l.id, l.kind, l.amount, l.other_id AS otherId, u.username AS other, l.item_kind AS itemKind, l.item_id AS itemId, l.item_name AS itemName, l.created_at AS at, l.release_at AS pending FROM ledger l LEFT JOIN users u ON u.id = l.other_id WHERE l.user_id = ? AND l.kind = ? ORDER BY l.id DESC LIMIT ? OFFSET ?'),
+    history: db.prepare('SELECT l.id, l.kind, l.amount, l.other_id AS otherId, u.username AS other, l.item_kind AS itemKind, l.item_id AS itemId, l.item_name AS itemName, l.created_at AS at, l.release_at AS pending, l.group_id AS groupId FROM ledger l LEFT JOIN users u ON u.id = l.other_id WHERE l.user_id = ? AND l.kind = ? ORDER BY l.id DESC LIMIT ? OFFSET ?'),
     historyCount: db.prepare('SELECT COUNT(*) AS n FROM ledger WHERE user_id = ? AND kind = ?'),
     totals: db.prepare('SELECT kind, SUM(MAX(amount, 0)) AS total FROM ledger WHERE user_id = ? AND created_at > ? AND release_at IS NULL GROUP BY kind'),
     pending: db.prepare('SELECT COALESCE(SUM(amount), 0) AS n FROM ledger WHERE user_id = ? AND release_at IS NOT NULL'),
@@ -178,7 +181,9 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
   const refuse = (refusal, details = {}) => {
     throw Object.assign(new Error(refusal), { refusal, details });
   };
-  const log = (userId, kind, amount, { otherId = null, item = null, release = null } = {}) => q.log.run(userId, kind, amount, otherId, item?.kind ?? null, item?.id ?? null, item?.name ?? null, now(), release);
+  const log = (userId, kind, amount, { otherId = null, item = null, release = null, groupId = null } = {}) => q.log.run(userId, kind, amount, otherId, item?.kind ?? null, item?.id ?? null, item?.name ?? null, now(), release, groupId);
+  let funds = null;
+  const credit = (userId, kind, amount, details) => (q.give.run(amount, userId), log(userId, kind, amount, details));
   const shape = (row) => (row ? { ...row, kind: 'asset', limited: true, unique: Boolean(row.unique), onSale: Boolean(row.onSale) && row.sold < row.stock, remaining: Math.max(0, row.stock - row.sold) } : null);
 
   if (limiteds.length) {
@@ -196,7 +201,13 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
 
   function settle() {
     const due = q.due.all(now());
-    if (due.length) atomic(() => due.forEach((d) => q.released.run(d.id).changes && q.give.run(d.amount, d.userId)));
+    if (due.length || funds?.due()) {
+      atomic(() => {
+        for (const d of due) if (q.released.run(d.id).changes) q.give.run(d.amount, d.userId);
+        funds?.release();
+        return {};
+      });
+    }
     q.expire.run(now());
   }
 
@@ -210,7 +221,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
       const pay = (kind, amount) => amount > 0 && (q.give.run(amount, userId), log(userId, kind, amount, { otherId: null }));
       if (!user.stipendDay) {
         pay('currency', startingRobux);
-        if (level.stipend) pay('bonus', JOIN_BONUS);
+        if (level.stipend && !q.bonus.get(userId)) pay('bonus', JOIN_BONUS);
       }
       pay('stipend', level.stipend);
     });
@@ -257,8 +268,10 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
       if (expected !== price) refuse('Price changed', { price });
       charge(userId, price);
       give();
-      const creator = sellerId && sellerId !== userId ? sellerId : null;
-      log(userId, 'purchase', -price, { otherId: creator, item: plain });
+      const groupId = plain.groupId ?? null;
+      const creator = !groupId && sellerId && sellerId !== userId ? sellerId : null;
+      log(userId, 'purchase', -price, { otherId: creator, item: plain, groupId });
+      if (groupId) funds.sale(groupId, userId, plain, price ? price - saleFee(price) : 0);
       if (creator) log(creator, 'sale', price ? price - saleFee(price) : 0, { otherId: userId, item: plain, release: now() + pendingMinutes * 60000 });
       return { price };
     });
@@ -366,7 +379,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
   }
 
   return {
-    settle, visit, item, membershipOf, buyNew, buyCopy, buyPlain, toggleSale, mayTrade, sendTrade, acceptTrade, declineTrade, getTrade,
+    atomic, refuse, settle, visit, item, membershipOf, buyNew, buyCopy, buyPlain, toggleSale, mayTrade, sendTrade, acceptTrade, declineTrade, getTrade,
     limiteds: () => q.limiteds.all().map(shape),
     owned: (userId, itemId) => q.owned.all(userId, itemId),
     ownedAll: (userId) => q.ownedAll.all(userId).map((a) => ({ ...a, item: item(a.itemId) })).filter((a) => a.item),
@@ -388,12 +401,22 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
       return b ? { rows: b.list.all(userId, limit, offset), total: b.count.get(userId).n } : null;
     },
     inbound: (userId) => q.inboundCount.get(userId).n,
+    pay: credit,
+    buyPass(userId, pass, expected, give) {
+      const { id, name, price, groupId } = pass;
+      return buyPlain(userId, { kind: 'pass', id, name, price, groupId }, expected, () => {
+        if (!give()) refuse('You already own this item.', { owned: true });
+      }, pass.creatorId);
+    },
+    attach(groupFunds) {
+      funds = groupFunds;
+    },
     balance: (userId) => q.robux.get(userId)?.robux ?? 0,
     grant(userId, amount) {
       return atomic(() => {
         if (amount < 0) charge(userId, -amount);
         else q.give.run(amount, userId);
-        log(userId, 'currency', amount);
+        log(userId, 'currency', amount, { item: { kind: 'staff', name: 'Changed by staff' } });
         return { balance: q.robux.get(userId).robux };
       });
     },
@@ -403,6 +426,17 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
         if (!current) refuse('There is no such limited.');
         if (!q.awardOne.run(itemId).changes) refuse('Every copy has been sold. Raise the stock first.');
         return { asset: Number(q.mint.run(userId, itemId, current.unique ? current.sold + 1 : null, now()).lastInsertRowid) };
+      });
+    },
+    upgrade(userId, { robux = 0, level = null }) {
+      return atomic(() => {
+        if (level !== null) {
+          q.member.run(level, userId);
+          if (MEMBERSHIPS[level].stipend && !q.bonus.get(userId)) credit(userId, 'bonus', JOIN_BONUS);
+        }
+        const extra = membershipOf(userId) ? Math.floor(robux * MEMBER_BONUS) : 0;
+        if (robux) credit(userId, 'currency', robux + extra, { item: { kind: 'robux', name: 'Buy Robux' } });
+        return { robux: robux + extra };
       });
     },
     setMembership: (userId, level) => q.member.run(level, userId).changes > 0,

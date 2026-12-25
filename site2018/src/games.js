@@ -12,7 +12,7 @@ export function slug(name) {
   return String(name).normalize('NFKD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'unnamed';
 }
 
-export function createGames({ db, now, dir, hidden = () => false, connected = () => false, onPresence = () => {} }) {
+export function createGames({ groups = () => null, db, now, dir, hidden = () => false, connected = () => false, onPresence = () => {} }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS place_stats (
       place_id INTEGER PRIMARY KEY,
@@ -58,6 +58,8 @@ export function createGames({ db, now, dir, hidden = () => false, connected = ()
   const playing = new Map();
   const seen = new Map();
 
+  const mayManage = (g, userId) => (g.groupId ? Boolean(groups()?.can(g.groupId, userId, 'CanManageGroupGames')) : g.creatorId === userId);
+
   function placeFile(id) {
     for (const ext of ['rbxlx', 'rbxl']) {
       const file = path.join(dir, `${id}.${ext}`);
@@ -76,6 +78,7 @@ export function createGames({ db, now, dir, hidden = () => false, connected = ()
     return {
       ...info,
       slug: slug(info.name),
+      creatorPath: info.groupId ? `groups/${info.groupId}/${slug(info.creatorName)}` : `users/${info.creatorId}/profile`,
       created: stat.birthtimeMs || stat.mtimeMs,
       updated: stat.mtimeMs,
       visits: q.visits.get(id)?.visits ?? 0,
@@ -147,7 +150,9 @@ export function createGames({ db, now, dir, hidden = () => false, connected = ()
     },
     recent: (userId, limit = 6) => q.recent.all(userId, limit * 2).map((r) => game(r.id)).filter(listed).slice(0, limit),
     favoritesOf: (userId, limit = 6) => q.favoritesOf.all(userId, limit * 2).map((r) => game(r.id)).filter(listed).slice(0, limit),
-    createdBy: (userId) => all().filter((g) => g.creatorId === userId),
+    createdBy: (userId) => all().filter((g) => !g.groupId && g.creatorId === userId),
+    ofGroup: (groupId) => all().filter((g) => g.groupId === groupId).filter(listed),
+    mayManage,
     isFavorite: (userId, id) => Boolean(q.favorite.get(userId, id)),
     toggleFavorite(userId, id) {
       if (q.dropFavorite.run(userId, id).changes === 0) q.addFavorite.run(userId, id, now());

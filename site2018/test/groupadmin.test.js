@@ -4,7 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { createEconomy } from '../src/economy.js';
 import { createGroupAdmin } from '../src/groupadmin.js';
+import { createGroupFunds } from '../src/groupfunds.js';
 import { createGroups } from '../src/groups.js';
 
 const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
@@ -13,15 +15,18 @@ function setup(t, { approval = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'groupadmin-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const db = new DatabaseSync(':memory:');
-  db.exec("PRAGMA foreign_keys = ON; CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT); INSERT INTO users VALUES (1, 'Owner'), (2, 'Member'), (3, 'Admin'), (4, 'Stranger')");
+  db.exec("PRAGMA foreign_keys = ON; CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, robux INTEGER NOT NULL DEFAULT 0); INSERT INTO users (id, username) VALUES (1, 'Owner'), (2, 'Member'), (3, 'Admin'), (4, 'Stranger')");
   const groups = createGroups({ db, now: () => 1000, dir });
   const { id } = groups.create(1, { name: '<Club>', description: 'About & us', approval: false }, PNG);
   for (const user of [2, 3]) groups.join(id, user);
   groups.changeRole(id, 1, 3, groups.roles(id).find((r) => r.rank === 254).id);
   if (approval) groups.configure(id, 1, { approval: true });
   const user = (n) => db.prepare('SELECT id, username FROM users WHERE id = ?').get(n);
+  const economy = createEconomy({ db, now: () => 1000 });
+  const funds = createGroupFunds({ db, now: () => 1000, groups, economy });
+  economy.attach(funds);
   const admin = createGroupAdmin({
-    groups, template: { pageScripts: '' }, version: 'v', findUser: user, csrfOk: () => true, form: async (req) => new URLSearchParams(req.body), page: (req, who, options, body) => body,
+    funds, itemUrl: (i) => `/catalog/${i.itemId}`, groups, template: { pageScripts: '' }, version: 'v', findUser: user, csrfOk: () => true, form: async (req) => new URLSearchParams(req.body), page: (req, who, options, body) => body,
     html: (res, status, body) => Object.assign(res, { status, body }), json: (res, status, body) => Object.assign(res, { status, body }),
     image: () => '/head', profileUrl: (n) => `/users/${n}/profile`, emblem: () => '/emblem', address: (g) => `/groups/${g.id}`,
   });
@@ -36,13 +41,13 @@ function setup(t, { approval = false } = {}) {
     admin.show({}, res, user(as), admin.managed(user(as), id));
     return res.body;
   };
-  return { groups, id, call, view, admin, user };
+  return { groups, id, call, view, admin, user, db };
 }
 
 test('the owner gets every tab, a ranked member only theirs and others none', (t) => {
   const { view, admin, user, id } = setup(t);
   const tabs = (html) => [...html.matchAll(/id="(\w+)Tab"/g)].map((m) => m[1]);
-  assert.deepEqual(tabs(view(1)), ['members', 'groupInfo', 'settings', 'relationship', 'roles']);
+  assert.deepEqual(tabs(view(1)), ['members', 'groupInfo', 'settings', 'relationship', 'roles', 'revenue', 'payouts']);
   assert.deepEqual(tabs(view(3)), ['members', 'relationship']);
   for (const who of [2, 4]) assert.equal(admin.managed(user(who), id), null);
   assert.ok(view(1).includes('&lt;Club&gt;') && !view(1).includes('<Club>'));
@@ -88,4 +93,21 @@ test('groups become allies when both ask, and enemies only when both allow it', 
   for (const [as, group] of [[1, id], [4, other]]) await call(as, 'POST', '/group/update-group-settings', { groupid: String(group), approvalrequired: 'false', enemiesallowed: 'true' });
   assert.equal((await relate(1, id, 'Rivals', 'enemy')).body.success, true);
   assert.equal(groups.related(other, 'enemy').length, 1);
+});
+
+test('only people who may spend the funds can see sales, search members and pay out', async (t) => {
+  const { call, id, db } = setup(t);
+  db.prepare('UPDATE groups SET funds = 500 WHERE id = ?').run(id);
+  const pay = (as, to, kind = 'one-time-payout/false') => call(as, 'POST', `/groups/${id}/${kind}`, { percentages: JSON.stringify(to) });
+  for (const who of [2, 3, 4]) {
+    assert.equal((await pay(who, { [who]: 100 })).status, 400);
+    assert.equal((await call(who, 'GET', `/groups/${id}/search-members/mem`)).handled, false);
+    assert.equal((await call(who, 'GET', `/currency/line-items/${id}/0`)).handled, false);
+  }
+  assert.deepEqual((await call(1, 'GET', `/groups/${id}/search-members/mem`)).body, [{ UserId: 2, UserName: 'Member' }]);
+  assert.equal((await pay(1, { 2: 120 })).body.success, true);
+  assert.equal(db.prepare('SELECT robux FROM users WHERE id = 2').get().robux, 120);
+  assert.match((await pay(1, { 2: 381 })).body.message, /do not have that much/);
+  assert.equal((await pay(1, { 2: 25 }, 'recurring-payout')).body.success, true);
+  assert.equal((await call(1, 'GET', `/groups/${id}/one-time-payout/false`)).handled, false);
 });

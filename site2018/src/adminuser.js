@@ -7,7 +7,7 @@ import { escapeHtml as e } from './templates.js';
 
 const PAGE = 25;
 const DAY = 24 * 60 * 60 * 1000;
-const KINDS = { purchase: 'Purchase', sale: 'Sale of Goods', trade: 'Trade', currency: 'Changed by staff', stipend: 'Builders Club stipend', bonus: 'Joining bonus' };
+const KINDS = { purchase: 'Purchase', sale: 'Sale of Goods', trade: 'Trade', currency: 'Robux added or removed', grouppayout: 'Group payout', stipend: 'Builders Club stipend', bonus: 'Joining bonus' };
 const number = (n) => (Number(n ?? 0) || 0).toLocaleString('en-US');
 const words = (text) => String(text).replace(/[-_]+/g, ' ').replace(/([a-z])([A-Z])/g, (m, a, b) => `${a} ${b.toLowerCase()}`).replace(/^./, (c) => c.toUpperCase());
 

@@ -1,0 +1,8 @@
+[
+  {
+    "id": "baseplate",
+    "file": "baseplate.rbxlx",
+    "source": "tgz:https://static.crates.io/crates/rbx_xml/rbx_xml-0.5.0.crate!rbx_xml-0.5.0/test-files/baseplate.rbxlx",
+    "sha256": "552016d5dcc4e6cb9bb3c4827daaa427db9852f259fae7b3b8979d5c89f15a59"
+  }
+]

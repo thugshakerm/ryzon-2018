@@ -3,6 +3,7 @@ import dgram from 'node:dgram';
 import fs from 'node:fs';
 import path from 'node:path';
 import { toEra } from './assetcompat.js';
+import { placeData } from './baseplate.js';
 
 const OFFLINE = Buffer.from('00ffff00fefefefefdfdfdfd12345678', 'hex');
 const HELLO = Buffer.concat([Buffer.from([5]), OFFLINE, Buffer.from([5]), Buffer.alloc(400)]);
@@ -32,15 +33,15 @@ export function answers(address, port, timeoutMs = 800) {
 
 const STATUS = { waiting: 0, loading: 1, joining: 2, failed: 4, full: 6 };
 
-export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, maxPlayers = 30 }) {
+export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, maxPlayers = 30, creator = null }) {
   return JSON.stringify({
     Mode: 'GameServer',
     GameId: id,
     Settings: {
       Type: 'GameServer',
       PlaceId: placeId,
-      CreatorId: 1,
-      CreatorType: 'User',
+      CreatorId: creator?.groupId ?? creator?.creatorId ?? 1,
+      CreatorType: creator?.groupId ? 'Group' : 'User',
       UniverseId: placeId,
       PlaceVersion: 1,
       GameId: id,
@@ -61,7 +62,7 @@ export function gameServerJob({ id, placeId, port, baseUrl, address, apiKey, max
   });
 }
 
-export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {}, players = () => null, onClosed = () => {}, idleMs = 5 * 60 * 1000, checkMs = 5000, ready = null, readyMs = 180000, readyEveryMs = 250 }) {
+export function createGameServers({ creatorOf = () => null, rcc, baseUrl, address, apiKey, ports, expiration = 6 * 60 * 60, log = () => {}, players = () => null, onClosed = () => {}, idleMs = 5 * 60 * 1000, checkMs = 5000, ready = null, readyMs = 180000, readyEveryMs = 250 }) {
   const jobs = new Map();
   const used = new Set();
   const cleared = Promise.resolve(rcc.closeAllJobs?.())
@@ -92,7 +93,7 @@ export function createGameServers({ rcc, baseUrl, address, apiKey, ports, expira
     const job = { id: randomUUID(), placeId, port, state: 'loading', error: null, started: Date.now() };
     used.add(port);
     jobs.set(placeId, job);
-    const script = gameServerJob({ id: job.id, placeId, port, baseUrl, address, apiKey });
+    const script = gameServerJob({ id: job.id, placeId, port, baseUrl, address, apiKey, creator: creatorOf(placeId) });
     cleared
       .then(() => rcc.openJob({ id: job.id, expiration, name: job.id, script, args: [] }))
       .then(() => ready && listening(job))
@@ -205,7 +206,7 @@ export function placeForEra(dir, placeId) {
       const tag = `${mtimeMs}-${size}`;
       const known = converted.get(file);
       if (known?.tag === tag) return known.data;
-      const data = toEra(fs.readFileSync(file));
+      const data = toEra(placeData(file), (err) => console.error(`place ${placeId} could not be converted for the 2018 engine: ${err.message}`));
       converted.delete(file);
       converted.set(file, { tag, data });
       if (converted.size > KEEP_PLACES) converted.delete(converted.keys().next().value);

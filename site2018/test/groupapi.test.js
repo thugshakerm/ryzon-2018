@@ -20,8 +20,9 @@ function setup(t) {
   groups.changeRole(id, 1, 3, groups.roles(id).find((r) => r.rank === 254).id);
   const shouts = [];
   const user = (n) => db.prepare('SELECT id, username FROM users WHERE id = ?').get(n);
+  const place = { id: 9, name: 'Club Place', description: '', created: 0, updated: 0, visits: 5, up: 3, down: 1, players: 2 };
   const api = createGroupApi({
-    groups, membershipOf: () => 1, findUser: user, csrfOk: () => true, readBody: async (req) => req.body, image: (kind, n) => `/${kind}/${n}`, emblem: (g) => `/emblem/${g.id}`,
+    games: { game: (n) => (n === 9 ? place : null), ofGroup: () => [place] }, funds: { payees: () => [{ id: 2, username: 'Member', percentage: 40 }], balance: () => 500, summary: () => ({ itemSaleRobux: 70 }) }, groups, membershipOf: () => 1, findUser: user, csrfOk: () => true, readBody: async (req) => req.body, image: (kind, n) => `/${kind}/${n}`, emblem: (g) => `/emblem/${g.id}`,
     setting: () => 'Friends', onShout: (by, g) => shouts.push(g.status), www: '', json: (res, status, body) => Object.assign(res, { status, body: JSON.parse(JSON.stringify(body)) }),
   });
   const call = async (as, method, address, body, sub = 'groups') => {
@@ -95,4 +96,43 @@ test('only people with the permission shout, and pictures come back per target',
   assert.deepEqual(shouts, ['hello']);
   const icons = (await call(2, 'GET', `/v1/groups/icons?groupIds=${id},99`, null, 'thumbnails')).body.data;
   assert.deepEqual(icons.map((i) => [i.state, i.imageUrl]), [['Completed', `/emblem/${id}`], ['Error', null]]);
+});
+
+test('funds and payouts are private until the group shows them, and sales always need the permission', async (t) => {
+  const { groups, id, call } = setup(t);
+  const money = (as, what) => call(as, 'GET', `/v1/groups/${id}/${what}`, undefined, 'economy');
+  assert.equal((await money(1, 'currency')).body.robux, 500);
+  assert.equal((await money(2, 'currency')).status, 403);
+  assert.deepEqual((await call(2, 'GET', `/v1/groups/${id}/payouts`)).body.data, []);
+  groups.configure(id, 1, { showFunds: true, showGames: false });
+  assert.equal((await money(2, 'currency')).body.robux, 500);
+  assert.equal((await call(2, 'GET', `/v1/groups/${id}/payouts`)).body.data[0].percentage, 40);
+  assert.equal((await money(2, 'revenue/summary/day')).status, 403);
+  assert.equal((await money(1, 'revenue/summary/day')).body.itemSaleRobux, 70);
+  assert.equal((await money(1, 'revenue/summary/decade')).status, 404);
+});
+
+test('group games are listed with their players and votes unless the group hides them', async (t) => {
+  const { groups, id, call } = setup(t);
+  const list = async () => (await call(4, 'GET', `/v2/groups/${id}/games`, undefined, 'games')).body.data;
+  assert.deepEqual((await list()).map((g) => [g.id, g.name, g.rootPlace.id]), [[9, 'Club Place', 9]]);
+  assert.equal((await call(4, 'GET', '/v1/games?universeIds=9,10', undefined, 'games')).body.data[0].playing, 2);
+  assert.deepEqual((await call(4, 'GET', '/v1/games/votes?universeIds=9', undefined, 'games')).body.data, [{ id: 9, upVotes: 3, downVotes: 1 }]);
+  groups.configure(id, 1, { showGames: false });
+  assert.deepEqual(await list(), []);
+});
+
+test('how many groups you can join follows your membership', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grouplimit-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const db = new DatabaseSync(':memory:');
+  db.exec("CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT); INSERT INTO users VALUES (1, 'Owner'), (2, 'Joiner')");
+  let level = 0;
+  const groups = createGroups({ db, now: () => 1, dir, membershipOf: (user) => (user === 1 ? 3 : level) });
+  const ids = Array.from({ length: 11 }, (_, i) => groups.create(1, { name: `Group ${i}`, description: '', approval: false }, PNG).id);
+  const joined = () => ids.filter((g) => groups.join(g, 2)).length;
+  assert.equal(joined(), 5);
+  level = 1;
+  assert.equal(joined(), 5);
+  assert.equal(groups.of(2).length, 10);
 });

@@ -63,7 +63,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
   };
   const www = site.origin('www');
   const picture = (i, size) => `${www}/${i.kind === 'bundle' ? 'bundle-thumbnail/image?bundleId' : 'asset-thumbnail/image?assetId'}=${i.id}&width=${size}&height=${size}&format=png`;
-  const link = (i) => i.type === 21 && i.placeId ? productUrl(www, i) : `${www}/${i.kind === 'bundle' ? 'bundles' : 'catalog'}/${i.id}/${slug(i.name)}`;
+  const link = (i) => i.kind === 'pass' || (i.type === 21 && i.placeId) ? productUrl(www, i) : `${www}/${i.kind === 'bundle' ? 'bundles' : 'catalog'}/${i.id}/${slug(i.name)}`;
   const productId = (i) => (i.kind === 'bundle' ? BUNDLE_PRODUCT + i.id : i.id);
   const byProduct = (id) => (id > BUNDLE_PRODUCT ? market.find('bundle', id - BUNDLE_PRODUCT) : market.find('asset', id));
   const profileUrl = (id) => `${www}/users/${id}/profile`;
@@ -112,8 +112,12 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     return page(req, user, { ...t, title: `${target.username} - Profile`, path: `/users/${target.id}/profile` }, content);
   }
 
-  const makerOf = (item) => ({ id: item.creatorId ?? 1, name: item.creatorId ? q.user.get(item.creatorId)?.username ?? item.creatorName : 'RYZON' });
-  const madeBy = (item) => ({ Name: makerOf(item).name, CreatorProfileLink: profileUrl(makerOf(item).id) });
+  function makerOf(item) {
+    if (item.groupId) return { id: item.groupId, name: item.groupName, url: `${www}/groups/${item.groupId}/${slug(item.groupName)}` };
+    const id = item.creatorId ?? 1;
+    return { id, name: item.creatorId ? q.user.get(id)?.username ?? item.creatorName : 'RYZON', url: profileUrl(id) };
+  }
+  const madeBy = (item) => ({ Name: makerOf(item).name, CreatorProfileLink: makerOf(item).url });
   const priceText = (n) => Number(n).toLocaleString('en-US');
   const robux = (n) => (n > 0 ? `<div class="icon-text-wrapper clearfix icon-robux-price-container"><span class="icon-robux"></span><span class="text-robux-lg">${priceText(n)}</span></div>` : '<span class="text-robux-lg">Free</span>');
   const priceArea = (first, label, price, button, note = '') => `<div class="clearfix price-container"><div class="price-container-text">${first ? `<div class="item-first-line">${first}</div>` : ''}${label ? `<div class="text-label field-label price-label">${label}</div>` : ''}<div class="price-info">${price}</div></div><div class="action-button">${button}</div>${note}</div>`;
@@ -139,7 +143,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     const forSale = copies.filter((c) => c.price !== null);
     const idle = copies.filter((c) => c.price === null);
     const shown = Boolean(q.collected.all(user.id).some((r) => r.id === item.id));
-    const edit = item.creatorId === user.id && creations.find(item.id) ? `<li><a href="/build/${item.id}/update">Configure</a></li>` : '';
+    const edit = creations.find(item.id) && creations.mayManage(creations.find(item.id), user.id) ? `<li><a href="/build/${item.id}/update">Configure</a></li>` : '';
     const list = owned ? [
       bundle || item.type === DECAL ? '' : `<li><a class="toggle-wear" data-toggle="${wearing ? 'True' : 'False'}" href="javascript:void(0)">${wearing ? 'Take Off' : 'Wear'}</a></li>`,
       item.limited && !item.onSale ? entry('sell', 'Sell', !idle.length) + entry('take-off-sale', 'Take Off Sale', !forSale.length) : '',
@@ -195,7 +199,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     const resale = item.limited && !item.onSale ? market.economy.resellers(item.id, 0, 1)[0] ?? null : null;
     const content = movingViewer(render(hasModel(item) ? t.content : t.content.replace(/<button class="enable-three-dee[^>]*><\/button>/, ''), {
       itemId: item.id, itemName: item.name, assetType: bundle ? 'Bundle' : item.typeName, assetTypeId: item.type, productId: productId(item), price: resale ? resale.price : item.price ?? 0,
-      creatorName: resale ? resale.owner : makerOf(item).name, creatorId: resale ? resale.userId : makerOf(item).id, creatorUrl: profileUrl(makerOf(item).id), userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
+      creatorName: resale ? resale.owner : makerOf(item).name, creatorId: resale ? resale.userId : makerOf(item).id, creatorUrl: makerOf(item).url, userId: user.id, currentTime: new Date(now()).toISOString(), signedOut: 'False', balance: user.robux,
       wearUrl: `${avatar}/v1/avatar/${bundle ? 'bundles' : 'assets'}/${item.id}/wear`, removeUrl: `${avatar}/v1/avatar/assets/${item.id}/remove`,
       itemUrl: link(item), itemImage: picture(item, 420), thumbnailUrl: picture(item, 420), threeDeeUrl: hasModel(item) ? `${www}/${item.kind}-thumbnail-3d/json?${item.kind}Id=${item.id}` : '', menuShown: ' menu-shown', menu: itemMenu(user, item, copies, owned, worn),
       equipped: worn ? ' equipped' : '', isUnique: bool(item.unique), bestAssetId: resale?.id ?? '', membership: market.economy.membershipOf(user.id),
@@ -231,8 +235,8 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     const creatorId = Number(params.get('creatorid')) || 0;
     const group = String(params.get('creatortype') ?? '').toLowerCase() === 'group';
     const owner = creatorId || (!creator ? 0 : creator.toLowerCase() === 'roblox' ? 1 : q.named.get(creator)?.id ?? -1);
-    let list = group ? [] : market.all({ keyword, filter: wanted, collectible: category === 2 });
-    if (owner) list = list.filter((i) => makerOf(i).id === owner);
+    let list = market.all({ keyword, filter: wanted, collectible: category === 2 });
+    if (owner || group) list = list.filter((i) => Boolean(i.groupId) === group && makerOf(i).id === owner);
     if (Number(params.get('sorttype')) === 1) {
       const n = new Map(list.map((i) => [i, i.kind === 'asset' ? q.favorites.get(i.id).n : 0]));
       list = [...list].sort((a, b) => n.get(b) - n.get(a));
@@ -252,7 +256,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     }
     return {
       Items: list.slice((current - 1) * RESULTS, current * RESULTS).map(listed), TotalResults: list.length, ResultsPerPage: RESULTS, PageNumber: current, PageHash: '', Keyword: keyword,
-      IsAlternateResult: false, IsCreatorAGroup: false, IsValidCreatorName: true, CreatorName: creator,
+      IsAlternateResult: false, IsCreatorAGroup: group, IsValidCreatorName: true, CreatorName: creator,
     };
   }
 

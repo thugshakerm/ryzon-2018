@@ -6,7 +6,7 @@ function region(s, opening) {
   return [at, elementEnd(s, at)];
 }
 
-const CONTAINER = '<div id="item-container" class="page-content menu-shown marketplace-disabled" data-item-id="@@itemId@@" data-item-type="" data-item-name="@@itemName@@" data-asset-type="@@typeName@@" data-product-id="@@itemId@@" data-bc-requirement="0" data-expected-currency="1" data-expected-price="0" data-seller-name="@@creatorName@@" data-expected-seller-id="@@creatorId@@" data-user-id="@@userId@@" data-userasset-id="" data-is-purchase-enabled="true" data-current-time="@@currentTime@@" data-delete-url="@@deleteUrl@@" data-delete-id="@@itemId@@">';
+const CONTAINER = '<div id="item-container" class="page-content menu-shown marketplace-disabled" data-item-id="@@itemId@@" data-item-type="" data-item-name="@@itemName@@" data-asset-type="@@typeName@@" data-product-id="@@itemId@@" data-bc-requirement="0" data-expected-currency="1" data-expected-price="@@price@@" data-seller-name="@@creatorName@@" data-expected-seller-id="@@creatorId@@" data-user-id="@@userId@@" data-userasset-id="" data-is-purchase-enabled="true" data-current-time="@@currentTime@@" data-delete-url="@@deleteUrl@@" data-delete-id="@@itemId@@">';
 
 export function productContent(content) {
   let s = replaceOnce(content, /<div id="item-container"[^>]*>/, CONTAINER, 'item container');

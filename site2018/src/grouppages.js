@@ -10,13 +10,13 @@ const POPULAR = 20;
 
 const whole = (value) => Math.max(1, Math.floor(Number(value)) || 1);
 
-export function createGroupPages({ onShout = () => {}, membershipOf, setting, readBody, review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, user: findUser }) {
+export function createGroupPages({ games, funds, itemUrl, economyApi, onShout = () => {}, membershipOf, setting, readBody, review, groups, templates, page, json, html, sendFile, redirect, csrfOk, form, version, www, image, profileUrl, user: findUser }) {
   const details = templates.pages.groupdetails;
   const emblem = (g) => `${www}/group-thumbnail/image?groupId=${g.id}&v=${g.emblem}-${review.state('group', g.id)}`;
   const address = (g) => `/groups/${g.id}/${slug(g.name)}`;
   const groupUrl = (g) => `${www}${address(g)}`;
   const script = `<script src=/pages/groups.js?v=${version}></script>`;
-  const admin = createGroupAdmin({ groups, review, template: templates.pages.groupadmin, page, json, html, form, csrfOk, version, image, profileUrl, findUser, emblem, address });
+  const admin = createGroupAdmin({ funds, itemUrl, economyApi, groups, review, template: templates.pages.groupadmin, page, json, html, form, csrfOk, version, image, profileUrl, findUser, emblem, address });
 
   function show(req, res, user, g) {
     const about = `${g.name} is a group on Ryzon with ${groups.memberCount(g.id)} members. ${g.description}`.slice(0, 300);
@@ -106,7 +106,7 @@ export function createGroupPages({ onShout = () => {}, membershipOf, setting, re
   }
 
   return {
-    api: createGroupApi({ groups, membershipOf, setting, onShout, findUser, json, csrfOk, readBody, image, emblem, www }),
+    api: createGroupApi({ games, funds, groups, membershipOf, setting, onShout, findUser, json, csrfOk, readBody, image, emblem, www }),
     emblem,
     handle,
     sendEmblem,

@@ -14,7 +14,7 @@ sudo dpkg --add-architecture i386
 sudo apt update && sudo apt install -y git curl openssl clang lld python3-venv xvfb xauth wine wine32:i386 libgl1:i386 libgl1-mesa-dri:i386
 ```
 
-Node 22.13 or later is needed. Ubuntu's own package is older, so install it from [nodejs.org](https://nodejs.org/en/download), then check:
+Node 22.15 or later is needed (an older one starts the site but can't convert places saved by today's Studio, and games then stop with `Malformed data (-6 != ...)`). Ubuntu's own package is older, so install it from [nodejs.org](https://nodejs.org/en/download), then check:
 
 ```bash
 node --version

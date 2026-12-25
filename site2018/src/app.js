@@ -55,8 +55,8 @@ const VIEW_TEMPLATES = {
   '/viewapp/common/template/modal/backdrop.html': `<div class="modal-backdrop fade" ng-class="{in: animate}" ng-style="{'z-index': 1040 + (index && 1 || 0) + index * 10}"></div>`,
   '/viewapp/common/template/modal/window.html': `<div tabindex="-1" role="dialog" class="modal fade" ng-class="{in: animate}" ng-style="{'z-index': 1050 + index * 10, display: 'block'}" ng-click="close($event)"><div class="modal-dialog" ng-class="{'modal-sm': size == 'sm', 'modal-lg': size == 'lg'}" modal-transclude></div></div>`,
 };
-const GROUP_HOSTS = new Set(['groups', 'thumbnails', 'accountsettings', 'captcha', 'games']);
-const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
+const GROUP_HOSTS = new Set(['groups', 'economy', 'thumbnails', 'accountsettings', 'captcha', 'games']);
+const PAGE_FILES = Object.fromEntries(['admin.css', 'admin.js', 'backdrop.css', 'compose.js', 'extra.css', 'forms.js', 'forum.css', 'groupadmin.js', 'groups.js', 'item.js', 'landing.css', 'landing.js', 'live.js', 'order.js', 'mirror.css', 'mirror.js', 'nav.css', 'phone.css', 'none.js', 'reset.js', 'play.js', 'trade.css', 'trade.js'].map((f) => [`/pages/${f}`, path.join(HERE, 'pages', f)]));
 for (const [weight, name] of [[300, '300'], [400, 'regular'], [600, '600']]) PAGE_FILES[`/pages/source-sans-${weight}.woff2`] = path.join(HERE, '..', 'vendor', 'cdn', 'static.rbxcdn.com', 'fonts', `source-sans-pro-v9-latin-${name}.woff2`);
 PAGE_FILES['/pages/chat.css'] = path.join(HERE, '..', 'vendor', 'templates', 'chat.css');
 PAGE_FILES['/pages/silence.wav'] = path.join(HERE, '..', 'vendor', 'templates', 'silence.wav');
@@ -194,8 +194,9 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
   function onFriendship(type, a, b) {
     for (const id of [a, b]) realtime.publish(id, 'FriendshipNotifications', { Type: type, EventArgs: { UserId1: a, UserId2: b } });
   }
-  const games = createGames({ db, now, dir: path.join(config.gameDir, 'places'), hidden: (id) => Boolean(staff.takedown(id)), connected: (userId) => realtime.connections(userId) > 0, onPresence: tellFriends });
+  const games = createGames({ groups: () => groups, db, now, dir: path.join(config.gameDir, 'places'), hidden: (id) => Boolean(staff.takedown(id)), connected: (userId) => realtime.connections(userId) > 0, onPresence: tellFriends });
   const gameServers = createGameServers({
+    creatorOf: (id) => placeInfo(path.join(config.gameDir, 'places'), id),
     players: (id) => games.playersIn(id).length,
     onClosed: games.closeJob,
     rcc: createRcc(config.rccUrl),
@@ -915,6 +916,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
         res.end('');
         return true;
       }
+      const made = placeInfo(path.join(config.gameDir, 'places'), job.placeId);
       const characterAppearance = `${site.origin('api')}/v1.1/avatar-fetch/?placeId=${job.placeId}&userId=${user.id}`;
       const body = JSON.stringify({
         ClientPort: 0,
@@ -937,8 +939,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
         VendorId: 0,
         ScreenShotInfo: '',
         VideoInfo: '',
-        CreatorId: 1,
-        CreatorTypeEnum: 'User',
+        CreatorId: made?.groupId ?? made?.creatorId ?? 1,
+        CreatorTypeEnum: made?.groupId ? 'Group' : 'User',
         MembershipType: MEMBERSHIPS[pages.economy.membershipOf(user.id)].name,
         AccountAge: 365,
         CookieStoreFirstTimePlayKey: 'rbx_evt_ftp',
@@ -965,8 +967,9 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     return false;
   }
 
+  const groups = createGroups({ membershipOf: (userId) => pages.economy.membershipOf(userId), db, now, dir: config.emblemDir });
   const creations = createCreations({
-    db, now, review, dir: path.join(config.gameDir, 'creations'), origin: site.origin('www'),
+    db, now, review, groups, dir: path.join(config.gameDir, 'creations'), origin: site.origin('www'),
     taken: (id) => wardrobeIds.has(id) || pages.copied(id) || Boolean(products.find(id)) || Boolean(pages.economy.item(id)),
   });
   const catalogInfo = createCatalogInfo({ own: creations.info, faces: WARDROBE.assets.filter((a) => a.type === 18), db });
@@ -988,7 +991,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     log: (text) => console.error(text),
   });
   const wardrobeIds = new Set(WARDROBE.assets.map((a) => a.id));
-  const products = createProducts({ db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id) || Boolean(creations.used(id)), approved: (id) => review.state('product', id) === 'Completed' });
+  const products = createProducts({ ownerOf: (id) => placeInfo(places, id), mayManage: games.mayManage, db, now, dir: path.join(config.gameDir, 'products'), taken: (id) => wardrobeIds.has(id) || pages.copied(id) || Boolean(creations.used(id)), approved: (id) => review.state('product', id) === 'Completed' });
   const thumbnailRoutes = createThumbnailRoutes({
     itemOf: (kind, id) => pages.item(kind, id),
     animationOf: async (id) => pages.item('asset', id) ?? { kind: 'asset', id, type: (await catalogInfo.asset(id))?.type },
@@ -1003,9 +1006,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     isPlace: (id) => Boolean(placeInfo(places, id)),
     userExists: (id) => Boolean(userExists.get(id)),
   });
-  const gameServices = createGameServices({ products, shop: { find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk, onFriendship });
+  const gameServices = createGameServices({ mayManage: games.mayManage, products, shop: { buyPass: (userId, pass, price) => pages.economy.buyPass(userId, pass, price, () => products.give(userId, pass.id)), find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk, onFriendship });
   const messages = createMessages({ db, now, onMessage: (userId) => realtime.publish(userId, 'MessageNotifications', { Type: 'Received' }) });
-  const groups = createGroups({ db, now, dir: config.emblemDir });
   const reports = createReports({ db, now });
   const gameReports = createGameReportRoute({ reports, fromServer: gameServices.fromServer, readBody: body, userExists: (id) => Boolean(userExists.get(id)) });
   const pages = createPages({ filter: gameServices.filter, creations, roblox, assets, review, staff, news, reports, products, groups, sendFile, db, now, templates, site, config, games, gameServers, social: gameServices.social, avatars, thumbnails, shellValues, version: PAGE_VERSION, json, html, notFound, redirect, readBody: body, csrfOk, mail, visitor: (req) => visitorAddress(req, config.trustProxy), wardrobe: WARDROBE, limiteds: LIMITEDS, prices: PRICES, messages, onSetting: (userId, name) => name === 'app-chat-privacy' && chat.privacyChanged(userId), transcript: (userId, id) => chat.transcript(userId, id), token: (req) => session(req).token, info: catalogInfo });

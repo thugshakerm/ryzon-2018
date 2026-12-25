@@ -8,6 +8,9 @@ const ASSET_URL = /^https?:\/\/(?:[a-z0-9-]+\.)*(?:roblox|robloxlabs)\.com\/+(?:
 
 const ASSET_PREFIX = /https?:\/\/(?:(?:www|web|assetgame)\.)?roblox\.com\/+asset\/?\?id=(?=\d|["'])/gi;
 
+export const canConvert = typeof zlib.zstdDecompressSync === 'function';
+export const NODE_NEEDED = '22.15';
+
 export function assetUri(value) {
   const m = ASSET_URL.exec(value.trim());
   return m ? `rbxassetid://${m[1]}` : value;
@@ -49,7 +52,9 @@ function lz4(src, length) {
 }
 
 function unpack(data, length) {
-  if (data.length >= 4 && data.readUInt32LE(0) === 0xfd2fb528) return zlib.zstdDecompressSync(data);
+  const zstd = data.length >= 4 && data.readUInt32LE(0) === 0xfd2fb528;
+  if (zstd && !canConvert) throw new Error(`this file comes from a newer Studio and needs Node ${NODE_NEEDED} or later to convert, but this is Node ${process.versions.node}`);
+  if (zstd) return zlib.zstdDecompressSync(data);
   return lz4(data, length);
 }
 
@@ -197,13 +202,14 @@ function mesh(buffer) {
   return writeMesh(vertices, buffer.subarray(faceAt, faceAt + used * 12));
 }
 
-export function toEra(buffer) {
+export function toEra(buffer, failed = () => {}) {
   try {
     if (buffer.subarray(0, 14).equals(MAGIC)) return binaryModel(buffer);
     const start = buffer.toString('latin1', 0, 64).trimStart();
     if (start.startsWith('<roblox')) return xmlModel(buffer);
     if (start.startsWith('version ')) return mesh(buffer);
-  } catch {
+  } catch (err) {
+    failed(err);
     return buffer;
   }
   return buffer;

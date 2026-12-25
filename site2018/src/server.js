@@ -1,10 +1,12 @@
 import net from 'node:net';
 import tls from 'node:tls';
 import { createApp } from './app.js';
+import { canConvert, NODE_NEEDED } from './assetcompat.js';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
 
 const config = loadConfig();
+if (!canConvert) console.error(`Node ${process.versions.node} is too old: places and items made with a newer Studio will not load in games. Install Node ${NODE_NEEDED} or later (./setup.sh does it).`);
 const server = createApp({ db: openDb(config.dbFile), config });
 if (process.env.LOG_REQUESTS === '1') {
   server.prependListener('request', (req, res) => {
