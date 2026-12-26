@@ -1,5 +1,6 @@
 import { fee } from './economy.js';
 import { escapeHtml } from './templates.js';
+import { wholeFrom } from './numbers.js';
 
 const PAGE = 14;
 const ROWS = 20;
@@ -84,7 +85,7 @@ export function createTrading({ groupOf = () => null, market, avatars, messages,
     const owner = Number(params.get('userid'));
     if (owner !== user.id && economy.mayTrade(user.id, owner)) return { success: false, msg: 'This inventory is not available.', data: '' };
     const type = Number(params.get('filter')) || 0;
-    const start = (Math.max(1, Math.floor(Number(params.get('page')) || 1)) - 1) * PAGE;
+    const start = (wholeFrom(params.get('page'), 1) - 1) * PAGE;
     const list = economy.ownedAll(owner).filter((a) => a.item && !a.item.onSale && (!type || a.item.type === type));
     return { success: true, msg: '', data: JSON.stringify({ agentID: owner, totalNumber: list.length, InventoryItems: list.slice(start, start + PAGE).map((a) => describe(a, a.item)) }) };
   }
@@ -116,7 +117,7 @@ export function createTrading({ groupOf = () => null, market, avatars, messages,
   function resellers(params) {
     const item = economy.item(Number(params.get('productid')));
     if (!item) return { isValid: false };
-    const start = Math.max(0, Math.floor(Number(params.get('startindex')) || 0));
+    const start = wholeFrom(params.get('startindex'), 0);
     const rows = Math.min(50, Math.max(1, Math.floor(Number(params.get('maxrows')) || 10)));
     const list = economy.resellers(item.id, start, rows + 1);
     return { isValid: true, data: { TotalAvailable: item.stock, AreMoreAvailable: list.length > rows, Resellers: list.slice(0, rows).map((a) => ({ SellerId: a.userId, SellerName: a.owner, ProfileUrl: profileUrl(a.userId), Thumbnail: { Final: true, Url: image('headshot', a.userId, 60), RetryUrl: null }, Price: a.price, UserAssetId: a.id, SerialNumber: a.serial })) } };
@@ -167,7 +168,7 @@ export function createTrading({ groupOf = () => null, market, avatars, messages,
     const money = /^\/my\/money\.aspx\/(getmytransactions|getsummary|getmyitemtrades)$/.exec(lower)?.[1];
     if (money) {
       const f = await form(req);
-      const start = Math.max(0, Math.floor(Number(f.get('startindex'))) || 0);
+      const start = wholeFrom(f.get('startindex'), 0);
       economy.settle();
       const answer = money === 'getsummary' ? summary(user, f.get('timeperiod')) : money === 'getmyitemtrades' ? trades(user, f.get('statustype'), start) : transactions(user, f.get('transactiontype'), start);
       return send({ d: JSON.stringify(answer) });
@@ -182,7 +183,7 @@ export function createTrading({ groupOf = () => null, market, avatars, messages,
   }
 
   function purchase(user, item, { price, copy = 0, seller = 0 }) {
-    const answer = copy ? economy.buyCopy(user.id, copy, price, seller) : market.buy(user.id, item, price);
+    const answer = copy ? economy.buyCopy(user.id, copy, price, seller, item.id) : market.buy(user.id, item, price);
     if (!answer.error && answer.sellerId && !economy.owned(answer.sellerId, item.id).length) avatars.remove(answer.sellerId, item.id);
     return answer;
   }

@@ -2,6 +2,7 @@ import { ASSET_TYPES, PACKAGE_BASE } from './avatar.js';
 import { slug } from './games.js';
 import { productUrl } from './productpages.js';
 import { render } from './templates.js';
+import { wholeFrom } from './numbers.js';
 
 const RESULTS = 30;
 const RECENT = 50;
@@ -54,7 +55,7 @@ export function createCollections({ products, db, info, market, games, avatars, 
     const type = Number(params.get('assettypeid')) || 0;
     if (!target) return { isValid: false, IsValid: false, Data: 'The user does not exist.' };
     const size = Math.min(100, Math.max(1, Math.floor(Number(params.get('itemsperpage')) || RESULTS)));
-    const current = Math.max(1, Math.floor(Number(params.get('cursor')) || Number(params.get('pagenumber')) || 1));
+    const current = wholeFrom(Number(params.get('cursor')) || params.get('pagenumber'), 1);
     const tab = String(params.get('placetab') ?? '');
     const list = type === PLACE ? (['', 'Created', 'MyGames'].includes(tab) ? games.createdBy(target.id).map(asPlace) : []) : PRODUCTS[type] ? products.owned(target.id, PRODUCTS[type]) : (await owned(target.id)).filter((i) => i.type === type);
     const more = current * size < list.length;
@@ -69,7 +70,7 @@ export function createCollections({ products, db, info, market, games, avatars, 
     const type = Number(params.get('assettypeid')) || 0;
     if (!target) return { isValid: false, IsValid: false, Data: 'The user does not exist.' };
     const size = Math.min(100, Math.max(1, Math.floor(Number(params.get('itemsperpage')) || RESULTS)));
-    const current = Math.max(1, Math.floor(Number(params.get('pagenumber')) || 1));
+    const current = wholeFrom(params.get('pagenumber'), 1);
     const list = type === PLACE ? games.favoritesOf(target.id, 1000).map(asPlace) : itemFavorites(target.id).map((id) => market.find('asset', id)).filter((i) => i?.type === type);
     return { isValid: true, IsValid: true, Data: { TotalItems: list.length, Start: (current - 1) * size, End: Math.min(list.length, current * size), Page: current, ItemsPerPage: size, PageType: 'favorites', Items: list.slice((current - 1) * size, current * size).map(row) } };
   }

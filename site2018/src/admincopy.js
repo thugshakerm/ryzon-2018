@@ -34,7 +34,7 @@ function cost(item) {
   return item.price ? robux(item.price) : 'Free';
 }
 
-export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui, version = '', cdn = '' }) {
+export function createCopyAdmin({ playerMade = () => false, copier, market, roblox, economy, www, log, ui, version = '', cdn = '' }) {
   const { table, field, text, select, small, action, pager, person, when } = ui;
   const picture = (kind, id, size = 150) => `${www}/${kind === 'bundle' ? 'bundle-thumbnail/image?bundleId' : 'asset-thumbnail/image?assetId'}=${id}&width=${size}&height=${size}&format=png`;
   const page = (kind, id) => `${www}/${kind === 'bundle' ? 'bundles' : 'catalog'}/${id}/item`;
@@ -238,6 +238,7 @@ export function createCopyAdmin({ copier, market, roblox, economy, www, log, ui,
   }
 
   function change(kind, id, mode, { price, stock, name, description }, me) {
+    if (kind === 'asset' && playerMade(id)) return no('A player made this item, so only they can change how it sells.');
     const h = here(kind, id);
     const limited = mode.startsWith('limited');
     if (h.mode?.startsWith('limited')) {

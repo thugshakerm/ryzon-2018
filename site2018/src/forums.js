@@ -1,3 +1,6 @@
+import { cleaned } from './text.js';
+import { wholeFrom } from './numbers.js';
+
 export const THREADS_PER_PAGE = 25;
 export const POSTS_PER_PAGE = 25;
 export const SUBJECT_MAX = 60;
@@ -127,7 +130,7 @@ export function createForums({ db, now, filter = (text) => text }) {
   };
 
   function written(user, body, staff) {
-    const text = tidy(body).trim();
+    const text = cleaned(tidy(body));
     if (!text) return { error: 'Please enter a message.' };
     if (text.length > BODY_MAX) return { error: `Please keep your message under ${BODY_MAX} characters.` };
     const { n, last } = q.recent.get(user.id, now() - HOUR);
@@ -144,14 +147,14 @@ export function createForums({ db, now, filter = (text) => text }) {
     threads(userId, forumId, page, days = 0) {
       const since = days ? now() - days * DAY : 0;
       const pages = Math.max(1, Math.ceil(q.total.get(forumId, since).n / THREADS_PER_PAGE));
-      const at = Math.min(Math.max(1, page || 1), pages);
+      const at = wholeFrom(page, 1, 1, pages);
       return { page: at, pages, rows: q.list.all({ me: userId, forum: forumId, since, limit: THREADS_PER_PAGE, offset: (at - 1) * THREADS_PER_PAGE }) };
     },
     locate: threadOf,
     pageOf: (post) => Math.floor(q.before.get(post.threadId, post.id).n / POSTS_PER_PAGE) + 1,
     posts(thread, page) {
       const pages = Math.max(1, Math.ceil((thread.replies + 1) / POSTS_PER_PAGE));
-      const at = Math.min(Math.max(1, page || 1), pages);
+      const at = wholeFrom(page, 1, 1, pages);
       return { page: at, pages, rows: q.posts.all(thread.id, POSTS_PER_PAGE, (at - 1) * POSTS_PER_PAGE) };
     },
     neighbours: (thread) => ({ previous: q.previous.get(thread.forum_id, thread.last_post_id)?.id ?? null, next: q.next.get(thread.forum_id, thread.last_post_id)?.id ?? null }),
@@ -169,7 +172,7 @@ export function createForums({ db, now, filter = (text) => text }) {
     participated: (userId) => q.joined.all({ me: userId }),
     start(user, forumId, { subject, body, pinned = false, staff = false }) {
       if (!FORUMS.has(forumId)) return { error: 'The forum you requested does not exist.' };
-      const title = tidy(subject).replace(/\s+/g, ' ').trim();
+      const title = cleaned(tidy(subject).replace(/\s+/g, ' '));
       if (!title) return { error: 'Please enter a subject.' };
       if (title.length > SUBJECT_MAX) return { error: `Please keep your subject under ${SUBJECT_MAX} characters.` };
       const message = written(user, body, staff);
@@ -217,7 +220,7 @@ export function createForums({ db, now, filter = (text) => text }) {
       const from = `FROM forum_posts p JOIN forum_threads t ON t.id = p.thread_id JOIN users u ON u.id = p.user_id WHERE ${test}${FORUMS.has(forumId) ? ' AND t.forum_id = ?' : ''}`;
       const { n } = db.prepare(`SELECT COUNT(*) AS n ${from}`).get(...values);
       const pages = Math.max(1, Math.ceil(n / size));
-      const at = Math.min(Math.max(1, page || 1), pages);
+      const at = wholeFrom(page, 1, 1, pages);
       return { page: at, pages, total: n, rows: db.prepare(`SELECT p.id, p.body, p.created_at AS at, p.user_id AS userId, u.username, t.subject, t.forum_id AS forumId ${from} ORDER BY p.id DESC LIMIT ? OFFSET ?`).all(...values, size, (at - 1) * size) };
     },
   };

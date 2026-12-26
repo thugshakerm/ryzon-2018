@@ -117,7 +117,7 @@ export function createDataStores(db) {
   };
 }
 
-export function createSocial(db, now, changed = () => {}) {
+export function createSocial(db, now, changed = () => {}, closed = () => false) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS friend_links (
       user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -128,6 +128,15 @@ export function createSocial(db, now, changed = () => {}) {
     ) WITHOUT ROWID;
     CREATE INDEX IF NOT EXISTS friend_links_other ON friend_links (other_id, kind);
   `);
+  if (db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'user_blocks'").get()) {
+    db.exec(`
+      BEGIN;
+      INSERT OR IGNORE INTO friend_links (user_id, kind, other_id, created_at) SELECT user_id, 'block', blocked_id, ${Number(now())} FROM user_blocks;
+      DELETE FROM friend_links WHERE kind <> 'block' AND EXISTS (SELECT 1 FROM user_blocks b WHERE (b.user_id = friend_links.user_id AND b.blocked_id = friend_links.other_id) OR (b.user_id = friend_links.other_id AND b.blocked_id = friend_links.user_id));
+      DROP TABLE user_blocks;
+      COMMIT;
+    `);
+  }
   const has = db.prepare('SELECT 1 FROM friend_links WHERE user_id = ? AND kind = ? AND other_id = ?');
   const add = db.prepare('INSERT OR IGNORE INTO friend_links (user_id, kind, other_id, created_at) VALUES (?, ?, ?, ?)');
   const drop = db.prepare('DELETE FROM friend_links WHERE user_id = ? AND kind = ? AND other_id = ?');
@@ -161,6 +170,7 @@ export function createSocial(db, now, changed = () => {}) {
     followers: (id) => incoming.all(id, 'follow'),
     blocked: (id) => outgoing.all(id, 'block'),
     isFriend: (a, b) => linked(a, 'friend', b),
+    isBlocked: (a, b) => linked(a, 'block', b),
     isFollowing: (a, b) => linked(a, 'follow', b),
     accept(a, b) {
       if (!linked(b, 'request', a)) return false;
@@ -175,7 +185,7 @@ export function createSocial(db, now, changed = () => {}) {
       return true;
     },
     request(a, b) {
-      if (!known(a, b) || linked(a, 'friend', b) || linked(b, 'block', a) || linked(a, 'block', b)) return false;
+      if (!known(a, b) || closed(b) || linked(a, 'friend', b) || linked(b, 'block', a) || linked(a, 'block', b)) return false;
       if (linked(b, 'request', a)) return social.accept(a, b);
       if (add.run(a, 'request', b, now()).changes) changed('FriendshipRequested', a, b);
       return true;
@@ -198,8 +208,11 @@ export function createSocial(db, now, changed = () => {}) {
     },
     unfollow: (a, b) => drop.run(a, 'follow', b).changes > 0,
     block(a, b) {
-      if (!known(a, b) || social.blocked(a).length >= BLOCK_LIMIT) return false;
+      if (!known(a, b)) return false;
+      if (linked(a, 'block', b)) return true;
+      if (social.blocked(a).length >= BLOCK_LIMIT) return false;
       const friends = linked(a, 'friend', b);
+      const asked = linked(a, 'request', b) ? [b, a] : linked(b, 'request', a) ? [a, b] : null;
       transaction(() => {
         for (const kind of ['friend', 'request', 'follow']) {
           drop.run(a, kind, b);
@@ -208,6 +221,7 @@ export function createSocial(db, now, changed = () => {}) {
         add.run(a, 'block', b, now());
       });
       if (friends) changed('FriendshipDestroyed', a, b);
+      else if (asked) changed('FriendshipDeclined', ...asked);
       return true;
     },
     unblock: (a, b) => drop.run(a, 'block', b).changes > 0,
@@ -227,9 +241,9 @@ const integer = (value, fallback) => {
   return Number.isSafeInteger(n) ? n : fallback;
 };
 
-export function createGameServices({ mayManage = (place, userId) => place.creatorId === userId, products, shop, db, site, config, now, readBody, json, session, csrfOk, onFriendship }) {
+export function createGameServices({ mayManage = (place, userId) => place.creatorId === userId, products, shop, db, site, config, now, readBody, json, session, csrfOk, onFriendship, closed }) {
   const stores = createDataStores(db);
-  const social = createSocial(db, now, onFriendship);
+  const social = createSocial(db, now, onFriendship, closed);
   const filter = createChatFilter(path.join(config.gameDir, 'chatfilter.txt'));
   const userById = db.prepare('SELECT id, username FROM users WHERE id = ?');
   const userByName = db.prepare('SELECT id, username FROM users WHERE username = ?');

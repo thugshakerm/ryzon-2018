@@ -64,7 +64,7 @@ export function createSettingsPages({ db, now, settings, templates, site, page, 
     birthday: db.prepare('UPDATE users SET birthday = ? WHERE id = ?'),
     password: db.prepare('UPDATE users SET password_hash = ? WHERE id = ?'),
     others: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?'),
-    blocked: db.prepare('SELECT u.id AS uid, u.username AS Name FROM user_blocks b JOIN users u ON u.id = b.blocked_id WHERE b.user_id = ? ORDER BY u.username COLLATE NOCASE'),
+    blocked: db.prepare('SELECT u.id AS uid, u.username AS Name FROM friend_links b JOIN users u ON u.id = b.other_id WHERE b.kind = \'block\' AND b.user_id = ? ORDER BY u.username COLLATE NOCASE'),
   };
   const failures = new Map();
 

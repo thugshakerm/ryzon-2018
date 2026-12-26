@@ -1,6 +1,7 @@
 import { MAX_PAYEES } from './groupfunds.js';
 import { PERMISSIONS } from './groups.js';
 import { escapeHtml as e } from './templates.js';
+import { wholeFrom } from './numbers.js';
 
 const SIZE = 25;
 const FIELD = 'ctl00_ctl00_cphRoblox_cphMyRobloxContent_';
@@ -9,7 +10,7 @@ const RIGHTS = ['CanInviteMembers', 'CanRemoveMembers', 'CanChangeRank', 'CanMan
 const COIN = '<span class="icon-robux-16x16"></span>';
 const number = (value) => value.toLocaleString('en-US');
 
-const whole = (value) => Math.max(1, Math.floor(Number(value)) || 1);
+const whole = (value) => wholeFrom(value, 1);
 
 export function createGroupAdmin({ funds, itemUrl, economyApi = '', groups, review, template, page, json, html, form, csrfOk, version, image, profileUrl, findUser, emblem, address }) {
   const button = (id, label, style = 'btn-control btn-control-medium') => `<span class="${style}" id="${id}">${label}</span>`;

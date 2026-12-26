@@ -1,3 +1,4 @@
+import { createSocial } from '../src/gameservices.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { openDb } from '../src/db.js';
@@ -14,10 +15,10 @@ function setup() {
   for (const id of [7, 8]) db.prepare("INSERT INTO users (id, username, password_hash, birthday, gender, created_at) VALUES (?, ?, 'x', '2000-01-01', 1, '2018-01-01')").run(id, `user_${id}`);
   const now = () => 1000;
   const market = createMarket({ db, now, wardrobe });
-  const social = { isFriend: () => false, requests: () => [], sent: () => [], isFollowing: () => false, unfriend: () => true };
+  const social = createSocial(db, now);
   const games = { presence: () => ({ online: true, placeId: 0, name: '' }) };
   const json = (res, status, body) => Object.assign(res, { status, body });
-  const real = createRealPages({ db, now, templates: { pages: {} }, site: { origin: (s) => `http://${s}.test` }, games, social, market, settings: { canMessage: () => true }, json, csrfOk: () => true, form: async (req) => new URLSearchParams(req.form), image: () => 'picture' });
+  const real = createRealPages({ db, now, templates: { pages: {} }, site: { origin: (s) => `http://${s}.test` }, games, social, market, avatars: { remove: () => true }, settings: { canMessage: () => true }, json, csrfOk: () => true, form: async (req) => new URLSearchParams(req.form), image: () => 'picture' });
   const call = async (method, address, form) => {
     const url = new URL(address, 'http://www.test');
     const res = {};

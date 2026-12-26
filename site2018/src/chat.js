@@ -1,3 +1,5 @@
+import { cleaned } from './text.js';
+
 const ONE = 'OneToOneConversation';
 const GROUP = 'MultiUserConversation';
 const MAX_MESSAGE = 160;
@@ -14,7 +16,7 @@ const integer = (value, fallback = 0) => {
   const n = Number(value);
   return Number.isSafeInteger(n) ? n : fallback;
 };
-const clean = (value) => String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim();
+const clean = (value) => cleaned(String(value ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ''));
 
 export function createChat({ db, now, social, settings, blocked, filter, games, publish }) {
   db.exec(`
@@ -238,7 +240,7 @@ export function createChat({ db, now, social, settings, blocked, filter, games, 
     },
     rename(userId, id, title) {
       const v = view(id, userId);
-      const next = clean(title).slice(0, MAX_TITLE);
+      const next = cleaned(clean(title), MAX_TITLE);
       if (!v || v.c.type !== GROUP || !next) return null;
       if (filter(next) !== next) return { resultType: MODERATED };
       q.title.run(next, id);
@@ -268,6 +270,13 @@ export function createChat({ db, now, social, settings, blocked, filter, games, 
     };
   }
 
+  function partyNow(userId) {
+    const party = partyOf(userId);
+    if (!party) return null;
+    for (const id of [...party.members]) if (!view(party.conversationId, id)) leaveParty(id);
+    return party.members.includes(userId) ? party : null;
+  }
+
   function leaveParty(userId) {
     const party = partyOf(userId);
     if (!party) return;
@@ -292,7 +301,7 @@ export function createChat({ db, now, social, settings, blocked, filter, games, 
 
   api.party = {
     current: (userId) => {
-      const party = partyOf(userId);
+      const party = partyNow(userId);
       return party ? partyView(party) : null;
     },
     invites: (userId) => [...parties.values()].filter((p) => p.invited.has(userId) && view(p.conversationId, userId)).map(partyView),
@@ -301,7 +310,10 @@ export function createChat({ db, now, social, settings, blocked, filter, games, 
       if (!view(conversationId, userId) || !enabled(userId)) return null;
       const existing = [...parties.values()].find((p) => p.conversationId === conversationId);
       if (existing) {
-        if (!existing.members.includes(userId)) api.party.join(userId, existing.id);
+        if (!existing.members.includes(userId)) {
+          existing.invited.add(userId);
+          api.party.join(userId, existing.id);
+        }
         return partyView(existing);
       }
       leaveParty(userId);
@@ -342,7 +354,7 @@ export function createChat({ db, now, social, settings, blocked, filter, games, 
       return true;
     },
     presence(userId) {
-      const party = partyOf(userId);
+      const party = partyNow(userId);
       if (!party) return;
       const at = games.presence(userId);
       if (!at.online) leaveParty(userId);

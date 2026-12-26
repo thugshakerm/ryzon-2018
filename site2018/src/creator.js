@@ -3,6 +3,7 @@ import path from 'node:path';
 import { baseplate } from './baseplate.js';
 import { slug } from './games.js';
 import { escapeHtml, render } from './templates.js';
+import { cleaned } from './text.js';
 
 const PLACE_LIMIT = 200;
 const PLACE_MAX = 64 * 1024 * 1024;
@@ -37,7 +38,7 @@ function writeAtomic(file, data) {
 export function createPlaces({ dir, games, groups = null }) {
   fs.mkdirSync(dir, { recursive: true });
   const file = (id, ext) => path.join(dir, `${id}.${ext}`);
-  const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+  const clean = (text, max) => cleaned(String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''), max);
   const read = (id) => {
     try {
       return JSON.parse(fs.readFileSync(file(id, 'json'), 'utf8'));

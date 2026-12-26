@@ -6,6 +6,7 @@ import { createCollections } from '../src/collection.js';
 import { openDb } from '../src/db.js';
 import { createMarket } from '../src/market.js';
 import { createMessagePages, createMessages } from '../src/messages.js';
+import { createSocial } from '../src/gameservices.js';
 import { ageOn, createSettings, createSettingsPages } from '../src/settings.js';
 
 const NOW = Date.UTC(2018, 11, 20);
@@ -15,7 +16,7 @@ const info = { asset: async (id) => (id === 10 ? { id, name: 'Red Cap', type: 8 
 function setup() {
   const db = openDb(':memory:');
   for (const id of [7, 8]) db.prepare("INSERT INTO users (id, username, password_hash, birthday, gender, created_at) VALUES (?, ?, 'x', '2000-01-01', 1, '2018-01-01')").run(id, `user${id}`);
-  db.exec('CREATE TABLE user_blocks (user_id INTEGER, blocked_id INTEGER)');
+  createSocial(db, () => NOW);
   const friends = new Set();
   const social = { isFriend: (a, b) => friends.has(`${a}-${b}`), isFollowing: () => false };
   const json = (res, status, body) => Object.assign(res, { status, body });

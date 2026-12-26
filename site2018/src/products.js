@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { cleaned } from './text.js';
 
 const FIRST_ID = 1900000001;
 const LIMIT = 50;
@@ -12,7 +13,7 @@ export const KINDS = {
   pass: { type: 34, label: 'Game Pass', plural: 'game passes', path: 'game-pass' },
 };
 
-const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+const clean = (text, max) => cleaned(String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''), max);
 
 const MAX_PRICE = 1e9;
 
@@ -102,6 +103,7 @@ export function createProducts({ ownerOf = () => null, mayManage = (place, userI
       let id = Math.max(FIRST_ID, (q.last.get().id ?? 0) + 1);
       while (taken(id)) id++;
       q.add.run(id, kind, place.id, user.id, title, clean(description, 1000), now(), now());
+      if (kind === 'pass' && !place.groupId) q.give.run(user.id, id, now());
       return { id };
     },
     configure(id, { name, description, active, price }) {

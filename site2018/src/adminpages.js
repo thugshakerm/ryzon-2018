@@ -88,7 +88,7 @@ export function createAdminPages({ forums, creations, recovery, copier, roblox, 
   const logRows = (list) => list.map((l) => [when(l.created_at), person(l.staff_id, l.username) || 'Console', e(l.action), e(l.target), e(l.detail)]);
   const LOG = ['Date', 'Staff', 'Action', 'Target', 'Details'];
 
-  const copyAdmin = createCopyAdmin({ version, cdn: site.cdnOrigin('static'), market, copier, roblox, economy, www: site.origin('www'), log: (...entry) => staff.log(...entry), ui: { table, field, text, select, small, action, pager, person, when } });
+  const copyAdmin = createCopyAdmin({ playerMade: (id) => Boolean(creations.used(id)), version, cdn: site.cdnOrigin('static'), market, copier, roblox, economy, www: site.origin('www'), log: (...entry) => staff.log(...entry), ui: { table, field, text, select, small, action, pager, person, when } });
 
   const show = {
     '': (rank, params, me) => {
@@ -304,6 +304,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       if (f.get('mode') === 'take') {
         const done = market.remove(u.id, item);
         if (!(done?.changes ?? done)) return no(`${u.username} doesn't own this item.`);
+        if (!market.owns(u.id, item)) avatars.remove(u.id, item.id);
       } else if (item.limited) {
         const answer = economy.award(u.id, item.id);
         if (answer.error) return no(answer.error);
@@ -359,7 +360,7 @@ ${card('Newest reports', reportTable(reports.page('open', 5, 0)), 'wide')}${rank
       const [id, type, price, stock] = ['id', 'type', 'price', 'stock'].map((n) => whole(f.get(n)));
       const name = String(f.get('name') ?? '').trim().slice(0, 100);
       if (!(id > 0) || !TYPE_NAMES[type] || !(price >= 0) || !(stock > 0) || !name) return no('Fill in every box with a valid value.');
-      if (games.game(id) || products.find(id)) return no('This ID is already used on the site.');
+      if (games.game(id) || products.find(id) || creations.used(id) || market.find('asset', id)) return no('This ID is already used on the site.');
       if (!economy.add({ id, type, unique: f.get('kind') === 'limitedu', price, stock, name })) return no('This limited already exists.');
       staff.log(me.id, 'Released limited', `${name} (${id})`, `${stock} for R$${price}`);
       return ok('Released.', `/admin/items?q=${id}`);

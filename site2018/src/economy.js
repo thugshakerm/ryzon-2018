@@ -131,6 +131,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     member: db.prepare('UPDATE users SET membership = ? WHERE id = ?'),
     stipend: db.prepare('UPDATE users SET stipend_day = ? WHERE id = ? AND stipend_day < ?'),
     log: db.prepare('INSERT INTO ledger (user_id, kind, amount, other_id, item_kind, item_id, item_name, created_at, release_at, group_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'),
+    passSales: db.prepare("SELECT COUNT(*) AS n FROM ledger WHERE item_kind = 'pass' AND item_id = ? AND kind = 'purchase'"),
     due: db.prepare('SELECT id, user_id AS userId, amount FROM ledger WHERE release_at <= ?'),
     released: db.prepare('UPDATE ledger SET release_at = NULL WHERE id = ? AND release_at IS NOT NULL'),
     history: db.prepare('SELECT l.id, l.kind, l.amount, l.other_id AS otherId, u.username AS other, l.item_kind AS itemKind, l.item_id AS itemId, l.item_name AS itemName, l.created_at AS at, l.release_at AS pending, l.group_id AS groupId FROM ledger l LEFT JOIN users u ON u.id = l.other_id WHERE l.user_id = ? AND l.kind = ? ORDER BY l.id DESC LIMIT ? OFFSET ?'),
@@ -247,10 +248,10 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     });
   }
 
-  function buyCopy(userId, assetId, expected, sellerId) {
+  function buyCopy(userId, assetId, expected, sellerId, itemId = null) {
     return atomic(() => {
       const asset = q.asset.get(assetId);
-      if (!asset || asset.price === null || (sellerId && asset.userId !== sellerId)) refuse('This item is no longer for sale.');
+      if (!asset || asset.price === null || (sellerId && asset.userId !== sellerId) || (itemId && asset.itemId !== itemId)) refuse('This item is no longer for sale.');
       if (asset.userId === userId) refuse('You cannot buy your own item.');
       if (expected !== asset.price) refuse('Price changed', { price: asset.price });
       const limited = item(asset.itemId);
@@ -268,10 +269,14 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     return atomic(() => {
       const price = plain.price ?? 0;
       if (expected !== price) refuse('Price changed', { price });
+      const groupId = plain.groupId ?? null;
+      if (!groupId && sellerId === userId) {
+        give();
+        return { price: 0 };
+      }
       charge(userId, price);
       give();
-      const groupId = plain.groupId ?? null;
-      const creator = !groupId && sellerId && sellerId !== userId ? sellerId : null;
+      const creator = groupId ? null : sellerId;
       log(userId, 'purchase', -price, { otherId: creator, item: plain, groupId });
       if (groupId) funds.sale(groupId, userId, plain, price ? price - saleFee(price) : 0);
       if (creator) log(creator, 'sale', price ? price - saleFee(price) : 0, { otherId: userId, item: plain, release: now() + pendingMinutes * 60000 });
@@ -304,7 +309,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     if (list.length > MAX_ITEMS || new Set(list).size !== list.length) refuse(`A trade can include up to ${MAX_ITEMS} items on each side.`);
     if (!Number.isSafeInteger(robux) || robux < 0 || robux > MAX_PRICE) refuse('The Robux amount is not valid.');
     const assets = list.map((id) => (Number.isSafeInteger(id) ? q.asset.get(id) : null));
-    if (assets.some((a) => a?.userId !== userId)) refuse('One or more of the items in this trade are no longer available.');
+    if (assets.some((a) => a?.userId !== userId || item(a.itemId).onSale)) refuse('One or more of the items in this trade are no longer available.');
     const rows = assets.map((a) => ({ ...a, average: item(a.itemId).average }));
     const value = rows.reduce((n, a) => n + (a.average ?? item(a.itemId).price), 0);
     if (robux - fee(robux) > value * 0.5) refuse('Robux added to a trade cannot be more than 50% of the value of the items in the offer.');
@@ -340,6 +345,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     const answer = atomic(() => {
       if (!membershipOf(trade.senderId) || !membershipOf(trade.recipientId)) refuse('Both players must be Builders Club members to trade.', { reject: true });
       if (items.some((i) => q.asset.get(i.assetId)?.userId !== i.userId)) refuse('One or more of the items in this trade are no longer available.', { reject: true });
+      if (items.some((i) => item(i.itemId).onSale)) refuse('One or more of the items in this trade are no longer available.');
       if (q.robux.get(trade.senderId).robux < trade.senderRobux) refuse('One of the players does not have enough Robux to complete this trade.', { reject: true });
       if (q.robux.get(trade.recipientId).robux < trade.recipientRobux) refuse('You do not have enough Robux to complete this trade.');
       if (!q.close.run('Finished', now(), id).changes) refuse('This trade is no longer open.');
@@ -388,7 +394,8 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     asset: (id) => q.asset.get(id) ?? null,
     resellers: (itemId, start, rows) => q.resellers.all(itemId, rows, start),
     discard: (userId, itemId) => {
-      const [asset] = q.owned.all(userId, itemId);
+      const copies = q.owned.all(userId, itemId);
+      const asset = copies.findLast((a) => a.price === null) ?? copies.at(-1);
       return Boolean(asset && q.drop.run(asset.id, userId).changes);
     },
     chart: (itemId) => q.chart.all(itemId, now() - 180 * DAY),
@@ -404,6 +411,7 @@ export function createEconomy({ db, now, limiteds = [], membership = 1, starting
     },
     inbound: (userId) => q.inboundCount.get(userId).n,
     pay: credit,
+    passSales: (id) => q.passSales.get(id).n,
     buyPass(userId, pass, expected, give) {
       const { id, name, price, groupId } = pass;
       return buyPlain(userId, { kind: 'pass', id, name, price, groupId }, expected, () => {

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { wholeFrom } from './numbers.js';
 
 export const ASSET_TYPES = {
   2: 'T-Shirt', 8: 'Hat', 11: 'Shirt', 12: 'Pants', 17: 'Head', 18: 'Face', 19: 'Gear', 27: 'Torso', 28: 'Right Arm', 29: 'Left Arm', 30: 'Left Leg', 31: 'Right Leg',
@@ -321,7 +322,7 @@ export function createAvatarRoutes({ avatars, info, json, readBody, session, csr
     const outfitsOf = /^\/v1\/users\/(\d+)\/outfits$/.exec(p);
     if (outfitsOf && req.method === 'GET') {
       const size = Math.min(100, Math.max(1, Math.floor(Number(url.searchParams.get('itemsPerPage')) || 25)));
-      const current = Math.max(1, Math.floor(Number(url.searchParams.get('page')) || 1));
+      const current = wholeFrom(url.searchParams.get('page'), 1);
       const list = avatars.outfits(Number(outfitsOf[1]));
       return json(res, 200, { filteredCount: 0, data: list.slice((current - 1) * size, current * size), total: list.length });
     }

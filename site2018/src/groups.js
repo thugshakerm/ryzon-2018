@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { cleaned } from './text.js';
 
 export const PERMISSIONS = [
   ['Posts', [['CanViewWall', 'View group wall'], ['CanViewStatus', 'View group status'], ['CanPostToWall', 'Post on group wall'], ['CanPostToStatus', 'Post group status'], ['CanDeletePosts', 'Delete group wall posts']]],
@@ -23,8 +24,8 @@ export function bits(names) {
   return names.reduce((n, name) => n | (1 << NAMES.indexOf(name)), 0);
 }
 
-const line = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
-const block = (text, max) => String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+const line = (text, max) => cleaned(String(text ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' '), max);
+const block = (text, max) => cleaned(String(text ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''), max);
 const like = (text) => `%${text.replace(/[\\%_]/g, '\\$&')}%`;
 
 export function createGroups({ membershipOf = () => 3, db, now, dir }) {
@@ -101,6 +102,8 @@ export function createGroups({ membershipOf = () => 3, db, now, dir }) {
 
   const emblemError = (data) => (data?.length > PNG.length && data.length <= EMBLEM_MAX && data.subarray(0, PNG.length).equals(PNG) ? null : 'The emblem must be a PNG picture of up to 4 MB.');
   const limitOf = (userId) => GROUP_LIMITS[membershipOf(userId)] ?? GROUP_LIMITS[0];
+  const ownLimit = (userId) => OWNED_LIMITS[membershipOf(userId)] ?? 0;
+  const mayOwn = (userId) => n('SELECT COUNT(*) AS n FROM groups WHERE owner_id = ?', userId) < ownLimit(userId);
   const full = (userId) => n('SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?', userId) >= limitOf(userId);
 
   return {
@@ -128,9 +131,9 @@ export function createGroups({ membershipOf = () => 3, db, now, dir }) {
       const title = line(name, 50);
       if (title.length < 3) return { error: 'Your group needs a name of at least 3 characters.' };
       if (one('SELECT 1 FROM groups WHERE name = ?', title)) return { error: 'That group name is already taken.' };
-      const own = OWNED_LIMITS[membershipOf(userId)] ?? 0;
+      const own = ownLimit(userId);
       if (!own) return { error: 'You must be a Builders Club member to create a group.' };
-      if (n('SELECT COUNT(*) AS n FROM groups WHERE owner_id = ?', userId) >= own) return { error: `You may only own a maximum of ${own} groups at one time.` };
+      if (!mayOwn(userId)) return { error: `You may only own a maximum of ${own} groups at one time.` };
       if (full(userId)) return { error: `You may only be in a maximum of ${limitOf(userId)} groups at one time.` };
       const problem = emblemError(emblem);
       if (problem) return { error: problem };
@@ -159,7 +162,7 @@ export function createGroups({ membershipOf = () => 3, db, now, dir }) {
       return true;
     },
     claim(id, userId) {
-      if (get(id)?.owner_id !== null || !roleOf(id, userId)) return false;
+      if (get(id)?.owner_id !== null || !roleOf(id, userId) || !mayOwn(userId)) return false;
       return atomic(() => {
         run('UPDATE group_members SET role_id = (SELECT id FROM group_roles WHERE group_id = ? AND rank = 255) WHERE group_id = ? AND user_id = ?', id, id, userId);
         return Boolean(run('UPDATE groups SET owner_id = ? WHERE id = ?', userId, id).changes);
@@ -244,6 +247,10 @@ export function createGroups({ membershipOf = () => 3, db, now, dir }) {
       if (get(id)?.owner_id !== actor) return false;
       if (description !== undefined) run('UPDATE groups SET description = ? WHERE id = ?', block(description, 1000), id);
       if (approval !== undefined) run('UPDATE groups SET approval = ? WHERE id = ?', approval ? 1 : 0, id);
+      if (approval !== undefined && !approval) {
+        for (const asked of all('SELECT user_id AS id FROM group_requests WHERE group_id = ? ORDER BY created_at', id)) if (!full(asked.id)) add(id, asked.id);
+        run('DELETE FROM group_requests WHERE group_id = ?', id);
+      }
       if (showGames !== undefined) run('UPDATE groups SET games_public = ? WHERE id = ?', showGames ? 1 : 0, id);
       if (showFunds !== undefined) run('UPDATE groups SET funds_public = ? WHERE id = ?', showFunds ? 1 : 0, id);
       if (enemies !== undefined) run('UPDATE groups SET enemies = ? WHERE id = ?', enemies ? 1 : 0, id);
@@ -257,7 +264,7 @@ export function createGroups({ membershipOf = () => 3, db, now, dir }) {
     },
     transfer(id, actor, username) {
       const target = one('SELECT u.id FROM users u JOIN group_members m ON m.user_id = u.id AND m.group_id = ? WHERE u.username = ?', id, String(username ?? '').trim());
-      if (get(id)?.owner_id !== actor || !target || target.id === actor) return false;
+      if (get(id)?.owner_id !== actor || !target || target.id === actor || !mayOwn(target.id)) return false;
       return atomic(() => {
         const owner = roleOf(id, actor);
         run('UPDATE group_members SET role_id = ? WHERE group_id = ? AND user_id = ?', roles(id).at(-2).id, id, actor);

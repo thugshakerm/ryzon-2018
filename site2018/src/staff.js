@@ -53,6 +53,7 @@ export function createStaff({ db, now }) {
     owners: db.prepare('SELECT COUNT(*) AS n FROM staff WHERE rank = 3'),
     staff: db.prepare('SELECT s.user_id AS id, s.rank, s.added_at AS addedAt, u.username FROM staff s JOIN users u ON u.id = s.user_id ORDER BY s.rank DESC, u.username'),
     active: db.prepare("SELECT * FROM moderations WHERE user_id = ? AND closed_at IS NULL ORDER BY until IS NULL AND kind = 'delete' DESC, until DESC, id DESC LIMIT 1"),
+    terminated: db.prepare("SELECT DISTINCT user_id AS id FROM moderations WHERE closed_at IS NULL AND kind = 'delete'"),
     history: db.prepare('SELECT m.*, u.username AS moderator FROM moderations m LEFT JOIN users u ON u.id = m.by_id WHERE m.user_id = ? ORDER BY m.id DESC LIMIT 50'),
     open: db.prepare('INSERT INTO moderations (user_id, kind, reason, note, message, by_id, created_at, until, item) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'),
     close: db.prepare('UPDATE moderations SET closed_at = ? WHERE user_id = ? AND closed_at IS NULL'),
@@ -74,6 +75,8 @@ export function createStaff({ db, now }) {
       return null;
     },
     moderation: (userId) => q.active.get(userId) ?? null,
+    terminated: (userId) => q.active.get(userId)?.kind === 'delete',
+    terminatedIds: () => q.terminated.all().map((r) => r.id),
     history: (userId) => q.history.all(userId),
     moderate(userId, kind, { reason, note = '', message = '', item = '' }, byId) {
       const { days } = ACTIONS[kind];

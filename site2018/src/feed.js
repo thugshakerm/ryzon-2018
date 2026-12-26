@@ -30,7 +30,7 @@ export function createFeed({ db, now }) {
     clear: db.prepare('DELETE FROM feed_posts WHERE user_id = ? AND group_id IS NULL'),
     list: db.prepare(`${FIELDS}
       WHERE (p.group_id IS NULL AND (p.user_id = ? OR p.user_id IN (SELECT value FROM json_each(?))))
-         OR p.group_id IN (SELECT group_id FROM group_members WHERE user_id = ?)
+         OR p.group_id IN (SELECT value FROM json_each(?))
       ORDER BY p.id DESC LIMIT ?`),
   };
   return {
@@ -41,7 +41,7 @@ export function createFeed({ db, now }) {
     },
     find: (id) => (Number.isSafeInteger(id) ? q.find.get(id) ?? null : null),
     clear: (userId) => q.clear.run(userId),
-    list: (userId, others, limit = SHOWN) => q.list.all(userId, JSON.stringify(others), userId, limit),
+    list: (userId, others, groupIds, limit = SHOWN) => q.list.all(userId, JSON.stringify(others), JSON.stringify(groupIds), limit),
   };
 }
 

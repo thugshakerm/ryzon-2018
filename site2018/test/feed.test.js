@@ -27,14 +27,15 @@ test('the feed holds your posts, your friends’ posts and your groups’ shouts
   feed.add(3, 'stranger');
   feed.add(3, 'shout', 9);
   feed.add(1, '');
-  const posts = feed.list(1, [2]);
+  const posts = feed.list(1, [2], [9]);
   assert.deepEqual(posts.map((p) => p.body), ['shout', 'friend <b>', 'mine']);
   const html = view(posts, []);
   assert.match(html, /<li>Club\|\/emblem\/9\|"shout"\|Cat\|Jan 2, 2018 \| 10:46 AM\|\d+/);
   assert.match(html, /"friend &lt;b&gt;"/);
   assert.match(html, /abusereport\/Feed\?id=\d+&amp;redirectUrl=http%3A%2F%2Fwww\.t%2Fhome/);
+  assert.deepEqual(feed.list(1, [2], []).map((p) => p.body), ['friend <b>', 'mine']);
   feed.clear(2);
-  assert.equal(feed.list(1, [2]).length, 2);
+  assert.equal(feed.list(1, [2], [9]).length, 2);
 });
 
 test('an empty feed is the original welcome feed', () => {

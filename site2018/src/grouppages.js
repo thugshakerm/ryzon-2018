@@ -4,6 +4,7 @@ import { createGroupApi } from './groupapi.js';
 import { createGroupAdmin } from './groupadmin.js';
 import { EMBLEM_MAX } from './groups.js';
 import { escapeHtml } from './templates.js';
+import { wholeFrom } from './numbers.js';
 
 const RESULTS = 10;
 const POPULAR = 20;
@@ -118,7 +119,7 @@ export function createGroupPages({ games, funds, itemUrl, economyApi, onShout = 
     search(params) {
       const keyword = String(params.get('keyword') ?? '').trim().slice(0, 50);
       const rows = Math.min(50, whole(params.get('maxrows') ?? RESULTS));
-      const start = Math.max(0, Math.floor(Number(params.get('startindex')) || 0));
+      const start = wholeFrom(params.get('startindex'), 0);
       const short = keyword.length < 2;
       const found = short ? { total: 0, rows: [] } : groups.search(keyword, start, rows);
       return {

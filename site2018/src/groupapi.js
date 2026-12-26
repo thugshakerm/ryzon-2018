@@ -1,3 +1,5 @@
+import { wholeFrom } from './numbers.js';
+
 
 const POST_LIMIT = 500;
 const SHOUT_LIMIT = 255;
@@ -50,16 +52,16 @@ export function createGroupApi({ games, funds, groups, membershipOf, findUser, j
 
   function wall(res, g, user, params) {
     if (!groups.can(g.id, user.id, 'CanViewWall')) return fail(res, 403, 2, 'You do not have permission to access this group wall.');
-    const limit = Math.min(PAGE, Math.max(1, Number(params.get('limit')) || 10));
-    const rows = groups.wallBefore(g.id, Number(params.get('cursor')) || 0, limit + 1);
+    const limit = wholeFrom(params.get('limit'), 1, 10, PAGE);
+    const rows = groups.wallBefore(g.id, wholeFrom(params.get('cursor'), 0), limit + 1);
     const shown = rows.slice(0, limit);
     return json(res, 200, { previousPageCursor: null, nextPageCursor: rows.length > limit ? String(shown.at(-1).id) : null, data: shown.map((w) => postView(g.id, w)) });
   }
 
   function roleMembers(res, g, roleId, params) {
     if (!groups.roles(g.id).some((r) => r.id === roleId)) return fail(res, 403, 2, 'The roleset is invalid or does not exist.');
-    const start = Math.max(0, Math.floor(Number(params.get('cursor')) || 0));
-    const limit = Math.min(PAGE, Math.max(1, Number(params.get('limit')) || 10));
+    const start = wholeFrom(params.get('cursor'), 0);
+    const limit = wholeFrom(params.get('limit'), 1, 10, PAGE);
     const found = groups.members(g.id, { roleId, start, count: limit });
     return json(res, 200, { previousPageCursor: null, nextPageCursor: found.total > start + limit ? String(start + limit) : null, data: found.rows.map(person) });
   }

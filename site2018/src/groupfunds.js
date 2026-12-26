@@ -63,6 +63,7 @@ export function createGroupFunds({ db, now, groups, economy, pendingMinutes = 3 
       return null;
     }
     const list = given.map(([user, value]) => [Number(user), String(value).trim() === '' ? 0 : Number(value)]);
+    if (new Set(list.map(([user]) => user)).size !== list.length) return null;
     return list.every(([user, value]) => Number.isSafeInteger(user) && user > 0 && Number.isSafeInteger(value) && value >= 0) ? list : null;
   }
 

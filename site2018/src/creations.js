@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_PRICE, saleFee } from './economy.js';
 import { decodePng, encodePng, resizePng } from './png.js';
+import { cleaned } from './text.js';
 
 export const DECAL = 13;
 export const CREATION_TYPES = {
@@ -19,7 +20,7 @@ const PER_DAY = 30;
 const DAY = 24 * 60 * 60 * 1000;
 const CLUB = 'You must be a Builders Club member to';
 
-const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+const clean = (text, max) => cleaned(String(text ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ''), max);
 
 export function createCreations({ db, now, dir, origin, review, taken = () => false, groups = null }) {
   fs.mkdirSync(dir, { recursive: true });

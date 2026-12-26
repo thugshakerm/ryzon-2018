@@ -24,7 +24,10 @@ import { createCollections } from './collection.js';
 import { createMessagePages } from './messages.js';
 import { createRecovery } from './recovery.js';
 import { createSettings, createSettingsPages } from './settings.js';
+import { wholeFrom } from './numbers.js';
+import { cleaned } from './text.js';
 
+const FORM_LIMIT = 256 * 1024;
 const HOME_LIMIT = 9;
 const FRIEND_PAGE = 18;
 const SHELL_ANGULAR = /<script\b[^>]*618ea8e3b68b72dc96f172717227c3eb[^>]*><\/script>/;
@@ -121,8 +124,8 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       if (p.placeId && !active.has(p.placeId)) active.set(p.placeId, games.game(p.placeId));
     }
     const list = [...active.values()].filter(Boolean).slice(0, 6);
-    const others = [...new Set([...friends.map((f) => f.id), ...social.following(user.id).map((f) => f.id ?? f)])];
-    const posts = feed.list(user.id, others);
+    const others = [...new Set([...friends.map((f) => f.id), ...social.following(user.id).map((f) => f.id)])].filter((id) => !staff.terminated(id));
+    const posts = feed.list(user.id, others, groups.of(user.id).map((g) => g.id).filter((id) => groups.can(id, user.id, 'CanViewStatus')));
     return {
       feedItems: feedView(posts, posts.length ? [] : games.all().sort((a, b) => b.players - a.players || b.visits - a.visits).map((g) => ({ name: g.name, url: gameUrl(g), image: placeImage(g.id, 150, 150) }))),
       friendCount: friends.length,
@@ -209,8 +212,8 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
     else if (type === 'following') list = social.following(target.id);
     else if (type === 'followers') list = social.followers(target.id);
     else list = social.friends(target.id);
-    const offset = Math.max(0, Number(params.get('currentpage')) || 0);
-    const size = Math.min(100, Math.max(1, Number(params.get('pagesize')) || FRIEND_PAGE));
+    const offset = wholeFrom(params.get('currentpage'), 0);
+    const size = wholeFrom(params.get('pagesize'), 1, FRIEND_PAGE, 100);
     return {
       UserId: target.id,
       TotalFriends: list.length,
@@ -218,7 +221,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       PageSize: size,
       TotalPages: Math.ceil(list.length / size),
       FriendsType: type,
-      Friends: list.slice(offset * size, offset * size + size).map((f) => {
+      Friends: list.slice(offset, offset + size).map((f) => {
         const p = games.presence(f.id);
         return {
           UserId: f.id,
@@ -237,7 +240,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
           InStudio: p.type === 3,
           IsFollowed: social.isFollowing(user.id, f.id),
           FriendshipStatus: social.isFriend(user.id, f.id) ? 3 : 0,
-          IsDeleted: false,
+          IsDeleted: staff.terminated(f.id),
         };
       }),
     };
@@ -252,7 +255,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
     if (type.includes('json')) {
       for (const [k, v] of Object.entries((await readBody(req)) ?? {})) params.set(k.toLowerCase(), String(v));
     } else {
-      for (const [k, v] of new URLSearchParams(await readBody(req, 64 * 1024, true))) params.set(k.toLowerCase(), v);
+      for (const [k, v] of new URLSearchParams(await readBody(req, FORM_LIMIT, true))) params.set(k.toLowerCase(), v);
     }
     return params;
   }
@@ -426,7 +429,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
       }
       if (lower === '/games/getgameinstancesjson' || lower === '/games/getfriendsgameinstances') {
         await gameServers.verify();
-        const start = Number(params.get('startindex')) || 0;
+        const start = wholeFrom(params.get('startindex'), 0);
         const list = start > 0 ? [] : servers(user.id, Number(params.get('placeid')), lower.endsWith('friendsgameinstances'));
         json(res, 200, { PlaceId: Number(params.get('placeid')), ShowShutdownAllButton: false, Collection: list, TotalCollectionSize: list.length });
         return true;
@@ -493,7 +496,7 @@ export function createPages({ filter, creations, db, roblox = createRoblox({ db 
     }
     if (lower === '/home/updatestatus' || lower === '/user/setstatus') {
       if (!csrfOk(req, res)) return true;
-      const text = String((await form(req)).get('status') ?? '').replace(/\s+/g, ' ').trim().slice(0, 254);
+      const text = cleaned(String((await form(req)).get('status') ?? '').replace(/\s+/g, ' '), 254);
       q.setStatus.run(text, user.id);
       feed.add(user.id, text);
       json(res, 200, { success: true, message: text });

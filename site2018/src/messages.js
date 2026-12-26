@@ -1,4 +1,6 @@
 import { escapeHtml, render } from './templates.js';
+import { wholeFrom } from './numbers.js';
+import { cleaned } from './text.js';
 
 const PAGE = 20;
 const SEND_PER_HOUR = 30;
@@ -57,8 +59,8 @@ export function createMessages({ db, now, onMessage = () => {} }) {
     archive: (userId, ids, on) => each(ids, (id) => q.archive.run(on ? 1 : 0, id, userId)),
     notify: (from, to, subject, body) => deliver(from, to, subject, body),
     send(userId, { to, subject, body, allowed = () => true }) {
-      const title = String(subject ?? '').replace(/\s+/g, ' ').trim().slice(0, 256);
-      const text = String(body ?? '').trim();
+      const title = cleaned(String(subject ?? '').replace(/\s+/g, ' '), 256);
+      const text = cleaned(String(body ?? ''));
       if (!Number.isSafeInteger(to) || !q.user.get(to)) return 'The recipient could not be found.';
       if (to === userId) return 'You cannot send a message to yourself.';
       if (!title) return 'Your message needs a subject.';
@@ -125,7 +127,7 @@ export function createMessagePages({ db, messages, templates, page, json, html, 
         return true;
       }
       if (lower === '/messages/api/get-messages') {
-        const current = Math.max(0, Math.floor(Number(params.get('pagenumber')) || 0));
+        const current = wholeFrom(params.get('pagenumber'), 0);
         const size = Math.min(50, Math.max(1, Math.floor(Number(params.get('pagesize')) || PAGE)));
         const { rows, total } = messages.list(me.id, TABS[Number(params.get('messagetab')) || 0] ?? 'inbox', current, size);
         json(res, 200, { Collection: rows.map(model), TotalCollectionSize: total, TotalPages: Math.ceil(total / size), PageNumber: current });

@@ -4,6 +4,7 @@ import { ASSET_TYPES, PACKAGE_BASE as BUNDLE_PRODUCT } from './avatar.js';
 import { slug } from './games.js';
 import { TYPE_NAMES, typeLabel } from './market.js';
 import { productUrl } from './productpages.js';
+import { wholeFrom } from './numbers.js';
 
 const DECAL = 13;
 const PER_PAGE = 8;
@@ -38,28 +39,24 @@ const ids = (url, name) => {
   return [...new Set(out)].filter((n) => Number.isSafeInteger(n) && n > 0).slice(0, 100);
 };
 
-export function createRealPages({ creations = { find: () => null }, staff = { rank: () => 0, takedown: () => null }, products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
+export function createRealPages({ creations = { find: () => null }, staff = { rank: () => 0, takedown: () => null, terminated: () => false, terminatedIds: () => [] }, products, groupPages, db, now, templates, site, games, social, avatars, market, purchase = (user, item, { price }) => market.buy(user.id, item, price), settings, page, cards, friendTile, image, json, html, csrfOk, form, version, count, day, short, info }) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS item_favorites (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS profile_items (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, item_id INTEGER NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (user_id, item_id)) WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS user_blocks (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (user_id, blocked_id)) WITHOUT ROWID;
   `);
   const q = {
     named: db.prepare('SELECT id FROM users WHERE username = ? COLLATE NOCASE'),
     user: db.prepare('SELECT * FROM users WHERE id = ?'),
-    people: db.prepare("SELECT id, username FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY LENGTH(username), username COLLATE NOCASE LIMIT ? OFFSET ?"),
-    peopleCount: db.prepare("SELECT COUNT(*) AS n FROM users WHERE username LIKE ? ESCAPE '\\'"),
+    people: db.prepare("SELECT id, username FROM users WHERE username LIKE ? ESCAPE '\\' AND id NOT IN (SELECT value FROM json_each(?)) ORDER BY LENGTH(username), username COLLATE NOCASE LIMIT ? OFFSET ?"),
+    peopleCount: db.prepare("SELECT COUNT(*) AS n FROM users WHERE username LIKE ? ESCAPE '\\' AND id NOT IN (SELECT value FROM json_each(?))"),
     favorite: db.prepare('INSERT OR IGNORE INTO item_favorites (user_id, item_id, created_at) VALUES (?, ?, ?)'),
     unfavorite: db.prepare('DELETE FROM item_favorites WHERE user_id = ? AND item_id = ?'),
     favorited: db.prepare('SELECT 1 FROM item_favorites WHERE user_id = ? AND item_id = ?'),
     favorites: db.prepare('SELECT COUNT(*) AS n FROM item_favorites WHERE item_id = ?'),
-    block: db.prepare('INSERT OR IGNORE INTO user_blocks (user_id, blocked_id) VALUES (?, ?)'),
-    unblock: db.prepare('DELETE FROM user_blocks WHERE user_id = ? AND blocked_id = ?'),
     favoritesOf: db.prepare('SELECT item_id AS id FROM item_favorites WHERE user_id = ? ORDER BY created_at DESC, item_id'),
     collect: db.prepare('INSERT OR IGNORE INTO profile_items (user_id, item_id, created_at) VALUES (?, ?, ?)'),
     uncollect: db.prepare('DELETE FROM profile_items WHERE user_id = ? AND item_id = ?'),
     collected: db.prepare('SELECT item_id AS id FROM profile_items WHERE user_id = ? ORDER BY created_at DESC, item_id'),
-    blocked: db.prepare('SELECT 1 FROM user_blocks WHERE user_id = ? AND blocked_id = ?'),
   };
   const www = site.origin('www');
   const picture = (i, size) => `${www}/${i.kind === 'bundle' ? 'bundle-thumbnail/image?bundleId' : 'asset-thumbnail/image?assetId'}=${i.id}&width=${size}&height=${size}&format=png`;
@@ -68,7 +65,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
   const byProduct = (id) => (id > BUNDLE_PRODUCT ? market.find('bundle', id - BUNDLE_PRODUCT) : market.find('asset', id));
   const profileUrl = (id) => `${www}/users/${id}/profile`;
   const pattern = (word) => `%${word.replace(/[\\%_]/g, '\\$&')}%`;
-  const blockedEither = (a, b) => Boolean(q.blocked.get(a, b) || q.blocked.get(b, a));
+  const blockedEither = (a, b) => social.isBlocked(a, b) || social.isBlocked(b, a);
 
   function profile(req, user, target) {
     const t = templates.pages.profile;
@@ -101,7 +98,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
       friendCount: friends.length, followerCount: social.followers(target.id).length, followingCount: social.following(target.id).length,
       requestId: incoming ? target.id : 0, areFriends: bool(friend), requestIncoming: bool(incoming), requestSent: bool(sent),
       mayInvite: bool(!own && !friend && !incoming && !sent), mayFollow: bool(!own), isFollowing: bool(social.isFollowing(user.id, target.id)),
-      canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(joinable), canTrade: bool(!own && !market.economy.mayTrade(user.id, target.id)), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(q.blocked.get(user.id, target.id)),
+      canMessage: bool(!own && settings.canMessage(user.id, target.id)), canJoin: bool(joinable), canTrade: bool(!own && !market.economy.mayTrade(user.id, target.id)), mayBlock: bool(!own), showMore: 'true', isBlocked: bool(social.isBlocked(user.id, target.id)),
       isOwn: bool(own), statusUrl: '/home/updatestatus', statusText: target.status ?? '', playingPlaceId: playing || 0,
       headshot: image('headshot', target.id, 150), presence: presenceDot(target.id), chatDisabled: bool(settings.choice(user.id, 'app-chat-privacy') === 'NoOne'), avatarImage: image('avatar', target.id, 352),
       about: target.about ?? '', wornCount: worn.length, wornPages: pages.join(''), friends: section + liked,
@@ -230,7 +227,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     const subcategory = Number(params.get('subcategory')) || 0;
     const wanted = SUBCATEGORY[subcategory] ?? (category in CATEGORY ? CATEGORY[category] : null);
     const keyword = String(params.get('keyword') ?? '').trim().slice(0, MAX_KEYWORD);
-    const current = Math.max(1, Math.floor(Number(params.get('pagenumber')) || 1));
+    const current = wholeFrom(params.get('pagenumber'), 1);
     const creator = String(params.get('creatorname') ?? '').trim();
     const creatorId = Number(params.get('creatorid')) || 0;
     const group = String(params.get('creatortype') ?? '').toLowerCase() === 'group';
@@ -295,13 +292,14 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
 
   function people(params) {
     const keyword = String(params.get('keyword') ?? '').trim().slice(0, MAX_KEYWORD);
-    const start = Math.max(0, Math.floor(Number(params.get('startindex')) || 0));
+    const start = wholeFrom(params.get('startindex'), 0);
     const rows = Math.min(100, Math.max(1, Math.floor(Number(params.get('maxrows')) || PEOPLE)));
     const like = pattern(keyword);
+    const gone = JSON.stringify(staff.terminatedIds());
     const found = keyword.length >= 3;
     return {
-      Keyword: keyword, StartIndex: start, MaxRows: rows, TotalResults: found ? q.peopleCount.get(like).n : 0,
-      UserSearchResults: found ? q.people.all(like, rows, start).map((u) => ({ UserId: u.id, Name: u.username, UserProfilePageUrl: profileUrl(u.id), PreviousUserNamesCsv: '', PrimaryGroup: '', PrimaryGroupUrl: '', IsOnline: Boolean(games.presence(u.id).online), LastLocation: '' })) : [],
+      Keyword: keyword, StartIndex: start, MaxRows: rows, TotalResults: found ? q.peopleCount.get(like, gone).n : 0,
+      UserSearchResults: found ? q.people.all(like, gone, rows, start).map((u) => ({ UserId: u.id, Name: u.username, UserProfilePageUrl: profileUrl(u.id), PreviousUserNamesCsv: '', PrimaryGroup: '', PrimaryGroupUrl: '', IsOnline: Boolean(games.presence(u.id).online), LastLocation: '' })) : [],
     };
   }
 
@@ -317,7 +315,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     const member = /^\/users\/(\d+)\/profile$/.exec(lower);
     if (member) {
       const target = q.user.get(Number(member[1]));
-      return target ? (html(res, 200, profile(req, user, target)), true) : false;
+      return target && (!staff.terminated(target.id) || staff.rank(user.id)) ? (html(res, 200, profile(req, user, target)), true) : false;
     }
     const item = /^\/(catalog|bundles|library)\/(\d+)(?:\/.*)?$/.exec(lower);
     if (item) {
@@ -363,6 +361,11 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     return true;
   }
 
+  function takeOff(userId, item) {
+    const gone = item.kind === 'bundle' ? item.items ?? [] : [item.id];
+    for (const id of gone) if (!market.owns(userId, { ...item, kind: 'asset', id }) && !market.inventory(userId).some((i) => i.items?.includes(id))) avatars.remove(userId, id);
+  }
+
   async function post(req, res, url, lower, params, user) {
     const remove = /^\/(catalog|bundles)\/(\d+)\/delete$/.exec(lower);
     if (remove) {
@@ -370,6 +373,7 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
       if (!item) return false;
       if (!csrfOk(req, res)) return true;
       market.remove(user.id, item);
+      takeOff(user.id, item);
       json(res, 200, { success: true });
       return true;
     }
@@ -408,14 +412,8 @@ export function createRealPages({ creations = { find: () => null }, staff = { ra
     if (lower === '/userblock/blockuser' || lower === '/userblock/unblockuser') {
       if (!csrfOk(req, res)) return true;
       const id = Number((await form(req)).get('blockeeid'));
-      const ok = Number.isSafeInteger(id) && id !== user.id && Boolean(q.user.get(id));
-      if (ok) {
-        if (lower.endsWith('/unblockuser')) q.unblock.run(user.id, id);
-        else {
-          q.block.run(user.id, id);
-          social.unfriend(user.id, id);
-        }
-      }
+      const known = Number.isSafeInteger(id) && id !== user.id && Boolean(q.user.get(id));
+      const ok = known && (lower.endsWith('/unblockuser') ? social.unblock(user.id, id) || !social.isBlocked(user.id, id) : social.block(user.id, id));
       json(res, 200, { success: ok });
       return true;
     }

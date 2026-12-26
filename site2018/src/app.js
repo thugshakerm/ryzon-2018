@@ -420,7 +420,8 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     const type = String(req.headers['content-type'] ?? '');
     if (type.includes('application/json')) {
       try {
-        return JSON.parse(text || '{}');
+        const parsed = JSON.parse(text || '{}');
+        return parsed !== null && typeof parsed === 'object' ? parsed : {};
       } catch {
         return {};
       }
@@ -724,7 +725,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     if (!id) return notFound(res);
     const friends = gameServices.social.friends(id);
     if (asked[2]) return json(res, 200, { count: friends.length });
-    return json(res, 200, { data: friends.map((f) => ({ isOnline: games.presence(f.id).online, isDeleted: false, id: f.id, name: f.username })) });
+    return json(res, 200, { data: friends.map((f) => ({ isOnline: games.presence(f.id).online, isDeleted: staff.terminated(f.id), id: f.id, name: f.username })) });
   }
 
   async function presenceHost(req, res, p) {
@@ -1072,7 +1073,7 @@ export function createApp({ db, config, now = () => Date.now(), roblox, mail = c
     isPlace: (id) => Boolean(placeInfo(places, id)),
     userExists: (id) => Boolean(userExists.get(id)),
   });
-  const gameServices = createGameServices({ mayManage: games.mayManage, products, shop: { buyPass: (userId, pass, price) => pages.economy.buyPass(userId, pass, price, () => products.give(userId, pass.id)), find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk, onFriendship });
+  const gameServices = createGameServices({ closed: staff.terminated, mayManage: games.mayManage, products, shop: { buyPass: (userId, pass, price) => pages.economy.buyPass(userId, pass, price, () => products.give(userId, pass.id)), find: (id) => pages.shop.find(id), owns: (userId, id) => pages.shop.owns(userId, id), buy: (userId, item, price) => pages.shop.buy(userId, item, price) }, db, site, config, now, readBody: body, json, session, csrfOk, onFriendship });
   const messages = createMessages({ db, now, onMessage: (userId, senderId, id) => {
     realtime.publish(userId, 'MessageNotifications', { Type: 'Received' });
     notifications.message(userId, senderId, id);
