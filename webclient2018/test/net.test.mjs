@@ -114,3 +114,33 @@ test('a thread with its own line reaches the network worker and nobody else', as
   assert.equal(heard, 0);
   for (const p of [port1, late.port1, eavesdropper]) p.close();
 });
+
+test('a connection that fails to open is tried again before the game hears about it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const n = setup();
+  n.post(open(1));
+  n.post({ op: 'send', gen: 1, data: 'hello' });
+  n.made[0].onclose({ code: 1006 });
+  assert.notEqual(n.field(8), 4);
+  t.mock.timers.tick(300);
+  assert.equal(n.made.length, 2);
+  n.made[1].up();
+  assert.deepEqual(n.made[1].sent, ['hello']);
+  assert.equal(n.field(8), 3);
+  n.post({ op: 'close', gen: 1, sock: SOCK });
+
+  n.post(open(2));
+  for (let i = 2; i < 5; i++) {
+    n.made[i].onclose({ code: 1006 });
+    t.mock.timers.tick(1100);
+  }
+  assert.equal(n.made.length, 5);
+  assert.equal(n.field(8), 4);
+
+  n.post(open(3));
+  n.made[5].onclose({ code: 1006 });
+  n.post({ op: 'close', gen: 3, sock: SOCK });
+  t.mock.timers.tick(1100);
+  assert.equal(n.made.length, 6);
+  n.end();
+});

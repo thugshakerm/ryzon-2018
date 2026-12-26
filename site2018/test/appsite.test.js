@@ -26,7 +26,7 @@ async function site(t, extra = {}, built = true) {
   for (const name of ['VoiceChat', 'SavedSettings', 'AppFlags', 'NativePage', 'Events']) fs.writeFileSync(path.join(client, 'web', `${name}.rsb`), 'x');
   if (built) for (const name of ['roblox.wasm', 'image.bin', 'content.json', 'layout.json']) fs.writeFileSync(path.join(client, 'out', name), '{}');
   const db = openDb(':memory:');
-  const server = createApp({ db, config: loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, WEBCLIENT_DIR: client, SITE_AS_APP: 'on', ...extra }) });
+  const server = createApp({ db, config: loadConfig({ SITE_DOMAIN: 'a.test', PUBLIC_PORT: '80', SITE_SECRET: 's', KEYS_DIR: path.join(dir, 'keys'), GAME_DIR: dir, WEBCLIENT_DIR: client, RCC_URL: 'http://127.0.0.1:9/', SITE_AS_APP: 'on', ...extra }) });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   t.after(() => {
     server.closeAllConnections();

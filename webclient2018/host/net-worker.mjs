@@ -10,6 +10,7 @@ const OFF_PEER_IP = 36;
 const OFF_PEER_PORT = 40;
 const OFF_EOF = 44;
 const OFF_GEN = 48;
+const REDIAL_MS = [250, 1000];
 
 export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = globalThis.WebSocket, ports = null, log = () => {} }) {
   const conns = new Map();
@@ -102,14 +103,19 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     }
     log(`net: ${type === 2 ? 'udp' : 'tcp'} ${host}:${port}`);
     const url = `${relayUrl}?t=${type === 2 ? 'udp' : 'tcp'}&h=${encodeURIComponent(host)}&p=${port}`;
-    const conn = { gen, ws: null, type, sock, inbox: [], pending: early.get(gen) ?? [], open: false, retry: null, closedAfter: false };
+    const conn = { gen, ws: null, type, sock, inbox: [], pending: early.get(gen) ?? [], open: false, retry: null, closedAfter: false, dials: 0 };
     early.delete(gen);
     conns.set(gen, conn);
+    dial(conn, url, `${host}:${port}`);
+  }
+
+  function dial(conn, url, name) {
+    const { sock, type } = conn;
     let ws;
     try {
       ws = new WebSocketImpl(url);
     } catch (e) {
-      log(`net: cannot open ${host}:${port}: ${e.message}`);
+      log(`net: cannot open ${name}: ${e.message}`);
       store(sock + OFF_ERR, 111);
       store(sock + OFF_STATE, S_FAILED);
       bump();
@@ -132,8 +138,13 @@ export function startNet({ memory, seqAddr, ringSize, relayUrl, WebSocketImpl = 
     };
     ws.onclose = (ev) => {
       if (!live(conn)) return;
-      if (!conn.open) {
-        log(`net: ${host}:${port} refused (${ev.code})`);
+      if (!conn.open && conn.dials < REDIAL_MS.length) {
+        conn.retry = setTimeout(() => {
+          conn.retry = null;
+          if (live(conn)) dial(conn, url, name);
+        }, REDIAL_MS[conn.dials++]);
+      } else if (!conn.open) {
+        log(`net: ${name} refused (${ev.code})`);
         store(sock + OFF_ERR, 111);
         store(sock + OFF_STATE, S_FAILED);
         bump();
